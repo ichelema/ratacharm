@@ -7,6 +7,8 @@ require_relative "ratacharm/version"
 require_relative "ratacharm/backend"
 require_relative "ratacharm/renderer"
 require_relative "ratacharm/view"
+require_relative "ratacharm/component"
+require_relative "ratacharm/components/list"
 require_relative "ratacharm/controller_helpers"
 
 # Ratacharm: Charming's Rails-like MVC (routes, controllers, state, event loop)

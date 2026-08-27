@@ -17,7 +17,8 @@ platform, Windows included).
 - [x] `ControllerHelpers#draw` — responses carry views intact (Charming's
       `render` coerces bodies to String, so controllers use `draw view` instead)
 - [ ] Run `examples/hello/app.rb` on a real terminal (spike goal)
-- [ ] Phase 2: focus/slots with ratatui `*State` objects
+- [x] Phase 2: `Ratacharm::Component` + `Components::List` (stateful ListState),
+      pane registration in `draw` → Charming mouse hit-testing (`examples/list`)
 - [ ] Phase 3: generators (`ratacharm new` / `generate screen`)
 
 ## Usage sketch

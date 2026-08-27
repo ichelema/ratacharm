@@ -4,9 +4,43 @@ module Ratacharm
   # Controller mixin: `draw(view)` responds with a Ratacharm view as the body.
   # Bypasses Controller#render on purpose — Charming's render_body coerces every
   # body to a String, while the Ratacharm renderer needs the callable view intact.
+  #
+  # Views that define `panes(area)` (name => Rect, computed with ratatui's pure
+  # Layout.split) get their panes registered as Charming render artifacts, so
+  # dispatch_mouse hit-tests clicks and routes them to the matching slot's
+  # component — same contract as Charming's screen_layout panes.
   module ControllerHelpers
     def draw(view)
+      register_view_artifacts(view)
       assign_response(Charming::Response.render(view), "draw(#{view.class})")
+    end
+
+    private
+
+    def register_view_artifacts(view)
+      return unless view.respond_to?(:panes)
+
+      panes = view.panes(screen_area)
+      return if panes.empty?
+
+      dispatch_render_artifacts << Charming::RenderArtifacts.new(
+        focus_slots: panes.keys,
+        mouse_targets: panes.map { |name, rect| mouse_target(name, rect) }
+      )
+    end
+
+    def screen_area
+      RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: screen.width, height: screen.height)
+    end
+
+    # Charming hit-testing wants its own Rect (cover?/inset); pane rects come
+    # from ratatui's Layout.split, so convert. Panes have no border/padding of
+    # their own here — inner_rect equals rect.
+    def mouse_target(name, rect)
+      charming_rect = Charming::Layout::Rect.new(
+        x: rect.x, y: rect.y, width: rect.width, height: rect.height
+      )
+      {name: name, rect: charming_rect, inner_rect: charming_rect}
     end
   end
 end
