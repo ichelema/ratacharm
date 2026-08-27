@@ -32,6 +32,13 @@ RSpec.describe Ratacharm::Backend do
     expect(scroll.scroll?).to be true
   end
 
+  it "translates releases so they never read as clicks (would double-fire buttons)" do
+    release = translate(RatatuiRuby::Event::Mouse.new(kind: "up", x: 4, y: 7, button: "left", modifiers: []))
+
+    expect(release.release?).to be true
+    expect(release.click?).to be false
+  end
+
   it "returns nil on Event::None so the runtime treats it as a timeout" do
     expect(translate(RatatuiRuby::Event::None.new)).to be_nil
   end

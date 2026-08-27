@@ -65,7 +65,9 @@ module Ratacharm
       attrs =
         case event.kind
         when "down" then {button: button_code(event)}
-        when "up" then {button: button_code(event), release: true}
+        # Charming's terminal convention: releases carry button code 3, never the
+        # original button — passing it through makes click? true and doubles clicks.
+        when "up" then {button: 3, release: true}
         when "drag" then {button: button_code(event), motion: true}
         when "moved" then {button: 3, motion: true}
         when "scroll_up" then {button: 64}
