@@ -47,7 +47,10 @@ integration points:
       promoting into `Ratacharm::Components`)
 - [ ] Phase 4 — migrate Smith_TUI (`D:\Sviluppo\Progetti\Smith_TUI`, today a
       hand-written 337-line ratatui App + gRPC backend) to 2–3 controllers
-- [ ] More components (Table/TableState, TextInput, Viewport/Scrollbar)
+- [x] Components: `Button`, `Table` (TableState, header-aware clicks),
+      `Viewport` (Paragraph scroll + wheel) — demo in `examples/widgets`
+- [ ] More components (Tabs, TextInput — ratatui has no native text input,
+      build on Paragraph + cursor)
 - [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
 - [ ] Publish to rubygems (blocked on charming release, see below)
 

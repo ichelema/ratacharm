@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+RSpec.describe "interactive components" do
+  Result = Charming::Components::Result
+
+  def key(name)
+    Charming::Events::KeyEvent.new(key: name)
+  end
+
+  def click(y)
+    Charming::Events::MouseEvent.new(button: 0, x: 0, y: y)
+  end
+
+  describe Ratacharm::Components::Button do
+    it "fires on enter and click, with a live label" do
+      count = 0
+      button = described_class.new(label: -> { "[ #{count} ]" })
+
+      expect(button.handle_key(key(:enter))).to eq(Result.selected(nil))
+      expect(button.handle_mouse(click(0))).to eq(Result.selected(nil))
+      count += 1
+      expect(button.text).to eq("[ 1 ]")
+      expect(button.handle_key(key(:x))).to be_nil
+    end
+  end
+
+  describe Ratacharm::Components::Table do
+    let(:table) { described_class.new(rows: [["a", 1], ["b", 2], ["c", 3]], header: ["n", "v"]) }
+
+    it "navigates with clamping and selects on enter" do
+      table.handle_key(key(:down))
+      5.times { table.handle_key(key(:j)) }
+      expect(table.selected_index).to eq(2)
+
+      expect(table.handle_key(key(:enter))).to eq(Result.selected(["c", 3]))
+    end
+
+    it "maps clicks past the header onto rows" do
+      expect(table.handle_mouse(click(2))).to eq(Result.handled)
+      expect(table.selected_row).to eq(["b", 2])
+
+      expect(table.handle_mouse(click(0))).to be_nil # header row
+    end
+  end
+
+  describe Ratacharm::Components::Viewport do
+    let(:viewport) { described_class.new(content: (1..30).map { |i| "line #{i}" }.join("\n")) }
+
+    it "scrolls with keys and clamps at both ends" do
+      viewport.handle_key(key(:page_down))
+      expect(viewport.offset).to eq(10)
+
+      viewport.handle_key(key(:end))
+      expect(viewport.offset).to eq(29)
+
+      viewport.handle_key(key(:down))
+      expect(viewport.offset).to eq(29)
+
+      viewport.handle_key(key(:home))
+      expect(viewport.offset).to eq(0)
+      expect(viewport.handle_key(key(:up))).to eq(Result.handled)
+      expect(viewport.offset).to eq(0)
+    end
+
+    it "scrolls with the mouse wheel and ignores clicks" do
+      wheel = Charming::Events::MouseEvent.new(button: 65, x: 0, y: 0)
+      expect(viewport.handle_mouse(wheel)).to eq(Result.handled)
+      expect(viewport.offset).to eq(3)
+
+      expect(viewport.handle_mouse(click(0))).to be_nil
+    end
+  end
+end
