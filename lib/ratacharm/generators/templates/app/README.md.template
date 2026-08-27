@@ -1,0 +1,22 @@
+# __APP_CLASS__
+
+A Ratacharm terminal user interface — Charming's MVC (routes, controllers,
+state) rendering RatatuiRuby widgets.
+
+Run it with:
+
+```sh
+bundle exec __APP_SNAKE__
+```
+
+Generate your first screen (and make it home with `root` in `config/routes.rb`):
+
+```sh
+bundle exec ratacharm generate screen home
+```
+
+__DATABASE_SETUP__Run the tests with:
+
+```sh
+bundle exec rspec
+```

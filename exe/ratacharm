@@ -1,9 +1,6 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Phase 3 will bring `ratacharm new` / `ratacharm generate` (Charming's
-# generators with ratatui view templates). Nothing to run yet.
-puts "ratacharm #{begin
-  require_relative "../lib/ratacharm/version"
-  Ratacharm::VERSION
-end} — generators arrive in phase 3 (see README)."
+require_relative "../lib/ratacharm/cli"
+
+exit Ratacharm::CLI.new.call(ARGV)

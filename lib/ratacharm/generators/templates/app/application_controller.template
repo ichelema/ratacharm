@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+module __APP_CLASS__
+  class ApplicationController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    key "q", :quit, scope: :global
+  end
+end

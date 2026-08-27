@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+module __APP_CLASS__
+  module __RESOURCE_MODULE__
+    class ShowView < Ratacharm::View
+      def draw(frame, area)
+        frame.render_widget(
+          RatatuiRuby::Widgets::Paragraph.new(text: __SCREEN_NAME__.title),
+          area
+        )
+      end
+    end
+  end
+end

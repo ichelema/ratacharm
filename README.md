@@ -19,7 +19,8 @@ platform, Windows included).
 - [ ] Run `examples/hello/app.rb` on a real terminal (spike goal)
 - [x] Phase 2: `Ratacharm::Component` + `Components::List` (stateful ListState),
       pane registration in `draw` → Charming mouse hit-testing (`examples/list`)
-- [ ] Phase 3: generators (`ratacharm new` / `generate screen`)
+- [x] Phase 3: `ratacharm new NAME` / `ratacharm generate screen NAME`
+      (Charming's generators, ratatui templates via `template_file` override)
 
 ## Usage sketch
 
