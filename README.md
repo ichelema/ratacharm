@@ -45,8 +45,11 @@ integration points:
 - [x] Real app generated and verified: `D:\Sviluppo\Test\test_ratacharm`
       (two clickable buttons: hello + counter; reusable `Button` component worth
       promoting into `Ratacharm::Components`)
-- [ ] Phase 4 — migrate Smith_TUI (`D:\Sviluppo\Progetti\Smith_TUI`, today a
-      hand-written 337-line ratatui App + gRPC backend) to 2–3 controllers
+- [x] Phase 4 — Smith_TUI migrated to **`D:\Sviluppo\Progetti\smith`**
+      (new project, in-process, no gRPC): MainController + Tree/List/Viewport,
+      Switchyard pipelines in app/actions + app/services (Ikigai style),
+      run_task/on_task for Linear calls. The original hand-written app stays
+      in `D:\Sviluppo\Progetti\Smith_TUI` as reference.
 - [x] Components: `Button`, `Table` (TableState, header-aware clicks),
       `Viewport` (Paragraph scroll + wheel) — demo in `examples/widgets`
 - [x] `Tabs` (horizontal click hit-testing) and `TextInput` (captures_text?,
