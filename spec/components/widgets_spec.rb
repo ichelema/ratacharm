@@ -110,6 +110,42 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Image do
+    let(:kitty_terminal) { Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}) }
+    let(:source) { Charming::Image::Source.new(data: "fake-png-bytes", terminal: kitty_terminal) }
+    let(:image) { described_class.new(source: source, rows: 2, cols: 3) }
+
+    it "builds placeholder rows carrying the image id in the foreground" do
+      rows = image.placeholder_rows
+      expect(rows.length).to eq(2)
+
+      cells, fg = rows.first
+      expect(cells.scan(Charming::Image::Protocol::Kitty::PLACEHOLDER).length).to eq(3)
+      expect(fg).to eq(format("#%06x", source.image_id))
+    end
+
+    it "registers the out-of-band transmit exactly once during a dispatch" do
+      escapes = Charming::Escape.collecting do
+        image.register_transmit
+        image.register_transmit
+      end
+
+      expect(escapes.length).to eq(1)
+      expect(escapes.first.payload).to include("\e_G")
+      expect(source.transmitted?).to be true
+    end
+
+    it "does nothing on terminals without graphics support" do
+      plain = described_class.new(
+        source: Charming::Image::Source.new(data: "x", terminal: Charming::Image::Terminal.new(env: {})),
+        rows: 1, cols: 1
+      )
+
+      escapes = Charming::Escape.collecting { plain.register_transmit }
+      expect(escapes).to be_empty
+    end
+  end
+
   describe "List extras" do
     let(:list) do
       Ratacharm::Components::List.new(items: %w[a b c], activate_on_click: true)

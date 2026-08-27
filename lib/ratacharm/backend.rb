@@ -25,6 +25,14 @@ module Ratacharm
       RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
     end
 
+    # Out-of-band escape (Kitty image transmit, clipboard, notification):
+    # written raw to stdout, bypassing ratatui's cell pipeline — the terminal
+    # consumes it without occupying cells.
+    def write_escape(sequence)
+      $stdout.write(sequence.respond_to?(:payload) ? sequence.payload : sequence.to_s)
+      $stdout.flush
+    end
+
     # Owned by crossterm inside the RatatuiRuby session.
     def show_cursor = nil
 

@@ -80,6 +80,12 @@ integration points:
       `ControllerHelpers#draw` from the focus ring (assign name == slot name);
       components render `Component::FOCUS_STYLE` (yellow bold) on their
       style/highlight_style/thumb_style when focused
+- [x] Inline images: `Components::Image` wraps `Charming::Image::Source`
+      (Kitty Unicode placeholders rebuilt as ratatui text + exact truecolour
+      fg; `Backend#write_escape` flushes the out-of-band transmit). The
+      controller must call `image.register_transmit` inside the dispatch.
+      Kitty/Ghostty only — WezTerm lacks Unicode placeholders → fallback text.
+      Demo in `examples/image` (FORCE_KITTY=1 to override detection).
 - [x] Animation: Charming's `animate` DSL + `Charming::Spring` work unchanged
       (timers are scheduled by the EventLoop, backend-agnostic) — demo in
       `examples/animation`; spring-animated sidebar open/close in
