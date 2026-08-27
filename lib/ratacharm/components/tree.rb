@@ -88,18 +88,35 @@ module Ratacharm
       end
 
       def draw(frame, area)
+        visible = rows
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
-            items: rows.map { |row| row_label(row) },
+            items: visible.map { |row| row_label(row) },
             highlight_symbol: "> ",
             **focus_kwargs(:highlight_style)
           ),
           area,
           @state
         )
+        draw_scrollbar(frame, area, visible.length) if visible.length > area.height
       end
 
       private
+
+      # Visual scrollbar on the right edge when the visible rows overflow the
+      # pane; position comes from the ListState offset ratatui computed on the
+      # last draw.
+      def draw_scrollbar(frame, area, total)
+        frame.render_widget(
+          RatatuiRuby::Widgets::Scrollbar.new(
+            content_length: total, position: @state.offset,
+            **focus_kwargs(:thumb_style)
+          ),
+          RatatuiRuby::Layout::Rect.new(
+            x: area.x + area.width - 1, y: area.y, width: 1, height: area.height
+          )
+        )
+      end
 
       def flatten(nodes, prefix, depth, out = [])
         nodes.each do |node|
