@@ -55,6 +55,10 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] `Form` (multi-field: composes TextInput/Select/TextArea in one slot;
+      tab moves, ctrl+s submits with required/validate checks → `on_submit`
+      gets `{name => value}`, escape → `on_cancel`; size the pane with
+      `form.height`) — demo in `examples/form`
 - [x] `Select` (dropdown: closed = one "value ▾" row, open = option list
       below; the view sizes the pane on `open?` so option clicks hit-test) —
       demo in `examples/select`

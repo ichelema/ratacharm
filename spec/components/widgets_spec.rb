@@ -110,6 +110,56 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Form do
+    let(:form) do
+      described_class.new(fields: [
+        {name: :title, label: "Title", required: true,
+         input: Ratacharm::Components::TextInput.new},
+        {name: :color, label: "Color",
+         input: Ratacharm::Components::Select.new(options: %w[red blue])}
+      ])
+    end
+
+    def char(c)
+      Charming::Events::KeyEvent.new(key: c.to_sym, char: c)
+    end
+
+    it "routes typing to the active field and tabs between fields" do
+      form.handle_key(char("h"))
+      form.handle_key(char("i"))
+      expect(form.values[:title]).to eq("hi")
+
+      form.handle_key(key(:tab))
+      expect(form.active_index).to eq(1)
+      form.handle_key(Charming::Events::KeyEvent.new(key: :tab, shift: true))
+      expect(form.active_index).to eq(0)
+    end
+
+    it "validates required fields on submit, then submits clean values" do
+      form.handle_key(key(:enter))  # empty TextInput submits → advance
+      form.handle_key(key(:enter))  # opens the Select
+      form.handle_key(key(:down))
+      result = form.handle_key(key(:enter)) # picks blue → last field → submit
+      expect(result).to eq(Result.handled)
+      expect(form.errors).to eq(title: "required")
+
+      form.handle_key(Charming::Events::KeyEvent.new(key: :tab, shift: true))
+      form.handle_key(char("x"))
+      ctrl_s = Charming::Events::KeyEvent.new(key: :s, char: "s", ctrl: true)
+      expect(form.handle_key(ctrl_s)).to eq(Result.submitted(title: "x", color: "blue"))
+      expect(form.errors).to be_empty
+    end
+
+    it "cancels on escape unless the active field consumes it" do
+      expect(form.handle_key(key(:escape))).to eq(Result.cancelled)
+
+      form.handle_key(key(:tab))
+      form.handle_key(key(:enter)) # open the Select
+      expect(form.handle_key(key(:escape))).to eq(Result.handled) # Select closes
+      expect(form.handle_key(key(:escape))).to eq(Result.cancelled)
+    end
+  end
+
   describe Ratacharm::Components::Select do
     let(:select) { described_class.new(options: %w[red green blue]) }
 
