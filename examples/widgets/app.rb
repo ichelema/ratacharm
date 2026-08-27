@@ -12,7 +12,11 @@ module WidgetsDemo
     ["Uranus", "19.2 AU"], ["Neptune", "30.1 AU"]
   ].freeze
 
-  LOREM = (1..40).map { |i| "line #{i} — scroll me with the wheel or arrows" }.join("\n")
+  LOREM = {
+    "Lorem" => (1..40).map { |i| "line #{i} — scroll me with the wheel or arrows" }.join("\n"),
+    "Numbers" => (1..40).map { |i| (i**2).to_s }.join("\n"),
+    "Help" => "tab → focus\nenter/click → activate\nleft/right → switch tab\nwheel → scroll\nq → quit"
+  }.freeze
 
   class DemoView < Ratacharm::View
     HEADER = 2
@@ -22,6 +26,7 @@ module WidgetsDemo
       body = area.height - HEADER - 2
       {
         demo_button: RatatuiRuby::Layout::Rect.new(x: 2, y: HEADER, width: 24, height: 1),
+        tabs: RatatuiRuby::Layout::Rect.new(x: half, y: HEADER, width: area.width - half - 2, height: 1),
         table: RatatuiRuby::Layout::Rect.new(x: 2, y: HEADER + 2, width: half - 4, height: body),
         viewport: RatatuiRuby::Layout::Rect.new(x: half, y: HEADER + 2, width: area.width - half - 2, height: body)
       }
@@ -36,6 +41,7 @@ module WidgetsDemo
         RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
       )
       demo_button.draw(frame, rects[:demo_button])
+      tabs.draw(frame, rects[:tabs])
       table.draw(frame, rects[:table])
       viewport.draw(frame, rects[:viewport])
     end
@@ -44,22 +50,24 @@ module WidgetsDemo
   class DemoController < Charming::Controller
     include Ratacharm::ControllerHelpers
 
-    focus_ring :demo_button, :table, :viewport
+    focus_ring :demo_button, :tabs, :table, :viewport
 
     key "q", :quit
     on_select :demo_button, :bump
     on_select :table, :pick
 
     slot(:demo_button) { Ratacharm::Components::Button.new(label: -> { "[ Clicked #{@clicks} times ]" }) }
+    slot(:tabs) { Ratacharm::Components::Tabs.new(titles: LOREM.keys) }
     slot(:table) do
       Ratacharm::Components::Table.new(rows: PLANETS, header: ["Planet", "Distance"])
     end
-    slot(:viewport) { Ratacharm::Components::Viewport.new(content: LOREM) }
+    slot(:viewport) { Ratacharm::Components::Viewport.new(content: LOREM.values.first) }
 
     def show
       @clicks ||= 0
+      viewport.content = LOREM.fetch(tabs.selected_title)
       draw DemoView.new(
-        demo_button: demo_button, table: table, viewport: viewport,
+        demo_button: demo_button, tabs: tabs, table: table, viewport: viewport,
         clicks: @clicks, picked: @picked
       )
     end

@@ -45,6 +45,33 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Tabs do
+    let(:tabs) { described_class.new(titles: %w[aa bb cc]) }
+
+    it "switches with arrows, clamped at both ends" do
+      tabs.handle_key(key(:left))
+      expect(tabs.selected_index).to eq(0)
+
+      tabs.handle_key(key(:right))
+      3.times { tabs.handle_key(key(:l)) }
+      expect(tabs.selected_title).to eq("cc")
+    end
+
+    it "selects the clicked title, ignoring dividers and trailing space" do
+      # segments: " aa "(0..3) | (4) " bb "(5..8) | (9) " cc "(10..13)
+      expect(tabs.handle_mouse(click_at(6))).to eq(Result.handled)
+      expect(tabs.selected_index).to eq(1)
+
+      expect(tabs.handle_mouse(click_at(4))).to be_nil
+      expect(tabs.handle_mouse(click_at(30))).to be_nil
+      expect(tabs.selected_index).to eq(1)
+    end
+
+    def click_at(x)
+      Charming::Events::MouseEvent.new(button: 0, x: x, y: 0)
+    end
+  end
+
   describe Ratacharm::Components::Viewport do
     let(:viewport) { described_class.new(content: (1..30).map { |i| "line #{i}" }.join("\n")) }
 
