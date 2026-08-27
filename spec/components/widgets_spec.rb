@@ -110,6 +110,43 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe "List extras" do
+    let(:list) do
+      Ratacharm::Components::List.new(items: %w[a b c], activate_on_click: true)
+    end
+
+    it "activates the clicked item when activate_on_click is set" do
+      expect(list.handle_mouse(click(1))).to eq(Result.selected("b"))
+    end
+
+    it "moves the selection with the wheel" do
+      wheel_down = Charming::Events::MouseEvent.new(button: 65, x: 0, y: 0)
+      expect(list.handle_mouse(wheel_down)).to eq(Result.handled)
+      expect(list.selected_item).to eq("b")
+    end
+  end
+
+  describe "Tree extras" do
+    let(:tree) do
+      Ratacharm::Components::Tree.new(nodes: [
+        {label: "a", children: [{label: "a1", children: [{label: "leaf"}]}]},
+        {label: "b"}
+      ])
+    end
+
+    it "expand_all! opens every branch" do
+      expect(tree.rows.length).to eq(2)
+      tree.expand_all!
+      expect(tree.rows.length).to eq(4)
+    end
+
+    it "moves the selection with the wheel" do
+      wheel_down = Charming::Events::MouseEvent.new(button: 65, x: 0, y: 0)
+      expect(tree.handle_mouse(wheel_down)).to eq(Result.handled)
+      expect(tree.selected_node[:label]).to eq("b")
+    end
+  end
+
   describe Ratacharm::Components::Sidebar do
     FakeRoute = Struct.new(:name, :title, keyword_init: true)
 

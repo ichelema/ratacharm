@@ -11,11 +11,12 @@ module Ratacharm
     class List < Component
       Result = Charming::Components::Result
 
-      def initialize(items:, label: :to_s.to_proc, highlight_style: nil, **assigns)
+      def initialize(items:, label: :to_s.to_proc, highlight_style: nil, activate_on_click: false, **assigns)
         super(**assigns)
         @items = items
         @label = label
         @highlight_style = highlight_style
+        @activate_on_click = activate_on_click
         @state = RatatuiRuby::ListState.new(items.empty? ? nil : 0)
       end
 
@@ -46,14 +47,19 @@ module Ratacharm
       end
 
       # Pane-local click: y counts rows from the pane top; offset is the scroll
-      # position ratatui computed on the last draw.
+      # position ratatui computed on the last draw. The wheel moves the
+      # selection by one row. With activate_on_click a click also activates
+      # the item (→ on_select), like a nav menu.
       def handle_mouse(event)
+        return move(event.button_name == :scroll_up ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
         return nil unless event.respond_to?(:click?) && event.click?
 
         index = @state.offset + event.y
         return nil if index >= items.length
 
         @state.select(index)
+        return Result.selected(selected_item) if @activate_on_click && selected_item
+
         Result.handled
       end
 
@@ -86,7 +92,9 @@ module Ratacharm
         return @state.select(nil) if items.empty?
 
         current = selected_index
-        @state.select(current.clamp(0, items.length - 1)) if current
+        return @state.select(0) unless current # items arrived: select the first
+
+        @state.select(current.clamp(0, items.length - 1))
       end
     end
   end

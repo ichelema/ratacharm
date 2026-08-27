@@ -62,7 +62,20 @@ module Ratacharm
         end
       end
 
+      # Expands every branch (e.g. data that arrives pre-expanded).
+      def expand_all!(nodes = @nodes, prefix = [])
+        nodes.each do |node|
+          next unless branch?(node)
+
+          path = prefix + [node[:label]]
+          @expanded.add(path)
+          expand_all!(node[:children], path)
+        end
+        self
+      end
+
       def handle_mouse(event)
+        return move(event.button_name == :scroll_up ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
         return nil unless event.respond_to?(:click?) && event.click?
 
         index = @state.offset + event.y
@@ -160,7 +173,9 @@ module Ratacharm
         return @state.select(nil) if visible.empty?
 
         current = selected_index
-        @state.select(current.clamp(0, visible.length - 1)) if current
+        return @state.select(0) unless current # nodes arrived: select the first
+
+        @state.select(current.clamp(0, visible.length - 1))
       end
     end
   end

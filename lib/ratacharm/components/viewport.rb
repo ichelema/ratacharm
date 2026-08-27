@@ -46,6 +46,13 @@ module Ratacharm
         draw_scrollbar(frame, area) if content.lines.length > area.height
       end
 
+      # Public: controllers reset the scroll (e.g. when the shown document
+      # changes) with scroll_to(0).
+      def scroll_to(offset)
+        @offset = offset.clamp(0, max_offset)
+        Result.handled
+      end
+
       private
 
       # Visual scrollbar hugging the pane's right edge (widget-only: the
@@ -66,11 +73,6 @@ module Ratacharm
 
       def scroll_by(delta)
         scroll_to(@offset + delta)
-      end
-
-      def scroll_to(offset)
-        @offset = offset.clamp(0, max_offset)
-        Result.handled
       end
 
       # ponytail: clamps to the last content line, not content-minus-viewport —

@@ -14,22 +14,18 @@ module Ratacharm
       def initialize(routes:, current: nil, title: "Menu", **assigns)
         @current = current
         @title = title
-        super(items: routes, label: ->(route) { route_label(route) }, **assigns)
+        super(items: routes, label: ->(route) { route_label(route) }, activate_on_click: true, **assigns)
         start = routes.index { |route| route.name == current }
         state.select(start) if start
       end
 
-      # Clicks land pane-local: shift past the title rows. Unlike List, a
-      # click on a nav item activates it (→ on_select → navigate), it doesn't
-      # just move the selection.
+      # Clicks land pane-local: shift past the title rows (activation on click
+      # comes from List's activate_on_click).
       def handle_mouse(event)
         return nil unless event.respond_to?(:click?) && event.click?
         return nil if event.y < NAV_OFFSET
 
-        result = super(event.with(y: event.y - NAV_OFFSET))
-        return result unless result&.handled?
-
-        selected_item ? Result.selected(selected_item) : result
+        super(event.with(y: event.y - NAV_OFFSET))
       end
 
       def draw(frame, area)
