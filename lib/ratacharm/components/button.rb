@@ -28,7 +28,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text, **focus_kwargs), area)
       end
     end
   end

@@ -52,8 +52,11 @@ module Ratacharm
       # position/length live in the widget itself, no native state needed).
       def draw_scrollbar(frame, area)
         frame.render_widget(
+          # ponytail: the scrollbar thumb is the only focus indicator here —
+          # short content shows none; add a Block border if that ever matters.
           RatatuiRuby::Widgets::Scrollbar.new(
-            content_length: content.lines.length, position: @offset
+            content_length: content.lines.length, position: @offset,
+            **focus_kwargs(:thumb_style)
           ),
           RatatuiRuby::Layout::Rect.new(
             x: area.x + area.width - 1, y: area.y, width: 1, height: area.height

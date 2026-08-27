@@ -55,6 +55,10 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] Focus indicator: `Component#focused` synced automatically by
+      `ControllerHelpers#draw` from the focus ring (assign name == slot name);
+      components render `Component::FOCUS_STYLE` (yellow bold) on their
+      style/highlight_style/thumb_style when focused
 - [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
 - [ ] Publish to rubygems (blocked on charming release, see below)
 

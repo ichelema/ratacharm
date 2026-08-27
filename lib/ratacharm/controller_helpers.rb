@@ -11,11 +11,21 @@ module Ratacharm
   # component — same contract as Charming's screen_layout panes.
   module ControllerHelpers
     def draw(view)
+      sync_focus(view)
       register_view_artifacts(view)
       assign_response(Charming::Response.render(view), "draw(#{view.class})")
     end
 
     private
+
+    # Assign-name == slot-name convention: every Component assign picks up its
+    # `focused` flag from the focus ring right before drawing, so components
+    # can show a focus indicator without per-controller wiring.
+    def sync_focus(view)
+      view.assigns.each do |name, value|
+        value.focused = (focus.current == name) if value.is_a?(Ratacharm::Component)
+      end
+    end
 
     def register_view_artifacts(view)
       return unless view.respond_to?(:panes)

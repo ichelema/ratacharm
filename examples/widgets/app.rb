@@ -79,7 +79,6 @@ module WidgetsDemo
     def show
       @clicks ||= 0
       viewport.content = LOREM.fetch(tabs.selected_title)
-      name_input.focused = focus.current == :name_input
       draw DemoView.new(
         demo_button: demo_button, name_input: name_input, tabs: tabs,
         table: table, viewport: viewport,

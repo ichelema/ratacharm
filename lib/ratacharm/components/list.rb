@@ -58,11 +58,12 @@ module Ratacharm
       end
 
       def draw(frame, area)
+        style = focused ? FOCUS_STYLE : @highlight_style
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: items.map { |item| @label.call(item) },
             highlight_symbol: "> ",
-            **(@highlight_style ? {highlight_style: @highlight_style} : {})
+            **(style ? {highlight_style: style} : {})
           ),
           area,
           @state

@@ -9,13 +9,10 @@ module Ratacharm
     # asterisks.
     #
     # The terminal cursor is drawn via frame.set_cursor_position, but only when
-    # `focused` is set — the component cannot see the focus ring, so the
-    # controller keeps it in sync in `show`:
-    #
-    #   query.focused = focus.current == :query
+    # `focused` is set — synced automatically by ControllerHelpers#draw from
+    # the focus ring (assign name == slot name).
     class TextInput < Component
       attr_reader :value, :cursor
-      attr_accessor :focused
 
       def initialize(value: "", placeholder: "", masked: false, **assigns)
         super(**assigns)
@@ -23,7 +20,6 @@ module Ratacharm
         @placeholder = placeholder
         @masked = masked
         @cursor = @value.length
-        @focused = false
       end
 
       def value=(value)
@@ -65,7 +61,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: display_text), area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: display_text, **focus_kwargs), area)
         frame.set_cursor_position(area.x + cursor.clamp(0, area.width - 1), area.y) if focused
       end
 

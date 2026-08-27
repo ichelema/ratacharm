@@ -129,6 +129,27 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe "focus indicator" do
+    it "defaults to unfocused on every component" do
+      expect(Ratacharm::Components::Button.new(label: "x").focused).to be_falsy
+    end
+
+    it "is synced onto Component assigns by ControllerHelpers#draw" do
+      focused_button = Ratacharm::Components::Button.new(label: "x")
+      blurred_button = Ratacharm::Components::Button.new(label: "y")
+      blurred_button.focused = true
+      view = Ratacharm::View.new(one: focused_button, two: blurred_button, count: 3)
+
+      helper = Object.new.extend(Ratacharm::ControllerHelpers)
+      ring = Struct.new(:current).new(:one)
+      helper.define_singleton_method(:focus) { ring }
+      helper.send(:sync_focus, view)
+
+      expect(focused_button.focused).to be true
+      expect(blurred_button.focused).to be false
+    end
+  end
+
   describe Ratacharm::Components::Viewport do
     let(:viewport) { described_class.new(content: (1..30).map { |i| "line #{i}" }.join("\n")) }
 

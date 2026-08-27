@@ -45,7 +45,8 @@ module Ratacharm
         frame.render_widget(
           RatatuiRuby::Widgets::Tabs.new(
             titles: titles, selected_index: selected_index || 0,
-            divider: DIVIDER, padding_left: PADDING, padding_right: PADDING
+            divider: DIVIDER, padding_left: PADDING, padding_right: PADDING,
+            **focus_kwargs(:highlight_style)
           ),
           area
         )

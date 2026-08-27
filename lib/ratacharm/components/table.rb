@@ -55,7 +55,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        widget = {rows: rows, highlight_symbol: "> "}
+        widget = {rows: rows, highlight_symbol: "> ", **focus_kwargs(:row_highlight_style)}
         widget[:header] = @header if @header
         widget[:widths] = @widths if @widths
         frame.render_stateful_widget(RatatuiRuby::Widgets::Table.new(**widget), area, @state)
