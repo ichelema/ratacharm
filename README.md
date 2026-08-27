@@ -80,6 +80,9 @@ integration points:
       `ControllerHelpers#draw` from the focus ring (assign name == slot name);
       components render `Component::FOCUS_STYLE` (yellow bold) on their
       style/highlight_style/thumb_style when focused
+- [x] Audio: `Charming::Audio::Player` works unchanged (spawns a system
+      binary — ffplay on Windows —, never touches the TTY) — demo in
+      `examples/audio`
 - [x] Inline images: `Components::Image` wraps `Charming::Image::Source`
       (Kitty Unicode placeholders rebuilt as ratatui text + exact truecolour
       fg; `Backend#write_escape` flushes the out-of-band transmit). The
