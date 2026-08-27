@@ -129,6 +129,45 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Tree do
+    let(:tree) do
+      described_class.new(nodes: [
+        {label: "src", children: [
+          {label: "a.rb", value: 1},
+          {label: "lib", children: [{label: "b.rb", value: 2}]}
+        ]},
+        {label: "README", value: 3}
+      ])
+    end
+
+    it "starts collapsed; enter toggles branches, left collapses" do
+      expect(tree.rows.map { |r| r[:node][:label] }).to eq(["src", "README"])
+
+      tree.handle_key(key(:enter))
+      expect(tree.rows.length).to eq(4)
+
+      tree.handle_key(key(:left))
+      expect(tree.rows.length).to eq(2)
+    end
+
+    it "selects leaves with enter and jumps to the parent with left" do
+      tree.handle_key(key(:right))
+      tree.handle_key(key(:down))
+      expect(tree.handle_key(key(:enter))).to eq(Result.selected({label: "a.rb", value: 1}))
+
+      tree.handle_key(key(:left))
+      expect(tree.selected_node[:label]).to eq("src")
+    end
+
+    it "toggles branches on click and keeps expansion across nodes= refreshes" do
+      expect(tree.handle_mouse(click(0))).to eq(Result.handled)
+      expect(tree.rows.length).to eq(4)
+
+      tree.nodes = tree.nodes.map(&:dup)
+      expect(tree.rows.length).to eq(4) # label-path keyed expansion survives
+    end
+  end
+
   describe "focus indicator" do
     it "defaults to unfocused on every component" do
       expect(Ratacharm::Components::Button.new(label: "x").focused).to be_falsy

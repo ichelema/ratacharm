@@ -55,6 +55,9 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] `Tree` (collapsible tree flattened onto a List/ListState; expansion
+      keyed by label-path, enter/click toggle branches, leaves fire
+      `on_select`) — demo in `examples/tree`
 - [x] Focus indicator: `Component#focused` synced automatically by
       `ControllerHelpers#draw` from the focus ring (assign name == slot name);
       components render `Component::FOCUS_STYLE` (yellow bold) on their
