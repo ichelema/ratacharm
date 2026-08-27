@@ -110,6 +110,40 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::TextArea do
+    let(:input) { described_class.new(value: "ab\ncd") }
+
+    def char(c)
+      Charming::Events::KeyEvent.new(key: c.to_sym, char: c)
+    end
+
+    it "captures text; enter inserts a newline instead of submitting" do
+      expect(input.captures_text?).to be true
+
+      input.handle_key(char("!"))
+      input.handle_key(key(:enter))
+      input.handle_key(char("z"))
+      expect(input.value).to eq("ab\ncd!\nz")
+    end
+
+    it "moves across line boundaries and joins lines with backspace" do
+      input.handle_key(key(:up))       # row 0, col clamped
+      input.handle_key(key(:right))    # end of "ab" → wraps to row 1, col 0
+      expect([input.cursor_row, input.cursor_col]).to eq([1, 0])
+
+      input.handle_key(key(:backspace))
+      expect(input.value).to eq("abcd")
+      expect([input.cursor_row, input.cursor_col]).to eq([0, 2])
+    end
+
+    it "places the cursor from clicks and pastes multiline text" do
+      input.handle_mouse(click(0).with(x: 1))
+      input.handle_paste(Charming::Events::PasteEvent.new(text: "X\r\nY\e"))
+      expect(input.value).to eq("aX\nYb\ncd")
+      expect([input.cursor_row, input.cursor_col]).to eq([1, 1])
+    end
+  end
+
   describe Ratacharm::Components::Modal do
     let(:modal) { described_class.new(message: "Sure?") }
 

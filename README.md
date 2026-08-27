@@ -55,6 +55,9 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] `TextArea` (multiline TextInput: enter = newline, no submit key — the
+      controller reads `value`; scrolls to keep the cursor visible) — demo in
+      `examples/textarea`
 - [x] `Tree` (collapsible tree flattened onto a List/ListState; expansion
       keyed by label-path, enter/click toggle branches, leaves fire
       `on_select`) — demo in `examples/tree`
