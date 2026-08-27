@@ -77,6 +77,12 @@ integration points:
       `ControllerHelpers#draw` from the focus ring (assign name == slot name);
       components render `Component::FOCUS_STYLE` (yellow bold) on their
       style/highlight_style/thumb_style when focused
+- [x] Animation: Charming's `animate` DSL + `Charming::Spring` work unchanged
+      (timers are scheduled by the EventLoop, backend-agnostic) — demo in
+      `examples/animation`; spring-animated sidebar open/close in
+      `examples/sidebar_animation`. Caveat: `Application#coalesce_input?` would need
+      `Backend#input_pending?`, not implementable (ratatui has no 0s peek) —
+      leave coalescing off.
 - [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
 - [ ] Publish to rubygems (blocked on charming release, see below)
 
