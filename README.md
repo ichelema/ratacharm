@@ -49,8 +49,9 @@ integration points:
       hand-written 337-line ratatui App + gRPC backend) to 2–3 controllers
 - [x] Components: `Button`, `Table` (TableState, header-aware clicks),
       `Viewport` (Paragraph scroll + wheel) — demo in `examples/widgets`
-- [ ] More components (Tabs, TextInput — ratatui has no native text input,
-      build on Paragraph + cursor)
+- [x] `Tabs` (horizontal click hit-testing) and `TextInput` (captures_text?,
+      real terminal cursor via `frame.set_cursor_position` + `focused` flag
+      synced by the controller in `show`)
 - [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
 - [ ] Publish to rubygems (blocked on charming release, see below)
 

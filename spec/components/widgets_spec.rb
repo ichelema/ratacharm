@@ -72,6 +72,44 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::TextInput do
+    let(:input) { described_class.new(value: "ab") }
+
+    def char(c)
+      Charming::Events::KeyEvent.new(key: c.to_sym, char: c)
+    end
+
+    it "captures text, inserts at the cursor, and submits on enter" do
+      expect(input.captures_text?).to be true
+
+      input.handle_key(char("c"))
+      input.handle_key(key(:home))
+      input.handle_key(char("x"))
+      expect(input.value).to eq("xabc")
+
+      expect(input.handle_key(key(:enter))).to eq(Result.submitted("xabc"))
+    end
+
+    it "edits with backspace/delete and clamps cursor moves" do
+      input.handle_key(key(:backspace))
+      expect(input.value).to eq("a")
+
+      input.handle_key(key(:home))
+      input.handle_key(key(:delete))
+      expect(input.value).to eq("")
+      expect(input.handle_key(key(:left))).to eq(Result.handled)
+      expect(input.cursor).to eq(0)
+    end
+
+    it "places the cursor from clicks and sanitizes pastes" do
+      input.handle_mouse(click(0).with(x: 1))
+      expect(input.cursor).to eq(1)
+
+      input.handle_paste(Charming::Events::PasteEvent.new(text: "c\nd\e"))
+      expect(input.value).to eq("acdb")
+    end
+  end
+
   describe Ratacharm::Components::Viewport do
     let(:viewport) { described_class.new(content: (1..30).map { |i| "line #{i}" }.join("\n")) }
 

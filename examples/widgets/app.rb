@@ -26,6 +26,7 @@ module WidgetsDemo
       body = area.height - HEADER - 2
       {
         demo_button: RatatuiRuby::Layout::Rect.new(x: 2, y: HEADER, width: 24, height: 1),
+        name_input: RatatuiRuby::Layout::Rect.new(x: 28, y: HEADER, width: 30, height: 1),
         tabs: RatatuiRuby::Layout::Rect.new(x: half, y: HEADER, width: area.width - half - 2, height: 1),
         table: RatatuiRuby::Layout::Rect.new(x: 2, y: HEADER + 2, width: half - 4, height: body),
         viewport: RatatuiRuby::Layout::Rect.new(x: half, y: HEADER + 2, width: area.width - half - 2, height: body)
@@ -35,12 +36,13 @@ module WidgetsDemo
     def draw(frame, area)
       rects = panes(area)
       status = "tab focus · enter/click activate · wheel scrolls · q quits   |   " \
-        "clicks: #{clicks} · picked: #{picked || "-"}"
+        "clicks: #{clicks} · picked: #{picked || "-"} · #{hello || "…"}"
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
         RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
       )
       demo_button.draw(frame, rects[:demo_button])
+      name_input.draw(frame, rects[:name_input])
       tabs.draw(frame, rects[:tabs])
       table.draw(frame, rects[:table])
       viewport.draw(frame, rects[:viewport])
@@ -50,13 +52,15 @@ module WidgetsDemo
   class DemoController < Charming::Controller
     include Ratacharm::ControllerHelpers
 
-    focus_ring :demo_button, :tabs, :table, :viewport
+    focus_ring :demo_button, :name_input, :tabs, :table, :viewport
 
     key "q", :quit
     on_select :demo_button, :bump
     on_select :table, :pick
+    on_submit :name_input, :hello
 
     slot(:demo_button) { Ratacharm::Components::Button.new(label: -> { "[ Clicked #{@clicks} times ]" }) }
+    slot(:name_input) { Ratacharm::Components::TextInput.new(placeholder: "type your name, enter greets") }
     slot(:tabs) { Ratacharm::Components::Tabs.new(titles: LOREM.keys) }
     slot(:table) do
       Ratacharm::Components::Table.new(rows: PLANETS, header: ["Planet", "Distance"])
@@ -66,10 +70,17 @@ module WidgetsDemo
     def show
       @clicks ||= 0
       viewport.content = LOREM.fetch(tabs.selected_title)
+      name_input.focused = focus.current == :name_input
       draw DemoView.new(
-        demo_button: demo_button, tabs: tabs, table: table, viewport: viewport,
-        clicks: @clicks, picked: @picked
+        demo_button: demo_button, name_input: name_input, tabs: tabs,
+        table: table, viewport: viewport,
+        clicks: @clicks, picked: @picked, hello: @hello
       )
+    end
+
+    def hello(name)
+      @hello = name.empty? ? nil : "Hello, #{name}!"
+      show
     end
 
     def bump(_ = nil)
