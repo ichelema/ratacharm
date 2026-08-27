@@ -52,6 +52,9 @@ integration points:
 - [x] `Tabs` (horizontal click hit-testing) and `TextInput` (captures_text?,
       real terminal cursor via `frame.set_cursor_position` + `focused` flag
       synced by the controller in `show`)
+- [x] `Modal` (Clear + Block popup, swallows keys; pair with
+      `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
+      scrollbar built into `Viewport`
 - [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
 - [ ] Publish to rubygems (blocked on charming release, see below)
 

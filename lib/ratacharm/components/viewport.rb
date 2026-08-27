@@ -43,9 +43,23 @@ module Ratacharm
           RatatuiRuby::Widgets::Paragraph.new(text: content, scroll: [@offset, 0]),
           area
         )
+        draw_scrollbar(frame, area) if content.lines.length > area.height
       end
 
       private
+
+      # Visual scrollbar hugging the pane's right edge (widget-only: the
+      # position/length live in the widget itself, no native state needed).
+      def draw_scrollbar(frame, area)
+        frame.render_widget(
+          RatatuiRuby::Widgets::Scrollbar.new(
+            content_length: content.lines.length, position: @offset
+          ),
+          RatatuiRuby::Layout::Rect.new(
+            x: area.x + area.width - 1, y: area.y, width: 1, height: area.height
+          )
+        )
+      end
 
       def scroll_by(delta)
         scroll_to(@offset + delta)

@@ -110,6 +110,25 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Modal do
+    let(:modal) { described_class.new(message: "Sure?") }
+
+    it "submits on y/enter, cancels on n/escape, swallows everything else" do
+      expect(modal.handle_key(key(:y))).to eq(Result.submitted(true))
+      expect(modal.handle_key(key(:enter))).to eq(Result.submitted(true))
+      expect(modal.handle_key(key(:n))).to eq(Result.cancelled)
+      expect(modal.handle_key(key(:escape))).to eq(Result.cancelled)
+      expect(modal.handle_key(key(:q))).to eq(Result.handled)
+    end
+
+    it "supports live callable messages" do
+      count = 3
+      live = described_class.new(message: -> { "now #{count}" })
+
+      expect(live.message).to eq("now 3")
+    end
+  end
+
   describe Ratacharm::Components::Viewport do
     let(:viewport) { described_class.new(content: (1..30).map { |i| "line #{i}" }.join("\n")) }
 

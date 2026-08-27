@@ -13,8 +13,8 @@ module WidgetsDemo
   ].freeze
 
   LOREM = {
-    "Lorem" => (1..40).map { |i| "line #{i} — scroll me with the wheel or arrows" }.join("\n"),
-    "Numbers" => (1..40).map { |i| (i**2).to_s }.join("\n"),
+    "Lorem" => (1..120).map { |i| "line #{i} — scroll me with the wheel or arrows" }.join("\n"),
+    "Numbers" => (1..120).map { |i| (i**2).to_s }.join("\n"),
     "Help" => "tab → focus\nenter/click → activate\nleft/right → switch tab\nwheel → scroll\nq → quit"
   }.freeze
 
@@ -46,6 +46,7 @@ module WidgetsDemo
       tabs.draw(frame, rects[:tabs])
       table.draw(frame, rects[:table])
       viewport.draw(frame, rects[:viewport])
+      confirm.draw(frame, area) if confirm # last: draws over everything
     end
   end
 
@@ -55,9 +56,12 @@ module WidgetsDemo
     focus_ring :demo_button, :name_input, :tabs, :table, :viewport
 
     key "q", :quit
+    key "d", :ask_reset
     on_select :demo_button, :bump
     on_select :table, :pick
     on_submit :name_input, :hello
+    on_submit :confirm, :do_reset
+    on_cancel :confirm, :keep
 
     slot(:demo_button) { Ratacharm::Components::Button.new(label: -> { "[ Clicked #{@clicks} times ]" }) }
     slot(:name_input) { Ratacharm::Components::TextInput.new(placeholder: "type your name, enter greets") }
@@ -66,6 +70,11 @@ module WidgetsDemo
       Ratacharm::Components::Table.new(rows: PLANETS, header: ["Planet", "Distance"])
     end
     slot(:viewport) { Ratacharm::Components::Viewport.new(content: LOREM.values.first) }
+    slot(:confirm) do
+      Ratacharm::Components::Modal.new(
+        title: "Reset", message: -> { "Reset the counter? (now #{@clicks})" }
+      )
+    end
 
     def show
       @clicks ||= 0
@@ -74,12 +83,36 @@ module WidgetsDemo
       draw DemoView.new(
         demo_button: demo_button, name_input: name_input, tabs: tabs,
         table: table, viewport: viewport,
-        clicks: @clicks, picked: @picked, hello: @hello
+        clicks: @clicks, picked: @picked, hello: @hello,
+        confirm: @confirm_open && confirm
       )
     end
 
     def hello(name)
       @hello = name.empty? ? nil : "Hello, #{name}!"
+      show
+    end
+
+    def ask_reset
+      @confirm_open = true
+      focus.push_scope([:confirm], origin: :modal)
+      show
+    end
+
+    def do_reset(_value)
+      @clicks = 0
+      close_confirm
+    end
+
+    def keep
+      close_confirm
+    end
+
+    private
+
+    def close_confirm
+      @confirm_open = false
+      focus.pop_scope
       show
     end
 
