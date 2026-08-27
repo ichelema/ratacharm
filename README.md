@@ -55,6 +55,11 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] Shell chrome: `Components::Sidebar` (route list, click/enter →
+      `navigate`) + `Components::Palette` overlay driven by the
+      `Ratacharm::Shell` concern (`command` DSL, inherited by screens;
+      `open_palette` bound by the app, e.g. `key "ctrl+p"`) — demo in
+      `examples/shell`
 - [x] `Form` (multi-field: composes TextInput/Select/TextArea in one slot;
       tab moves, ctrl+s submits with required/validate checks → `on_submit`
       gets `{name => value}`, escape → `on_cancel`; size the pane with
@@ -93,6 +98,8 @@ integration points:
    `{slot_name => RatatuiRuby::Layout::Rect}`, computed *purely* (Layout math,
    no drawing) so the same rects feed `draw` and Charming's hit-testing.
    Pane name must equal the slot name. Coordinates arrive pane-local.
+   Panes with no same-named slot are layout-only and skipped (registering
+   them as focus slots raises `Charming::UnknownSlot`).
 5. **`ListState#select_next` is optimistic** (runs past the end until the next
    draw reclamps) — `Components::List` clamps indices itself.
 6. **Slot memoization is your friend**: declare components in `slot(:name) {}`

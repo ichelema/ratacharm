@@ -19,7 +19,10 @@ require_relative "ratacharm/components/modal"
 require_relative "ratacharm/components/select"
 require_relative "ratacharm/components/form"
 require_relative "ratacharm/components/tree"
+require_relative "ratacharm/components/sidebar"
+require_relative "ratacharm/components/palette"
 require_relative "ratacharm/controller_helpers"
+require_relative "ratacharm/shell"
 
 # Ratacharm: Charming's Rails-like MVC (routes, controllers, state, event loop)
 # with RatatuiRuby as the rendering layer. Event-driven repaints (only on

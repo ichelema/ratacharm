@@ -110,6 +110,71 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Sidebar do
+    FakeRoute = Struct.new(:name, :title, keyword_init: true)
+
+    let(:routes) do
+      [FakeRoute.new(name: :root, title: "Home"), FakeRoute.new(name: :about, title: "About")]
+    end
+    let(:sidebar) { described_class.new(routes: routes, current: :about) }
+
+    it "starts on the current route and selects with enter" do
+      expect(sidebar.selected_index).to eq(1)
+      expect(sidebar.handle_key(key(:enter))).to eq(Result.selected(routes[1]))
+    end
+
+    it "shifts clicks past the title offset and activates the clicked route" do
+      expect(sidebar.handle_mouse(click(0))).to be_nil # title row
+      expect(sidebar.handle_mouse(click(2))).to eq(Result.selected(routes[0]))
+      expect(sidebar.selected_item).to eq(routes[0])
+    end
+  end
+
+  describe Ratacharm::Components::Palette do
+    let(:palette) do
+      described_class.new(commands: [
+        {label: "Go home", value: :home},
+        {label: "Quit", value: :quit}
+      ])
+    end
+
+    def char(c)
+      Charming::Events::KeyEvent.new(key: c.to_sym, char: c)
+    end
+
+    it "filters as you type, selects with enter, un-filters with backspace" do
+      expect(palette.captures_text?).to be true
+
+      palette.handle_key(char("q"))
+      expect(palette.filtered.map { |c| c[:label] }).to eq(["Quit"])
+      expect(palette.handle_key(key(:enter))).to eq(Result.selected(label: "Quit", value: :quit))
+
+      palette.handle_key(key(:backspace))
+      expect(palette.filtered.length).to eq(2)
+    end
+
+    it "cancels on escape and swallows other keys" do
+      expect(palette.handle_key(key(:escape))).to eq(Result.cancelled)
+      expect(palette.handle_key(key(:x))).to eq(Result.handled)
+    end
+  end
+
+  describe Ratacharm::Shell do
+    it "registers commands per class and inherits them in subclasses" do
+      base = Class.new(Charming::Controller) do
+        include Ratacharm::ControllerHelpers
+        include Ratacharm::Shell
+        command "Base", :base_action
+      end
+      child = Class.new(base) do
+        command "Child", :child_action
+      end
+
+      expect(base.palette_commands.map { |c| c[:label] }).to eq(["Base"])
+      expect(child.palette_commands.map { |c| c[:label] }).to eq(["Base", "Child"])
+    end
+  end
+
   describe Ratacharm::Components::Form do
     let(:form) do
       described_class.new(fields: [
