@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+require "charming"
+require "ratatui_ruby"
+
+require_relative "ratacharm/version"
+require_relative "ratacharm/backend"
+require_relative "ratacharm/renderer"
+require_relative "ratacharm/view"
+require_relative "ratacharm/controller_helpers"
+
+# Ratacharm: Charming's Rails-like MVC (routes, controllers, state, event loop)
+# with RatatuiRuby as the rendering layer. Event-driven repaints (only on
+# controller responses) drawing immediate-mode ratatui widgets.
+module Ratacharm
+  # Entry point, mirroring Charming.run: boots a Charming Runtime wired to the
+  # RatatuiRuby backend and renderer. The terminal is restored even on crash.
+  def self.run(application)
+    # Runtime#initialize reads backend.size before setup_terminal runs, and
+    # RatatuiRuby refuses size queries on an uninitialized terminal.
+    RatatuiRuby.init_terminal unless RatatuiRuby.terminal_active?
+    Charming::Runtime.new(application, backend: Backend.new, renderer: Renderer.new).run
+  ensure
+    RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+  end
+end
