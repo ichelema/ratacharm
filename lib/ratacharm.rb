@@ -16,6 +16,7 @@ require_relative "ratacharm/components/tabs"
 require_relative "ratacharm/components/text_input"
 require_relative "ratacharm/components/text_area"
 require_relative "ratacharm/components/modal"
+require_relative "ratacharm/components/select"
 require_relative "ratacharm/components/tree"
 require_relative "ratacharm/controller_helpers"
 

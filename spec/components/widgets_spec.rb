@@ -110,6 +110,37 @@ RSpec.describe "interactive components" do
     end
   end
 
+  describe Ratacharm::Components::Select do
+    let(:select) { described_class.new(options: %w[red green blue]) }
+
+    it "opens on enter, navigates, and selects" do
+      expect(select.open?).to be false
+      select.handle_key(key(:enter))
+      expect(select.open?).to be true
+
+      select.handle_key(key(:down))
+      expect(select.handle_key(key(:enter))).to eq(Result.selected("green"))
+      expect(select.open?).to be false
+      expect(select.selected_option).to eq("green")
+    end
+
+    it "swallows keys while open and closes on escape" do
+      select.handle_key(key(:enter))
+      expect(select.handle_key(key(:q))).to eq(Result.handled)
+      expect(select.handle_key(key(:escape))).to eq(Result.handled)
+      expect(select.open?).to be false
+      expect(select.handle_key(key(:q))).to be_nil
+    end
+
+    it "opens on click and picks the clicked option row" do
+      select.handle_mouse(click(0))
+      expect(select.open?).to be true
+
+      expect(select.handle_mouse(click(3))).to eq(Result.selected("blue"))
+      expect(select.open?).to be false
+    end
+  end
+
   describe Ratacharm::Components::TextArea do
     let(:input) { described_class.new(value: "ab\ncd") }
 

@@ -55,6 +55,9 @@ integration points:
 - [x] `Modal` (Clear + Block popup, swallows keys; pair with
       `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
       scrollbar built into `Viewport`
+- [x] `Select` (dropdown: closed = one "value ▾" row, open = option list
+      below; the view sizes the pane on `open?` so option clicks hit-test) —
+      demo in `examples/select`
 - [x] `TextArea` (multiline TextInput: enter = newline, no submit key — the
       controller reads `value`; scrolls to keep the cursor visible) — demo in
       `examples/textarea`
