@@ -23,8 +23,8 @@ module Ratacharm
 
       def handle_key(event)
         case Charming.key_of(event)
-        when :up then scroll_by(-1)
-        when :down then scroll_by(+1)
+        when :up, :k then scroll_by(-1)
+        when :down, :j then scroll_by(+1)
         when :page_up then scroll_by(-PAGE)
         when :page_down then scroll_by(+PAGE)
         when :home then scroll_to(0)

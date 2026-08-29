@@ -6,10 +6,12 @@ module Ratacharm
     # lives for the component's lifetime (declare it in a Charming `slot` so
     # selection survives events); items refresh via `items=` on each show.
     #
-    # handle_key: up/k / down/j move, enter → Result.selected(item).
+    # handle_key: up/k / down/j move, page up/down jump, enter →
+    # Result.selected(item).
     # handle_mouse: pane-local click selects the clicked row (offset-aware).
     class List < Component
       Result = Charming::Components::Result
+      PAGE = 10
 
       def initialize(items:, label: :to_s.to_proc, highlight_style: nil, activate_on_click: false, **assigns)
         super(**assigns)
@@ -39,6 +41,8 @@ module Ratacharm
         case Charming.key_of(event)
         when :up, :k then move(-1)
         when :down, :j then move(+1)
+        when :page_up then move(-PAGE)
+        when :page_down then move(+PAGE)
         when :enter
           return nil unless selected_item
 
