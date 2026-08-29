@@ -30,10 +30,10 @@ module Ratacharm
     def register_view_artifacts(view)
       return unless view.respond_to?(:panes)
 
-      # Layout-only panes (no same-named slot/method on the controller, e.g. a
-      # static :content area) are skipped — registering them as focus slots
-      # raises Charming::UnknownSlot.
-      panes = view.panes(screen_area).select { |name, _| respond_to?(name, true) }
+      # Layout-only panes (nothing declares them: no `slot`, no `focus_ring`
+      # entry, no same-named method) are skipped — registering them as focus
+      # slots raises Charming::UnknownSlot.
+      panes = view.panes(screen_area).select { |name, _| known_slot?(name) }
       return if panes.empty?
 
       dispatch_render_artifacts << Charming::RenderArtifacts.new(

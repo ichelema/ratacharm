@@ -116,8 +116,10 @@ integration points:
    `{slot_name => RatatuiRuby::Layout::Rect}`, computed *purely* (Layout math,
    no drawing) so the same rects feed `draw` and Charming's hit-testing.
    Pane name must equal the slot name. Coordinates arrive pane-local.
-   Panes with no same-named slot are layout-only and skipped (registering
-   them as focus slots raises `Charming::UnknownSlot`).
+   Panes nothing declares — no `slot`, no `focus_ring` entry, no same-named
+   method — are layout-only and skipped (registering them as focus slots
+   raises `Charming::UnknownSlot`). A `focus_ring` name with no component is
+   enough for a pane that only the shell handles, e.g. `:sidebar`.
 5. **`ListState#select_next` is optimistic** (runs past the end until the next
    draw reclamps) — `Components::List` clamps indices itself.
 6. **Slot memoization is your friend**: declare components in `slot(:name) {}`
