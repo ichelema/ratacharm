@@ -20,3 +20,5 @@ Leggi prima [../RIPRESA.md](../RIPRESA.md) (stato del lavoro), poi solo i file c
 - Quando un fatto cambia, correggi la riga: la storia resta in git.
 - Memoria esterna: il bank Hindsight `ratacharm` (tag `repo:ratacharm`) contiene i fatti
   d'ambiente. Il repository resta la fonte di verità.
+- Issue: si tracciano nel progetto Linear **Ratacharm** (decisione 9 in
+  [decisioni.md](decisioni.md)).

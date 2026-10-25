@@ -48,3 +48,6 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      colonne), inserisce nell'`ApplicationController` `layout`, lo slot `:sidebar`,
      `on_select :sidebar, :go_to`, ctrl+t per i temi, e registra i temi built-in. Non
      inserisce `focus_ring`: un ring esplicito toglierebbe da Tab i pane degli screen.
+9. **2026-10-25 — Issue su Linear.** L'utente ha creato il progetto Linear **Ratacharm** per
+   tenere traccia delle issue: bug nuovi, limiti da riprendere e lavoro futuro vanno lì.
+   [bug.md](bug.md) resta la memoria tecnica (causa, stato, correzione) dei bug già trattati.

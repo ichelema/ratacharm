@@ -3,6 +3,8 @@
 Leggi questo file all'inizio di ogni sessione, poi [memory/indice.md](memory/indice.md).
 Aggiornalo alla fine di ogni fase.
 
+Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 2026-10-25).
+
 ## Obiettivo (richiesta dell'utente, 2026-10-25)
 
 1. Integrazione completa con RatatuiRuby: tutti i widget, con un componente interattivo dove
@@ -61,7 +63,7 @@ accettati") e nel README ("Known limits").
 
 ## Prossimo passo
 
-Nessun lavoro aperto. Controlli non fatti, possibili in una sessione futura:
+Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear Ratacharm:
 
 - terminale reale: la suite usa il terminale di test di RatatuiRuby; i PTY sono stati usati
   solo per Quick start, sospensione (CORE-05) ed esempi singoli;
