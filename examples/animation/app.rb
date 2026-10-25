@@ -39,7 +39,7 @@ module AnimationDemo
     end
 
     def bounce
-      @target = (@target > 10) ? 2.0 : (screen.width - 4).to_f
+      @target = (@target > screen.width / 2.0) ? 2.0 : (screen.width - 4).to_f
       start_timer(:slide)
       show
     end

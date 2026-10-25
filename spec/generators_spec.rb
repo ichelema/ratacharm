@@ -2,6 +2,8 @@
 
 require "spec_helper"
 require "ratacharm/generators"
+require "bundler"
+require "open3"
 require "stringio"
 require "tmpdir"
 
@@ -12,33 +14,166 @@ RSpec.describe "ratacharm generators" do
 
   let(:out) { StringIO.new }
 
-  def generate_app
-    Ratacharm::Generators::AppGenerator.new("demo", out: out, destination: @tmp).generate
+  def generate_app(**options)
+    Ratacharm::Generators::AppGenerator.new("demo", out: out, destination: @tmp, **options).generate
     File.join(@tmp, "demo")
   end
+
+  def read(app, path) = File.read(File.join(app, path))
 
   it "generates an app wired to Ratacharm, without the string layout" do
     app = generate_app
 
-    expect(File.read(File.join(app, "exe/demo"))).to include("Ratacharm.run(Demo::Application.new)")
-    expect(File.read(File.join(app, "lib/demo.rb"))).to include('require "ratacharm"')
-    expect(File.read(File.join(app, "demo.gemspec"))).to include('spec.add_dependency "ratacharm"')
-    expect(File.read(File.join(app, "app/controllers/application_controller.rb")))
-      .to include("Ratacharm::ControllerHelpers")
+    expect(read(app, "exe/demo")).to include("Ratacharm.run(Demo::Application.new)")
+    expect(read(app, "lib/demo.rb")).to include('require "ratacharm"')
+    expect(read(app, "demo.gemspec")).to include('spec.add_dependency "charming"')
+      .and include('spec.add_dependency "ratacharm"')
+    expect(read(app, "app/controllers/application_controller.rb")).to include("Ratacharm::ControllerHelpers")
+      .and include("include Ratacharm::Shell").and include(%(key "ctrl+p", :open_palette))
+    expect(read(app, "spec/spec_helper.rb")).to include("config.include Ratacharm::TestHelper")
+    expect(read(app, "config/routes.rb")).to include("ratacharm generate screen NAME")
     expect(File.exist?(File.join(app, "app/views/layouts/application_layout.rb"))).to be false
+    expect(File.exist?(File.join(app, "app/views/.keep"))).to be true # Zeitwerk needs the directory
   end
 
-  it "generates a screen with a draw-based view, route, and no palette command" do
+  it "points the Gemfile at the checkouts ratacharm and charming run from" do
+    gemfile = read(generate_app, "Gemfile")
+
+    expect(gemfile).to include(%(gem "ratacharm", path: #{Ratacharm::Generators::AppGenerator::ROOT.inspect}))
+    expect(gemfile).to include(%(gem "charming", path: #{Gem.loaded_specs["charming"].full_gem_path.inspect}))
+  end
+
+  it "leaves installed gems to the gemspec" do
+    roots = [Ratacharm::Generators::AppGenerator::ROOT, Gem.loaded_specs["charming"].full_gem_path]
+    allow(Gem).to receive(:path).and_return(roots.map { |root| File.dirname(root) })
+
+    expect(read(generate_app, "Gemfile")).not_to include("path:")
+  end
+
+  it "generates a database app that points at ratacharm's db commands" do
+    app = generate_app(database: "sqlite3")
+
+    expect(read(app, "demo.gemspec")).to include('spec.add_dependency "ratacharm"')
+      .and include('spec.add_dependency "activerecord"')
+    expect(read(app, "README.md")).to include("bundle exec ratacharm db:setup", "bundle exec ratacharm generate layout")
+    expect(File.exist?(File.join(app, "config/database.rb"))).to be true
+  end
+
+  it "generates a screen with a draw-based view, a route, and a palette command" do
     app = generate_app
     Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
 
-    controller = File.read(File.join(app, "app/controllers/home_controller.rb"))
-    expect(controller).to include("draw Home::ShowView.new(home: home)")
+    expect(read(app, "app/controllers/home_controller.rb")).to include("draw Home::ShowView.new(home: home_state)")
+    expect(read(app, "app/views/home/show_view.rb")).to include("Ratacharm::View").and include("def draw(frame, area)")
+    expect(read(app, "spec/controllers/home_controller_spec.rb")).to include('expect(screen_text(view)).to include("Home")')
+    expect(read(app, "config/routes.rb")).to include('screen :home, "home#show"')
+    expect(read(app, "app/controllers/application_controller.rb")).to include(%(command "Home" do\n      navigate :home))
+  end
 
-    view = File.read(File.join(app, "app/views/home/show_view.rb"))
-    expect(view).to include("Ratacharm::View").and include("def draw(frame, area)")
+  it "refuses screen names the generated view cannot read" do
+    app = generate_app
 
-    expect(File.read(File.join(app, "config/routes.rb"))).to include('screen :home, "home#show"')
-    expect(File.read(File.join(app, "app/controllers/application_controller.rb"))).not_to include("command")
+    expect { Ratacharm::Generators::ScreenGenerator.new("display", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, /Kernel#display/)
+    %w[draw theme theme_style paint_background].each do |name|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{name} is a Ratacharm::View method/)
+    end
+    # The view reads `name.title` inside draw(frame, area): frame.title raised,
+    # and `case.title` did not even parse.
+    {"frame" => "a parameter of the view's draw", "area" => "a parameter of the view's draw",
+     "case" => "a Ruby keyword", "self" => "a Ruby keyword"}.each do |name, reason|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{name} is #{reason}/)
+    end
+  end
+
+  # app/views/ratacharm/ defines Demo::Ratacharm, and inside `module Demo` the
+  # generated code's Ratacharm::View resolves to it: the app cannot load (the
+  # same for File in application.rb). The app's loader reads app/views/version/
+  # as its VERSION string. A controller draws views that cannot exist.
+  it "refuses screen, view and controller names whose view module breaks the app" do
+    app = generate_app
+
+    reasons = {"ratacharm" => "would hide Ratacharm", "ratatui_ruby" => "would hide RatatuiRuby",
+               "charming" => "would hide Charming", "file" => "would hide File", "version" => "would clash with the app's VERSION"}
+    reasons.each do |name, reason|
+      [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+        expect { generator.new(name, [], out: out, destination: app) }
+          .to raise_error(Charming::Generators::Error, /#{name} #{reason}/)
+      end
+    end
+    expect { Ratacharm::Generators::ViewGenerator.new("home", ["file"], out: out, destination: app) }.not_to raise_error
+  end
+
+  it "generates draw-based components, views, and controllers" do
+    app = generate_app
+    Ratacharm::Generators::ComponentGenerator.new("counter", [], out: out, destination: app).generate
+    Ratacharm::Generators::ViewGenerator.new("home", ["edit"], out: out, destination: app).generate
+    Ratacharm::Generators::ControllerGenerator.new("settings", %w[show edit], out: out, destination: app).generate
+
+    expect(read(app, "app/components/counter_component.rb"))
+      .to include("class CounterComponent < Ratacharm::Component").and include("def draw(frame, area)")
+    expect(read(app, "app/views/home/edit_view.rb"))
+      .to include("class EditView < Ratacharm::View").and include("def draw(frame, area)")
+    expect(read(app, "app/controllers/settings_controller.rb"))
+      .to include("draw Settings::ShowView.new").and include("draw Settings::EditView.new")
+  end
+
+  describe "a generated app, end to end" do
+    # GEM_HOME inside the app: bundler writes the executables of path gems (the
+    # app itself) into GEM_HOME/bin, which must not leak into the real gem bin dir.
+    def sh(command, dir, success: true)
+      env = {"GEM_HOME" => File.join(dir, ".gems"), "GEM_PATH" => Gem.path.join(File::PATH_SEPARATOR)}
+      output, status = Bundler.with_unbundled_env { Open3.capture2e(env, command, chdir: dir) }
+      raise "`#{command}` #{success ? "failed" : "passed"}:\n#{output}" unless status.success? == success
+
+      output
+    end
+
+    it "bundles against the local checkouts, boots fresh, passes its own specs, and navigates" do
+      app = generate_app
+      sh("bundle install --local", app)
+      boot = %(bundle exec ruby -e 'require "demo"; require "ratacharm/test_helper"; puts Ratacharm::TestHelper.run_app(Demo::Application.new).last')
+      expect(sh(boot, app)).not_to be_empty # no screen yet: Charming's welcome
+
+      # session is a Controller method, test a private Kernel one: both must work.
+      %w[home session test].each { |screen| Ratacharm::Generators::ScreenGenerator.new(screen, [], out: out, destination: app).generate }
+      Ratacharm::Generators::LayoutGenerator.new("application", [], out: out, destination: app).generate
+      routes = File.join(app, "config/routes.rb")
+      File.write(routes, File.read(routes).sub('#   root "home#show"', 'root "home#show"'))
+      File.write(File.join(app, "spec/boot_spec.rb"), <<~RUBY)
+        RSpec.describe Demo::Application do
+          # The screen's title, right of the layout's 22-column sidebar.
+          def content(frame) = frame.lines[1][23..].strip
+
+          it "draws home, reaches session through the palette, and quits on q" do
+            frames = run_app(described_class.new, keystroke("ctrl+p"), *type("Session"), keystroke("enter"),
+              keystroke("q"), quit: false)
+
+            expect(content(frames.first)).to eq("Home")
+            expect(frames[1]).to include("Command palette")
+            expect(content(frames.last)).to eq("Session")
+            expect(frames.last).not_to include("Command palette")
+          end
+
+          it "navigates from the layout's sidebar" do
+            frames = run_app(described_class.new, click(4, 4))
+
+            expect(frames.first).to include("Menu")
+            expect(content(frames.last)).to eq("Session")
+          end
+        end
+      RUBY
+
+      expect(sh("bundle exec rspec", app)).to include("14 examples, 0 failures") # 4 per screen + 2 boot
+
+      # The layout's sidebar lists every screen title: the controller spec
+      # still fails when the screen's own view stops drawing it.
+      view = File.join(app, "app/views/session/show_view.rb")
+      File.write(view, File.read(view).sub("session.title", '"BROKEN"'))
+      expect(sh("bundle exec rspec spec/controllers/session_controller_spec.rb", app, success: false))
+        .to include("1 example, 1 failure")
+    end
   end
 end

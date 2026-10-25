@@ -13,10 +13,10 @@ module FormDemo
     end
 
     def draw(frame, area)
-      status = "tab next field · ctrl+s submit · esc quits   |   #{saved || "not saved yet"}"
+      status = "#{saved || "not saved yet"}\nesc quits · tab next field · ctrl+s submit"
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
-        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
+        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 2)
       )
       profile_form.draw(frame, panes(area)[:profile_form])
     end

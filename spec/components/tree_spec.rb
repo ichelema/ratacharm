@@ -1,0 +1,306 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+module TreeSpecApp
+  Rect = RatatuiRuby::Layout::Rect
+
+  class ShowView < Ratacharm::View
+    def panes(area) = {tree: Rect.new(x: 0, y: 1, width: area.width, height: area.height - 1)}
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "picked: #{picked}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+      tree.draw(frame, panes(area)[:tree])
+    end
+  end
+
+  class HomeController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    on_select :tree, :pick
+    slot(:tree) { Ratacharm::Components::Tree.new(nodes: [{label: "src", children: [{label: "a.rb"}]}]) }
+
+    def show = draw(ShowView.new(tree: tree, picked: @picked))
+
+    def pick(node) = (@picked = node[:label]) && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::Components::Tree do
+  let(:result) { Charming::Components::Result }
+  let(:tree) do
+    described_class.new(nodes: [
+      {label: "src", children: [
+        {label: "a.rb", value: 1},
+        {label: "lib", children: [{label: "b.rb", value: 2}]}
+      ]},
+      {label: "README", value: 3}
+    ])
+  end
+  let(:deep) do
+    described_class.new(nodes: [
+      {label: "a", children: [{label: "a1", children: [{label: "leaf"}]}]},
+      {label: "b"}
+    ])
+  end
+  let(:long) { described_class.new(nodes: (1..30).map { |i| {label: "n#{i}"} }) }
+
+  def key(name) = Charming::Events::KeyEvent.new(key: name)
+
+  def pane_mouse(y, button: 0, x: 0) = Charming::Events::MouseEvent.new(button: button, x: x, y: y)
+
+  def rect(x, y, width, height) = RatatuiRuby::Layout::Rect.new(x: x, y: y, width: width, height: height)
+
+  def labels(tree) = tree.rows.map { |row| row[:node][:label] }
+
+  it "paints the selected row with the theme's :selected, and the focus style while focused" do
+    nord = Charming::UI::Theme.load_builtin("nord")
+    cell = -> {
+      headless(12, 3) {
+        Ratacharm::Renderer.new.render(tree)
+        RatatuiRuby.get_cell_at(3, 0)
+      }
+    }
+    expect(cell.call.bg).to be_nil
+
+    tree.app_theme = nord
+    expect(cell.call.bg).to eq(Ratacharm::Theme.style(nord, :selected).bg)
+    tree.focused = true
+    expect(cell.call.fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+  end
+
+  it "starts collapsed; enter toggles branches, left/h collapse and l expands" do
+    expect(tree.rows.map { |r| r[:node][:label] }).to eq(["src", "README"])
+
+    tree.handle_key(key(:enter))
+    expect(tree.rows.length).to eq(4)
+
+    tree.handle_key(key(:left))
+    expect(tree.rows.length).to eq(2)
+
+    expect(tree.handle_key(key(:l))).to eq(result.handled)
+    expect(tree.rows.length).to eq(4)
+    expect(tree.handle_key(key(:h))).to eq(result.handled)
+    expect(tree.rows.length).to eq(2)
+  end
+
+  it "selects leaves with enter and jumps to the parent with left" do
+    tree.handle_key(key(:right))
+    tree.handle_key(key(:down))
+    expect(tree.handle_key(key(:enter))).to eq(result.selected({label: "a.rb", value: 1}))
+
+    tree.handle_key(key(:left))
+    expect(tree.selected_node[:label]).to eq("src")
+  end
+
+  it "toggles branches on click and keeps expansion across nodes= refreshes" do
+    expect(tree.handle_mouse(pane_mouse(0))).to eq(result.handled)
+    expect(tree.rows.length).to eq(4)
+
+    tree.nodes = tree.nodes.map(&:dup)
+    expect(tree.rows.length).to eq(4) # label-path keyed expansion survives
+  end
+
+  it "expand_all! opens every branch" do
+    expect(deep.rows.length).to eq(2)
+    deep.expand_all!
+    expect(deep.rows.length).to eq(4)
+  end
+
+  it "keeps the selected node when expand_all! adds rows above it" do
+    tree.handle_key(key(:down))
+    tree.expand_all!
+
+    expect(tree.selected_node[:label]).to eq("README")
+  end
+
+  it "handles an empty tree, then selects the first node arriving" do
+    empty = described_class.new(nodes: [])
+    %i[down end right left enter].each { |name| empty.handle_key(key(name)) }
+
+    expect(empty.handle_mouse(pane_mouse(0))).to be_nil
+    expect(screen_text(empty.expand_all!, width: 8, height: 2).strip).to be_empty
+    empty.nodes = [{label: "a"}]
+    expect(empty.selected_node).to eq({label: "a"})
+  end
+
+  it "moves the selection with the wheel, down and up" do
+    expect(deep.handle_mouse(pane_mouse(0, button: 65))).to eq(result.handled)
+    expect(deep.selected_node[:label]).to eq("b")
+    expect(deep.handle_mouse(pane_mouse(0, button: 64))).to eq(result.handled)
+    expect(deep.selected_node[:label]).to eq("a")
+  end
+
+  it "pages by the pane height less one row and jumps with home/end" do
+    expect(long.handle_key(key(:page_down))).to eq(result.handled)
+    expect(long.selected_index).to eq(10) # PAGE before the first draw
+
+    screen_text(long, width: 10, height: 6)
+    long.handle_key(key(:page_down))
+    expect(long.selected_index).to eq(15)
+    long.handle_key(key(:end))
+    expect(long.selected_node[:label]).to eq("n30")
+    long.handle_key(key(:page_up))
+    expect(long.selected_index).to eq(24)
+    long.handle_key(key(:home))
+    expect(long.selected_index).to eq(0)
+  end
+
+  it "takes Charming's cursor_index: and keymap: options, and tolerates the others" do
+    picked = described_class.new(nodes: [{label: "a"}, {label: "b"}], cursor_index: 5, keymap: nil, height: 3)
+
+    expect(picked.cursor_index).to eq(1) # clamped
+    expect(picked.selected_node[:label]).to eq("b")
+    expect(picked.handle_key(key(:k))).to be_nil
+    expect(picked.handle_key(key(:up))).to eq(result.handled)
+    expect(picked.cursor_index).to eq(0)
+  end
+
+  it "opens nodes that arrive with expanded: true and keeps the user's toggles across refreshes" do
+    data = -> { [{label: "src", expanded: true, children: [{label: "a.rb"}]}] }
+    seeded = described_class.new(nodes: data.call)
+    expect(labels(seeded)).to eq(["src", "a.rb"])
+
+    seeded.handle_key(key(:left))
+    seeded.nodes = data.call
+    expect(labels(seeded)).to eq(["src"])
+
+    seeded.nodes = data.call + [{label: "lib", expanded: true, children: [{label: "b.rb"}]}]
+    expect(labels(seeded)).to eq(["src", "lib", "b.rb"])
+
+    held = seeded.nodes
+    held << {label: "doc", expanded: true, children: [{label: "c.md"}]} # appended in place
+    seeded.nodes = held
+    expect(labels(seeded)).to eq(["src", "lib", "b.rb", "doc", "c.md"])
+  end
+
+  describe "sibling labels that repeat" do
+    it "keeps the selection on the expanded branch and goes left to its own parent" do
+      twins = described_class.new(nodes: [
+        {label: "src", children: [{label: "a.rb"}]},
+        {label: "src", children: [{label: "b.rb"}]}
+      ])
+      twins.handle_key(key(:down))
+      twins.handle_key(key(:right)) # one label path: both open
+      expect(twins.selected_index).to eq(2)
+      twins.handle_key(key(:left)) # both close
+      twins.handle_key(key(:enter)) # both open again
+      expect(twins.selected_index).to eq(2)
+
+      twins.handle_key(key(:down))
+      expect(twins.selected_node[:label]).to eq("b.rb")
+      twins.handle_key(key(:left))
+      expect(twins.selected_index).to eq(2)
+    end
+
+    it "keys expansion by :id when nodes have one" do
+      nodes = ->(second) { [{id: 1, label: "src", children: [{label: "a.rb"}]}, {id: 2, label: second, children: [{label: "b.rb"}]}] }
+      ids = described_class.new(nodes: nodes.call("src"))
+      ids.handle_key(key(:down))
+      ids.handle_key(key(:right))
+      expect(labels(ids)).to eq(["src", "src", "b.rb"])
+
+      ids.nodes = nodes.call("renamed")
+      expect(labels(ids)).to eq(["src", "renamed", "b.rb"])
+    end
+  end
+
+  describe "drawing" do
+    def cell_at(component, x, y, width:, height:)
+      headless(width, height) do
+        Ratacharm::Renderer.new.render(component)
+        RatatuiRuby.get_cell_at(x, y)
+      end
+    end
+
+    it "shows the rows above again after collapsing a long branch" do
+      collapsing = described_class.new(nodes: [{label: "a"}, {label: "b"}, {label: "src", children: (1..30).map { |i| {label: "c#{i}"} }}])
+      screen = nil
+      [:down, :down, :right, *[:down] * 30, :left, :left].each do |name| # to the last child, its parent, collapse
+        collapsing.handle_key(key(name))
+        screen = screen_text(collapsing, width: 12, height: 6) # the runtime redraws after every key
+      end
+
+      expect(screen.lines.first(3).map(&:rstrip)).to eq(["    a", "    b", "> ▸ src"])
+    end
+
+    it "expands tabs in labels (ratatui drops them)" do
+      expect(screen_text(described_class.new(nodes: [{label: "a\tb"}]), width: 16, height: 1)).to start_with(">   a     b")
+    end
+
+    it "draws styled Line and Span labels with their style" do
+      red = RatatuiRuby::Style::Style.new(fg: :red)
+      styled = described_class.new(nodes: [
+        {label: RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: red)])},
+        {label: RatatuiRuby::Text::Span.new(content: "warn", style: red)}
+      ])
+
+      expect(screen_text(styled, width: 12, height: 2).lines.map(&:rstrip)).to eq([">   err", "    warn"])
+      expect(cell_at(styled, 4, 0, width: 12, height: 2).fg).to eq(:red)
+      expect(cell_at(styled, 4, 1, width: 12, height: 2).fg).to eq(:red)
+    end
+
+    it "caps the indentation so deep labels stay in the pane" do
+      chain = 12.downto(1).reduce({label: "leaf"}) { |child, depth| {label: "d#{depth}", children: [child]} }
+      nested = described_class.new(nodes: [chain]).expand_all!
+      nested.handle_key(key(:end))
+      screen = screen_text(nested, width: 24, height: 13).lines.map(&:rstrip)
+
+      expect(screen[1]).to eq("    ▾ d2") # shallow rows keep their indent
+      expect(screen.last).to start_with(">").and end_with(" leaf")
+    end
+
+    it "draws the rows one column narrower when the scrollbar shows" do
+      long.focused = true
+
+      expect(cell_at(long, 10, 0, width: 12, height: 4).fg).to eq(:yellow) # the selected row
+      expect(cell_at(long, 11, 0, width: 12, height: 4)).to have_attributes(symbol: "▲", fg: nil)
+    end
+
+    it "keeps the whole width in a pane too short to draw a scrollbar" do
+      short = described_class.new(nodes: [{label: "abcdefgh"}, {label: "x"}, {label: "y"}])
+
+      expect(screen_text(short, width: 12, height: 2).lines.first.chomp).to eq(">   abcdefgh")
+      expect(short.handle_mouse(pane_mouse(1, x: 11))).to eq(result.handled)
+    end
+
+    it "moves the scrollbar thumb to the bottom on the last row" do
+      long.handle_key(key(:end))
+      column = screen_text(long, width: 10, height: 8).lines.map { |line| line.chomp[-1] }
+
+      expect(column.join).to end_with("█▼")
+    end
+
+    it "ignores clicks on the scrollbar column" do
+      branches = described_class.new(nodes: (1..10).map { |i| {label: "dir#{i}", children: [{label: "f#{i}"}]} })
+      screen_text(branches, width: 16, height: 4)
+
+      expect(branches.handle_mouse(pane_mouse(2, x: 15))).to be_nil
+      expect(branches.selected_index).to eq(0)
+      expect(branches.rows.length).to eq(10)
+      expect(branches.handle_mouse(pane_mouse(2, x: 14))).to eq(result.handled)
+      expect(branches.rows.length).to eq(11)
+    end
+
+    it "draws nothing in a zero-width pane, even with rows to scroll" do
+      expect { headless(6, 5) { RatatuiRuby.draw { |frame| long.draw(frame, rect(0, 0, 0, 5)) } } }.not_to raise_error
+
+      screen = draw_text(width: 6, height: 5) { |frame, _| long.draw(frame, rect(3, 0, 0, 5)) }
+      expect(screen.strip).to be_empty
+    end
+  end
+
+  describe "end to end" do
+    it "toggles a branch once per click, not again while dragging, and picks a leaf with enter" do
+      frames = run_app(TreeSpecApp::Application.new, click(4, 1), drag(5, 1), release(5, 1), keystroke("down"), keystroke("enter"), width: 20, height: 4)
+
+      expect(frames.first).to include("▸ src")
+      expect(frames.drop(1)).to all(include("▾ src")) # the drag and the release toggle nothing
+      expect(frames.last).to include("picked: a.rb")
+    end
+  end
+end

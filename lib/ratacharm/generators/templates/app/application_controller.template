@@ -3,7 +3,9 @@
 module __APP_CLASS__
   class ApplicationController < Charming::Controller
     include Ratacharm::ControllerHelpers
+    include Ratacharm::Shell
 
     key "q", :quit, scope: :global
+    key "ctrl+p", :open_palette, scope: :global
   end
 end

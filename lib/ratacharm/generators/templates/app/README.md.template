@@ -15,6 +15,15 @@ Generate your first screen (and make it home with `root` in `config/routes.rb`):
 bundle exec ratacharm generate screen home
 ```
 
+Every generated screen adds a command to the palette: press `ctrl+p`, type its
+name and press enter to open it. `q` quits.
+
+Add a route sidebar beside every screen, and theme switching (`ctrl+t`), with:
+
+```sh
+bundle exec ratacharm generate layout
+```
+
 __DATABASE_SETUP__Run the tests with:
 
 ```sh

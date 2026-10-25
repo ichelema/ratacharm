@@ -1,0 +1,39 @@
+# Ambiente
+
+## Macchine e path
+
+| Macchina | Progetto | charming | RatatuiRuby |
+|---|---|---|---|
+| Linux (Arch) | `/mnt/data/Sviluppo/Progetti/ratacharm` (alias `/Dati/...`) | `/mnt/data/Sviluppo/Vendor/charming` | `/mnt/data/Sviluppo/Vendor/RatatuiRuby` |
+| Windows 11 (MSYS2 UCRT64) | `D:\Sviluppo\Progetti\ratacharm` | `D:\Sviluppo\Vendor\charming` | — |
+
+Il `Gemfile` usa `gem "charming", path: "../../Vendor/charming"`: il path relativo vale su
+entrambe le macchine. Il vecchio path assoluto `D:/...` rompeva `bundle install` su Linux.
+
+## Dipendenze
+
+- Ruby 4.0.7 gestito da mise (`required_ruby_version >= 4.0`).
+- charming su Linux: `main` upstream (`lbpdevcodes/charming`), versione 0.4.0, commit
+  `08b97c8` (2026-08-20). Non contiene la PR #26 del fork `ichelema/charming`
+  (branch `fix/windows-support`). Su Windows il checkout dovrebbe essere su quel branch.
+- ratatui_ruby 1.5.2 da rubygems: esiste precompilata per `x86_64-linux` e
+  `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby è il tag `v1.5.2`
+  pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
+- `Gemfile.lock` è ignorato da git (gem, non app).
+
+## Comandi
+
+```sh
+bundle install
+bundle exec rspec                 # suite completa
+bundle exec ruby examples/widgets/app.rb
+```
+
+Windows + bundler: `bundle exec exe/app` fallisce ("not executable"), usa
+`bundle exec ruby exe/app`.
+
+## Git
+
+- Il repo non ha remote: i commit restano locali, niente push.
+- `core.filemode=false`: i bit di esecuzione sul disco non contano. Il modo nell'indice
+  si cambia con `git update-index --chmod=+x <file>`.

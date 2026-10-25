@@ -17,10 +17,10 @@ module SelectDemo
     end
 
     def draw(frame, area)
-      status = "enter/click opens · up/down + enter picks · esc closes · q quits   |   picked: #{picked || "-"}"
+      status = "picked: #{picked || "-"}\nq quits · enter/click opens · up/down + enter picks · esc closes"
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
-        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
+        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 2)
       )
       color_select.draw(frame, panes(area)[:color_select])
     end

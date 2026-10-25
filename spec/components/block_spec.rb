@@ -1,0 +1,228 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "ratacharm/components/block"
+
+module BlockSpec
+  Rect = RatatuiRuby::Layout::Rect
+
+  # A TextInput framed by a Block in a 3-row pane under a log line. "q" is a
+  # bound key: typing it proves captures_text? reaches through the Block.
+  class ShowView < Ratacharm::View
+    def panes(area) = {name: Rect.new(x: 0, y: 1, width: area.width, height: 3)}
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+      name.draw(frame, panes(area)[:name])
+    end
+  end
+
+  class HomeController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    key "q", :mark_q
+    on_submit :name, :submitted
+    slot(:name) { Ratacharm::Components::Block.new(child: Ratacharm::Components::TextInput.new, title: "Name") }
+
+    def show = draw(ShowView.new(name: name, log: @log))
+
+    def mark_q = (@log = "q bound") && show
+
+    def submitted(value) = (@log = "submit=#{value}") && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::Components::Block do
+  let(:result) { Charming::Components::Result }
+  let(:nord) { Charming::UI::Theme.load_builtin("nord") }
+  let(:list) { Ratacharm::Components::List.new(items: %w[alpha beta gamma delta]) }
+  let(:block) { described_class.new(child: list, title: "Pick") }
+
+  def rows(text) = text.lines.map(&:chomp)
+
+  def pane_click(x, y) = Charming::Events::MouseEvent.new(button: 0, x: x, y: y)
+
+  def key(name) = Charming::Events::KeyEvent.new(key: name)
+
+  describe "drawing" do
+    it "frames the child inside a rounded border with the title on top" do
+      expect(rows(screen_text(block, width: 12, height: 4))).to eq([
+        "╭Pick──────╮",
+        "│> alpha   │",
+        "│  beta    │",
+        "╰──────────╯"
+      ])
+      expect(block.child).to equal(list)
+    end
+
+    it "passes border type, title alignment and a single border symbol through" do
+      framed = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"),
+        title: "Top", borders: :all, border_type: :plain, title_alignment: :center)
+
+      expect(rows(screen_text(framed, width: 11, height: 3))).to eq(["┌───Top───┐", "│hi       │", "└─────────┘"])
+    end
+
+    it "pads the child inside the border" do
+      padded = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"), padding: 1)
+
+      expect(rows(screen_text(padded, width: 8, height: 5))[2]).to eq("│ hi   │")
+    end
+
+    it "keeps the title row free when there is no top border" do
+      sides = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"), title: "T", borders: %i[left right])
+
+      expect(rows(screen_text(sides, width: 10, height: 3))).to eq(["│T       │", "│hi      │", "│        │"])
+    end
+
+    it "re-reads a callable title on every draw, the child row following it" do
+      count = 1
+      live = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"), title: -> { "Inbox (#{count})" })
+      expect(rows(screen_text(live, width: 12, height: 3)).first).to eq("╭Inbox (1)─╮")
+
+      count = 2
+      expect(rows(screen_text(live, width: 12, height: 3)).first).to eq("╭Inbox (2)─╮")
+
+      untitled = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"), title: -> {}, borders: [:left])
+      expect(rows(screen_text(untitled, width: 4, height: 2))).to eq(["│hi ", "│   "])
+    end
+
+    it "frames a plain View, which takes no focus or app theme" do
+      view = Class.new(Ratacharm::View) { def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "stats"), area) }.new
+      framed = described_class.new(child: view, title: "S")
+      framed.focused = true # what ControllerHelpers#draw does on every draw
+      framed.app_theme = nil
+
+      expect(rows(screen_text(framed, width: 9, height: 3))).to eq(["╭S──────╮", "│stats  │", "╰───────╯"])
+      expect([framed.captures_text?, framed.handle_key(key(:enter)), framed.handle_mouse(pane_click(1, 1)),
+        framed.handle_paste(Charming::Events::PasteEvent.new(text: "x"))]).to eq([false, nil, nil, nil])
+    end
+
+    it "never raises on tiny areas and never hands its child an empty rect" do
+      strict = Class.new(Ratacharm::View) do
+        def draw(_frame, area) = (raise "drawn into #{area.width}x#{area.height}" if area.empty?)
+      end.new
+      sizes = [[0, 0, 0, 0], [3, 3, 0, 0], [0, 0, 1, 1], [0, 0, 2, 2], [0, 0, 3, 3], [0, 0, 4, 4]]
+
+      [Ratacharm::Components::TextInput.new(value: "x"), strict].each do |child|
+        framed = described_class.new(child: child, padding: 1)
+        framed.focused = true # a focused TextInput also places the cursor
+        sizes.each do |x, y, width, height|
+          expect {
+            draw_text(width: 3, height: 3) { |frame, _| framed.draw(frame, BlockSpec::Rect.new(x: x, y: y, width: width, height: height)) }
+          }.not_to raise_error
+        end
+      end
+    end
+  end
+
+  describe "focus and theme" do
+    def cell(component, x, y, width: 12, height: 4)
+      headless(width, height) do
+        Ratacharm::Renderer.new.render(component)
+        RatatuiRuby.get_cell_at(x, y)
+      end
+    end
+
+    it "paints the border with the focus style while focused and focuses the child" do
+      expect(cell(block, 0, 0).fg).to be_nil
+
+      block.focused = true
+      border = cell(block, 0, 0)
+
+      expect([border.fg, border.modifiers]).to eq([:yellow, [:bold]])
+      expect(list.focused).to be true
+
+      block.focused = false
+      expect(list.focused).to be false
+    end
+
+    it "uses the theme's border and title tokens and hands the app theme to the child" do
+      block.app_theme = nord
+
+      expect(cell(block, 0, 1).fg).to eq(Ratacharm::Theme.style(nord, :border).fg)
+      expect(cell(block, 1, 0).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+      expect(list.theme).to equal(nord)
+
+      block.focused = true
+      expect(cell(block, 0, 1).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+    end
+  end
+
+  describe "events" do
+    before { screen_text(block, width: 20, height: 6) } # the child rect comes from the last draw
+
+    it "selects the clicked List row, translating pane-local into child-local coordinates" do
+      expect(block.handle_mouse(pane_click(3, 3))).to eq(result.handled)
+      expect(list.selected_item).to eq("gamma")
+    end
+
+    it "does nothing for events on the frame" do
+      [[0, 2], [19, 2], [5, 0], [5, 5]].each do |x, y|
+        expect(block.handle_mouse(pane_click(x, y))).to be_nil
+      end
+      expect(block.handle_mouse(Charming::Events::MouseEvent.new(button: 65, x: 0, y: 1))).to be_nil
+      expect(list.selected_item).to eq("alpha")
+    end
+
+    it "translates through the padding as well" do
+      padded = described_class.new(child: list, padding: 1)
+      screen_text(padded, width: 20, height: 8)
+
+      expect(padded.handle_mouse(pane_click(1, 1))).to be_nil # padding is frame too
+      expect(padded.handle_mouse(pane_click(2, 3))).to eq(result.handled)
+      expect(list.selected_item).to eq("beta")
+    end
+
+    it "ignores the mouse until it has been drawn" do
+      expect(described_class.new(child: list).handle_mouse(pane_click(1, 1))).to be_nil
+    end
+
+    it "forwards keys to the child and lets its Results bubble unchanged" do
+      expect(block.handle_key(key(:down))).to eq(result.handled)
+      expect(block.handle_key(key(:enter))).to eq(result.selected("beta"))
+      expect(block.handle_key(key(:x))).to be_nil
+    end
+
+    it "routes text capture and pastes to a text child only" do
+      input = Ratacharm::Components::TextInput.new
+      framed = described_class.new(child: input)
+
+      expect(framed.captures_text?).to be true
+      expect(framed.handle_paste(Charming::Events::PasteEvent.new(text: "hi"))).to eq(result.handled)
+      expect(input.value).to eq("hi")
+
+      expect(block.captures_text?).to be false
+      expect(block.handle_paste(Charming::Events::PasteEvent.new(text: "hi"))).to be_nil
+    end
+  end
+
+  it "sizes a self-sizing child's pane with the frame rows added" do
+    form = Ratacharm::Components::Form.new(fields: [{name: :title, label: "Title", input: Ratacharm::Components::TextInput.new}])
+
+    expect(described_class.new(child: form).height).to eq(form.height + 2)
+    expect(described_class.new(child: form, padding: 1).height).to eq(form.height + 4)
+    expect(described_class.new(child: form, borders: [:bottom], title: "x").height).to eq(form.height + 2)
+    expect(described_class.new(child: form, borders: []).height).to eq(form.height)
+  end
+
+  describe "end to end" do
+    let(:app) { BlockSpec::Application.new }
+
+    it "types through the Block ahead of key bindings, pastes, and submits" do
+      frames = run_app(app, *type("qhi"), paste("!"), keystroke("enter"), width: 30, height: 5)
+
+      expect(rows(frames.first)[1]).to start_with("╭Name")
+      expect(frames.last).to include("log: submit=qhi!")
+    end
+
+    it "places the child's cursor from a click inside the frame" do
+      frames = run_app(app, *type("abc"), click(2, 2), release(2, 2), *type("X"), keystroke("enter"), width: 30, height: 5)
+
+      expect(frames.last).to include("log: submit=aXbc")
+    end
+  end
+end

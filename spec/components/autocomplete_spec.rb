@@ -1,0 +1,333 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "ratacharm/components/autocomplete"
+
+# A language combobox under a log line, its pane sized by `height`; "q" is a
+# bound key, so typing it proves captures_text? wins over bindings.
+module AutocompleteSpecApp
+  Rect = RatatuiRuby::Layout::Rect
+
+  class ShowView < Ratacharm::View
+    def panes(area) = {lang: Rect.new(x: 0, y: 1, width: area.width, height: lang.height)}
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+      lang.draw(frame, panes(area)[:lang])
+    end
+  end
+
+  class HomeController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    key "q", :mark_q
+    on_submit :lang, :chosen
+    on_cancel :lang, :dismissed
+    slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rails rspec python squirrel], placeholder: "language") }
+
+    def show = draw(ShowView.new(lang: lang, log: @log))
+
+    def mark_q = (@log = "q bound") && show
+
+    def chosen(value)
+      @log = "chose=#{value}"
+      lang.value = ""
+      show
+    end
+
+    def dismissed = (@log = "dismissed") && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::Components::Autocomplete do
+  let(:result) { Charming::Components::Result }
+  let(:nord) { Charming::UI::Theme.load_builtin("nord") }
+  let(:suggestions) { %w[ruby rails rspec python] }
+  let(:combo) { described_class.new(suggestions: suggestions) }
+
+  def press_keys(component, *names) = names.map { |name| component.handle_key(key_event(name)) }.last
+
+  def type_into(component, text) = text.each_char { |char| component.handle_key(key_event(char)) }
+
+  def mouse_at(x, y, button: 0, **flags) = Charming::Events::MouseEvent.new(button: button, x: x, y: y, **flags)
+
+  def rows(component, width: 12, height: 5) = screen_text(component, width: width, height: height).lines.map(&:rstrip)
+
+  def cell(component, x, y, width: 12, height: 5)
+    headless(width, height) do
+      Ratacharm::Renderer.new.render(component)
+      RatatuiRuby.get_cell_at(x, y)
+    end
+  end
+
+  describe "filtering" do
+    it "shows every suggestion while the value is empty" do
+      expect(combo.filtered_suggestions).to eq(suggestions)
+      expect(rows(combo)).to eq(["", "> ruby", "  rails", "  rspec", "  python"])
+    end
+
+    it "keeps case-insensitive substring matches in their given order" do
+      expect(described_class.new(suggestions: suggestions, value: "R").filtered_suggestions).to eq(%w[ruby rails rspec])
+      expect(described_class.new(suggestions: %w[Python CPython ruby], value: "pyth").filtered_suggestions).to eq(%w[Python CPython])
+      expect(described_class.new(suggestions: suggestions, value: "zig").filtered_suggestions).to eq([])
+    end
+
+    it "caps the matches at max_suggestions, six by default" do
+      many = (1..9).map { |n| "item #{n}" }
+
+      expect(described_class.new(suggestions: many).filtered_suggestions).to eq(many.first(6))
+      expect(described_class.new(suggestions: suggestions, max_suggestions: 2).filtered_suggestions).to eq(%w[ruby rails])
+    end
+
+    it "matches suggestions of any type by to_s" do
+      expect(described_class.new(suggestions: [:alpha, 42, nil], value: "4").filtered_suggestions).to eq(["42"])
+    end
+  end
+
+  describe "keys" do
+    it "moves the highlight with up/down, clamped at both ends" do
+      expect(press_keys(combo, "down")).to eq(result.handled)
+      expect(combo.selected_index).to eq(1)
+
+      press_keys(combo, "down", "down", "down", "down")
+      expect(combo.selected_index).to eq(3)
+      press_keys(combo, "up", "up", "up", "up", "up")
+      expect(combo.selected_index).to eq(0)
+      expect(rows(combo)[1]).to eq("> ruby")
+    end
+
+    it "submits the highlighted suggestion on enter" do
+      ranked = described_class.new(suggestions: suggestions, value: "r")
+      press_keys(ranked, "down")
+
+      expect(press_keys(ranked, "enter")).to eq(result.submitted("rails"))
+      expect(ranked.value).to eq("r")
+    end
+
+    it "submits the typed text when nothing matches, and cancels on escape" do
+      free = described_class.new(suggestions: suggestions, value: "zig")
+
+      expect(press_keys(free, "down")).to eq(result.handled)
+      expect(press_keys(free, "enter")).to eq(result.submitted("zig"))
+      expect(press_keys(free, "escape")).to eq(result.cancelled)
+    end
+
+    it "types into the input and re-filters, keeping the highlight on its row within the matches" do
+      press_keys(combo, "down", "down", "down")
+      expect(combo.selected_index).to eq(3)
+
+      type_into(combo, "r")
+      expect([combo.value, combo.filtered_suggestions, combo.selected_index]).to eq(["r", %w[ruby rails rspec], 2])
+
+      type_into(combo, "u")
+      expect([combo.filtered_suggestions, combo.selected_index]).to eq([%w[ruby], 0])
+      expect(press_keys(combo, "backspace", "backspace")).to eq(result.handled)
+      expect([combo.value, combo.selected_index]).to eq(["", 0])
+    end
+
+    it "edits with TextInput's keys and leaves the rest unhandled" do
+      ranked = described_class.new(suggestions: suggestions, value: "rb")
+
+      press_keys(ranked, "left")
+      type_into(ranked, "u")
+      expect([ranked.value, ranked.cursor, ranked.filtered_suggestions]).to eq(["rub", 2, %w[ruby]])
+      expect(press_keys(ranked, "ctrl+a")).to be_nil
+      expect(press_keys(ranked, "tab")).to be_nil
+      expect(ranked.value).to eq("rub")
+    end
+
+    it "captures free text" do
+      expect(combo.captures_text?).to be true
+    end
+
+    it "pastes into the input and re-filters" do
+      ranked = described_class.new(suggestions: suggestions, value: "r", selected_index: 2)
+
+      expect(ranked.handle_paste(Charming::Events::PasteEvent.new(text: "spe\n"))).to eq(result.handled)
+      expect([ranked.value, ranked.filtered_suggestions, ranked.selected_index]).to eq(["rspe", %w[rspec], 0])
+    end
+  end
+
+  describe "data" do
+    it "takes Charming's value:, cursor: and selected_index: options, clamping the highlight" do
+      seeded = described_class.new(suggestions: suggestions, value: "rs", cursor: 1, selected_index: 5)
+
+      expect([seeded.value, seeded.cursor, seeded.selected_index]).to eq(["rs", 1, 0])
+      expect(described_class.new(suggestions: suggestions, selected_index: 2).selected_index).to eq(2)
+    end
+
+    it "swaps the suggestions with suggestions=, reclamping the highlight" do
+      press_keys(combo, "down", "down")
+
+      combo.suggestions = %w[delta]
+      expect([combo.selected_index, rows(combo, height: 3)]).to eq([0, ["", "> delta", ""]])
+    end
+
+    it "replaces the text with value=, cursor at the end, reclamping the highlight" do
+      press_keys(combo, "down", "down", "down")
+
+      combo.value = "ra"
+      expect([combo.value, combo.cursor, combo.selected_index, combo.filtered_suggestions]).to eq(["ra", 2, 0, %w[rails]])
+    end
+
+    it "sizes the pane to the input row plus one row per match" do
+      expect(combo.height).to eq(5)
+
+      type_into(combo, "py")
+      expect(combo.height).to eq(2)
+      type_into(combo, "x")
+      expect(combo.height).to eq(1)
+    end
+
+    it "shows the placeholder and nothing below it without suggestions" do
+      empty = described_class.new(suggestions: [], placeholder: "language")
+
+      expect([rows(empty, height: 2), empty.height]).to eq([["language", ""], 1])
+      expect(press_keys(empty, "down")).to eq(result.handled)
+      expect(empty.handle_mouse(mouse_at(1, 1))).to be_nil
+    end
+  end
+
+  describe "mouse" do
+    it "submits the clicked suggestion like enter" do
+      expect(combo.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rails"))
+      expect(combo.selected_index).to eq(1)
+    end
+
+    it "places the cursor with a click on the input row" do
+      typed = described_class.new(suggestions: suggestions, value: "rspec")
+
+      expect(typed.handle_mouse(mouse_at(2, 0))).to eq(result.handled)
+      expect(typed.cursor).to eq(2)
+    end
+
+    it "maps clicks on wide text by display column" do
+      wide = described_class.new(suggestions: %w[日本語 日本], value: "日本")
+      expect(rows(wide, height: 3)).to eq(["日本", "> 日本語", "  日本"])
+
+      expect(wide.handle_mouse(mouse_at(2, 0))).to eq(result.handled)
+      expect(wide.cursor).to eq(1) # column 2 starts 本
+      expect(wide.handle_mouse(mouse_at(5, 2))).to eq(result.submitted("日本"))
+    end
+
+    it "submits the suggestion drawn under the pointer when the pane is too short for them all" do
+      press_keys(combo, "down", "down", "down")
+      drawn = rows(combo, height: 3)
+
+      expect(drawn).to eq(["", "  rspec", "> python"])
+      expect(combo.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("rspec"))
+    end
+
+    it "scrolls back instead of leaving blank rows once the matches narrow or the pane grows" do
+      langs = described_class.new(suggestions: %w[ruby rails rspec rust rack rake])
+      press_keys(langs, *Array.new(5, "down"))
+      expect(rows(langs, height: 3)).to eq(["", "  rack", "> rake"])
+      expect(rows(langs, height: 7)).to eq(["", "  ruby", "  rails", "  rspec", "  rust", "  rack", "> rake"])
+
+      rows(langs, height: 3) # scrolled again
+      type_into(langs, "ra") # rails rack rake, the highlight clamped onto rake
+      expect(rows(langs, height: 3)).to eq(["ra", "  rack", "> rake"])
+      expect(langs.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("rack"))
+    end
+
+    it "ignores clicks above the pane, scrolled or not" do
+      expect(combo.handle_mouse(mouse_at(3, -1))).to be_nil
+
+      press_keys(combo, "down", "down", "down")
+      rows(combo, height: 3) # scrolled by two: y -1 would land on ruby
+      expect(combo.handle_mouse(mouse_at(3, -1))).to be_nil
+      expect(combo.selected_index).to eq(3)
+    end
+
+    it "moves the highlight with the wheel and ignores clicks past the matches, releases and drags" do
+      expect(combo.handle_mouse(mouse_at(0, 1, button: 65))).to eq(result.handled)
+      expect(combo.handle_mouse(mouse_at(0, 1, button: 64))).to eq(result.handled)
+      expect(combo.handle_mouse(mouse_at(0, 1, button: 65))).to eq(result.handled)
+      expect(combo.handle_mouse(mouse_at(3, 9))).to be_nil
+      expect(combo.handle_mouse(mouse_at(3, 2, button: 3, release: true))).to be_nil
+      expect(combo.handle_mouse(mouse_at(3, 2, motion: true))).to be_nil
+      expect(combo.selected_index).to eq(1)
+    end
+  end
+
+  describe "drawing" do
+    it "draws the input row, then the matches with the highlight marker" do
+      typed = described_class.new(suggestions: suggestions, value: "r")
+      press_keys(typed, "down")
+
+      expect(rows(typed)).to eq(["r", "  ruby", "> rails", "  rspec", ""])
+    end
+
+    it "places the terminal cursor on the input only while focused" do
+      typed = described_class.new(suggestions: suggestions, value: "ru")
+      area = RatatuiRuby::Layout::Rect.new(x: 2, y: 1, width: 10, height: 4)
+      frame = instance_spy(Ratacharm::ClippedFrame)
+
+      typed.draw(frame, area)
+      expect(frame).not_to have_received(:set_cursor_position)
+
+      typed.focused = true
+      headless(12, 5) do
+        RatatuiRuby.draw { |raw| typed.draw(Ratacharm::ClippedFrame.new(raw), area) }
+        expect(RatatuiRuby.get_cursor_position).to eq([4, 1])
+      end
+    end
+
+    it "draws on tiny areas without raising" do
+      combo.focused = true
+
+      expect(screen_text(combo, width: 0, height: 0)).to eq("")
+      expect(screen_text(combo, width: 1, height: 1)).to eq(" \n")
+      expect(screen_text(combo, width: 3, height: 2)).to eq("   \n> r\n")
+    end
+  end
+
+  describe "styling" do
+    it "paints the matches muted and the highlighted one with the focus style while focused" do
+      expect(cell(combo, 2, 1).fg).to eq(:dark_gray)
+      expect(cell(combo, 2, 2).fg).to eq(:dark_gray)
+
+      combo.focused = true
+      expect(cell(combo, 2, 1)).to have_attributes(fg: :yellow, modifiers: include(:bold))
+      expect(cell(combo, 2, 2).fg).to eq(:dark_gray)
+    end
+
+    it "takes :muted, :selected and the focus color from the theme" do
+      themed = described_class.new(suggestions: suggestions, theme: nord)
+
+      expect(cell(themed, 2, 2).fg).to eq(Ratacharm::Theme.style(nord, :muted).fg)
+      expect(cell(themed, 2, 1).bg).to eq(Ratacharm::Theme.style(nord, :selected).bg)
+      themed.focused = true
+      expect(cell(themed, 2, 1).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+    end
+  end
+
+  describe "in an app" do
+    let(:app) { AutocompleteSpecApp::Application.new }
+
+    it "types a prefix, moves the highlight and submits it to on_submit" do
+      frames = run_app(app, *type("r"), keystroke("down"), keystroke("enter"), width: 30, height: 7)
+
+      expect(frames[1].lines[1..5].map(&:rstrip)).to eq(["r", "> ruby", "  rails", "  rspec", "  squirrel"])
+      expect(frames.last).to include("log: chose=rails")
+    end
+
+    it "types bound keys into the input and cancels on escape" do
+      frames = run_app(app, *type("q"), keystroke("escape"), width: 30, height: 7)
+
+      expect(frames[1].lines[0..2].map(&:rstrip)).to eq(["log:", "q", "> squirrel"])
+      expect(frames.last).to include("log: dismissed")
+    end
+
+    it "submits a clicked suggestion" do
+      frames = run_app(app, *type("s"), click(4, 4), release(4, 4), width: 30, height: 7)
+
+      expect(frames[1].lines[1..4].map(&:rstrip)).to eq(["s", "> rails", "  rspec", "  squirrel"])
+      expect(frames.last).to include("log: chose=squirrel")
+    end
+  end
+end

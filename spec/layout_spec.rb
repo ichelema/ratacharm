@@ -1,0 +1,286 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+module LayoutSpec
+  # One row: its text, starred while focused; records the clicks it gets.
+  class Tag < Ratacharm::Component
+    def height = 1
+
+    def clicks = (@clicks ||= [])
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{"*" if focused}#{text}"), area)
+    end
+
+    def handle_mouse(event)
+      clicks << [event.x, event.y]
+      nil
+    end
+  end
+
+  # A 6-column sidebar slot on the left, the screen's view beside it.
+  class AppLayout < Ratacharm::Layout
+    def panes(area) = {sidebar: split(area).first, **super}
+
+    def content_area(area) = split(area).last
+
+    def draw(frame, area)
+      sidebar.draw(frame, split(area).first)
+      super
+    end
+
+    private
+
+    def split(area)
+      RatatuiRuby::Layout::Layout.split(area, direction: :horizontal,
+        constraints: [RatatuiRuby::Layout::Constraint.length(6), RatatuiRuby::Layout::Constraint.fill(1)])
+    end
+  end
+
+  class TagView < Ratacharm::View
+    def panes(area) = {tag: area}
+
+    def draw(frame, area) = tag.draw(frame, area)
+  end
+
+  class BaseController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout AppLayout
+    slot(:sidebar) { Tag.new(text: "side") }
+  end
+
+  class HomeController < BaseController
+    slot(:tag) { Tag.new(text: "main") }
+
+    def show = draw(TagView.new(tag: tag))
+  end
+
+  class ShellController < HomeController
+    include Ratacharm::Shell
+
+    command "Quit", :quit
+  end
+
+  class BareController < HomeController
+    layout nil
+  end
+
+  # A one-row slot over the content, named like Kernel#select (as a Select
+  # slot often is): panes and content_area size from it.
+  class PickerLayout < Ratacharm::Layout
+    def panes(area) = {select: area.with(height: select.height), **super}
+
+    def content_area(area) = area.with(y: area.y + select.height, height: area.height - select.height)
+
+    def draw(frame, area)
+      select.draw(frame, area.with(height: select.height))
+      super
+    end
+  end
+
+  class PickerController < HomeController
+    layout PickerLayout
+    slot(:select) { Tag.new(text: "pick") }
+  end
+
+  # A Charming string layout: it wraps `render`, `draw` skips it.
+  class StringLayout < Charming::View
+    def render = "framed #{yield_content}"
+  end
+
+  class StringLayoutController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout StringLayout
+
+    def show = draw(Ratacharm::View.new)
+
+    def text = render("hi")
+
+    def raw = draw(->(_frame) {})
+  end
+
+  class ThemedApplication < Charming::Application
+    theme :nord, built_in: "nord"
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::Layout do
+  let(:controller) { build_controller(LayoutSpec::HomeController) }
+
+  def component(name) = controller.component_for(name)
+
+  it "draws the chrome and the screen's view in content_area" do
+    lines = screen_text(controller.dispatch(:show), width: 20, height: 2).lines
+
+    expect(lines.first).to start_with("*side main")
+  end
+
+  it "moves the content's panes into content_area and adds the layout's slot panes" do
+    controller.dispatch(:show)
+
+    targets = controller.mouse_targets.to_h { |target| [target[:name], target[:rect]] }
+    expect(targets.keys).to eq(%i[sidebar tag])
+    expect(targets[:tag]).to have_attributes(x: 6, y: 0, width: 74, height: 24)
+    expect(controller.focus.ring).to eq(%i[sidebar tag])
+  end
+
+  it "routes clicks to the layout's slot and to the content's panes" do
+    controller.dispatch(:show)
+    controller.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 2, y: 1))
+    controller.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 10, y: 3))
+
+    expect(component(:sidebar).clicks).to eq([[2, 1]])
+    expect(component(:tag).clicks).to eq([[4, 3]])
+  end
+
+  it "syncs the focus flag onto the layout's slot component" do
+    controller.dispatch(:show)
+    expect([component(:sidebar).focused, component(:tag).focused]).to eq([true, false])
+
+    response = controller.dispatch_key(key_event("tab"))
+    expect([component(:sidebar).focused, component(:tag).focused]).to eq([false, true])
+    expect(screen_text(response, width: 20, height: 1)).to start_with("side  *main")
+  end
+
+  it "hands the app theme to the layout, the content view and every component" do
+    app = LayoutSpec::ThemedApplication.new
+    themed = build_controller(LayoutSpec::HomeController, app: app)
+    nord = app.class.themes[:nord]
+
+    body = themed.dispatch(:show).body
+
+    expect([body.theme, body.content.theme]).to all(equal(nord))
+    expect([themed.component_for(:sidebar).theme, themed.component_for(:tag).theme]).to all(equal(nord))
+  end
+
+  it "gives the layout Charming's layout assigns" do
+    body = controller.dispatch(:show).body
+
+    expect(body).to be_a(LayoutSpec::AppLayout)
+    expect(body.content).to be_a(LayoutSpec::TagView)
+    expect(body.screen).to equal(controller.screen)
+    expect(body.controller).to equal(controller)
+    expect(body.tag).to equal(component(:tag))
+  end
+
+  it "gives a slot pane the slot's component even when the view has an assign of that name" do
+    controller.define_singleton_method(:show) { draw(LayoutSpec::TagView.new(tag: tag, sidebar: :collapsed)) }
+    body = controller.dispatch(:show).body
+
+    expect(body.sidebar).to equal(component(:sidebar))
+    expect(screen_text(body, width: 20, height: 1)).to start_with("*side main")
+  end
+
+  it "leaves the view's assign to a pane of a focus_ring entry without a component" do
+    ring_only = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      layout LayoutSpec::AppLayout
+      focus_ring :sidebar, :tag
+      slot(:tag) { LayoutSpec::Tag.new(text: "main") }
+      define_method(:show) { draw(LayoutSpec::TagView.new(tag: tag, sidebar: LayoutSpec::Tag.new(text: "mine"))) }
+    end
+
+    expect(screen_text(build_controller(ring_only).dispatch(:show), width: 20, height: 1)).to start_with("*mine main")
+  end
+
+  it "keeps the view as the layout's content next to a slot and pane named content" do
+    view = Class.new(Ratacharm::View) { def panes(area) = {content: area} }
+    main = Class.new(LayoutSpec::BaseController) do
+      slot(:content) { LayoutSpec::Tag.new(text: "body") }
+      define_method(:show) { draw(view.new(content: content)) }
+    end.then { |controller_class| build_controller(controller_class) }
+
+    expect(main.dispatch(:show).body.content).to be_a(view)
+    expect(main.mouse_targets.map { |target| target[:name] }).to eq(%i[sidebar content])
+  end
+
+  it "keeps a slot pane named like a method every object has out of the layout's assigns" do
+    view = Class.new(Ratacharm::View) do
+      def panes(area) = {display: area}
+
+      def draw(frame, area) = readout.draw(frame, area)
+    end
+    calculator = Class.new(LayoutSpec::BaseController) do
+      slot(:display) { LayoutSpec::Tag.new(text: "0") }
+      define_method(:show) { draw(view.new(readout: display)) }
+    end.then { |controller_class| build_controller(controller_class) }
+
+    expect(screen_text(calculator.dispatch(:show), width: 10, height: 1)).to start_with("*side 0")
+    expect(calculator.mouse_targets.map { |target| target[:name] }).to eq(%i[sidebar display])
+  end
+
+  it "lets panes and content_area size from a slot component" do
+    picker = build_controller(LayoutSpec::PickerController)
+    response = picker.dispatch(:show)
+
+    expect(screen_text(response, width: 10, height: 2).lines.map(&:rstrip)).to eq(%w[*pick main])
+    expect(picker.mouse_targets.map { |target| target[:name] }).to eq(%i[select tag])
+  end
+
+  it "sizes a slot pane from the slot's component when the view has an assign of that name" do
+    top = Class.new(Ratacharm::Layout) do
+      def panes(area) = {sidebar: area.with(height: sidebar.height), **super}
+
+      def content_area(area) = area.with(y: area.y + sidebar.height, height: area.height - sidebar.height)
+
+      def draw(frame, area)
+        sidebar.draw(frame, area.with(height: sidebar.height))
+        super
+      end
+    end
+    stacked = Class.new(LayoutSpec::HomeController) do
+      layout top
+      def show = draw(LayoutSpec::TagView.new(tag: tag, sidebar: :collapsed))
+    end
+
+    expect(screen_text(build_controller(stacked).dispatch(:show), width: 10, height: 2).lines.map(&:rstrip)).to eq(%w[*side main])
+  end
+
+  it "keeps the layout's own helpers over slots of the same name" do
+    split = build_controller(Class.new(LayoutSpec::HomeController) { slot(:split) { LayoutSpec::Tag.new(text: "split") } })
+
+    expect(screen_text(split.dispatch(:show), width: 20, height: 1)).to start_with("*side main")
+  end
+
+  it "draws the content on the whole area without a content_area" do
+    plain = build_controller(Class.new(LayoutSpec::HomeController) { layout Class.new(Ratacharm::Layout) })
+    plain.dispatch(:show)
+
+    expect(plain.mouse_targets.map { |target| target[:rect] }).to contain_exactly(have_attributes(x: 0, y: 0, width: 80, height: 24))
+  end
+
+  it "keeps Charming's render plain: a Ratacharm::Layout wraps draw only" do
+    controller.define_singleton_method(:status) { render("plain status") }
+    controller.define_singleton_method(:noop) { nil }
+
+    expect(controller.dispatch(:status).body).to eq("plain status")
+    expect(controller.dispatch(:noop).body).to eq("") # Charming's implicit render("")
+  end
+
+  it "keeps the Shell palette over the layout" do
+    shell = build_controller(LayoutSpec::ShellController)
+    response = shell.dispatch(:open_palette)
+
+    expect(response.body.__getobj__).to be_a(LayoutSpec::AppLayout)
+    expect(response).to render_text("Search commands", width: 40, height: 12)
+  end
+
+  it "leaves draw alone with `layout nil`, Charming string layouts and lambdas" do
+    expect(build_controller(LayoutSpec::BareController).dispatch(:show).body).to be_a(LayoutSpec::TagView)
+
+    strings = build_controller(LayoutSpec::StringLayoutController)
+    expect(strings.dispatch(:show).body).to be_an_instance_of(Ratacharm::View)
+    expect(strings.dispatch(:raw).body).to be_a(Proc)
+    expect(strings.dispatch(:text).body).to eq("framed hi")
+
+    controller.define_singleton_method(:raw) { draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "raw"), frame.area) }) }
+    response = controller.dispatch(:raw) # under a Ratacharm::Layout
+    expect(response.body).to be_a(Proc)
+    expect(response).to render_text("raw", width: 10, height: 1)
+  end
+end

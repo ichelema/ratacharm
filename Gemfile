@@ -4,9 +4,12 @@ source "https://rubygems.org"
 
 gemspec
 
-# Spike: use the local charming checkout (carries the Windows/ConPTY fixes of PR #26)
-# until they are released upstream.
-gem "charming", path: "D:/Sviluppo/Vendor/charming"
+# The local charming checkout when there is one: both dev machines keep it at
+# ../../Vendor/charming (D:\Sviluppo\Vendor\charming on Windows, branch
+# fix/windows-support of PR #26; /mnt/data/Sviluppo/Vendor/charming on Linux, main).
+# Elsewhere the gemspec's charming comes from rubygems.
+charming = File.expand_path("../../Vendor/charming", __dir__)
+gem "charming", path: charming if File.directory?(charming)
 
 group :development, :test do
   gem "rake", "~> 13.0"

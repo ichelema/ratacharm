@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+require "__APP_SNAKE__"
+
+RSpec.describe __APP_CLASS__::__CONTROLLER_CLASS__ do
+  let(:application) { __APP_CLASS__::Application.new }
+
+  subject(:controller) { described_class.new(application: application) }
+
+  describe "#show" do
+    it "draws the screen" do
+      body = controller.dispatch(:show).body
+      view = body.is_a?(Ratacharm::Layout) ? body.content : body # a layout's sidebar lists the title too
+
+      expect(screen_text(view)).to include("__TITLE__")
+    end
+  end
+end

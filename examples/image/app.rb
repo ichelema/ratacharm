@@ -9,7 +9,7 @@ require "ratacharm"
 require "zlib"
 
 module ImageDemo
-  # PNG truecolor minimale scritto a mano (niente gem): gradiente 64x64.
+  # A 64x64 gradient as a minimal truecolor PNG, written by hand (no gem).
   def self.build_png(width, height)
     raw = (0...height).map do |y|
       "\0" + (0...width).map { |x| [x * 255 / width, y * 255 / height, 160].pack("C3") }.join
@@ -25,8 +25,8 @@ module ImageDemo
 
   class ShowView < Ratacharm::View
     def draw(frame, area)
-      status = "protocollo: #{protocol} · q esce" \
-        "#{protocol == :none ? "   (prova in Kitty/Ghostty, o FORCE_KITTY=1)" : ""}"
+      status = "protocol: #{protocol} · q quits"
+      status += "   (try Kitty/Ghostty, or FORCE_KITTY=1)" if protocol == :none
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
         RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
@@ -41,7 +41,7 @@ module ImageDemo
     key "q", :quit
 
     def show
-      image.register_transmit # dentro il dispatch: qui gli escape vengono raccolti
+      image.register_transmit # inside the dispatch: Charming collects escapes only here
       draw ShowView.new(image: image, protocol: terminal.protocol)
     end
 
@@ -62,8 +62,8 @@ module ImageDemo
     def image
       @image ||= Ratacharm::Components::Image.new(
         source: source, rows: 10, cols: 20,
-        fallback: "Questo terminale non supporta la grafica Kitty.\n" \
-                  "Prova in Kitty o Ghostty, oppure forza con FORCE_KITTY=1."
+        fallback: "This terminal has no Kitty graphics.\n" \
+                  "Try Kitty or Ghostty, or force the protocol with FORCE_KITTY=1."
       )
     end
   end

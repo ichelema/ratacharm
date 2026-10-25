@@ -15,23 +15,21 @@ module Ratacharm
         @current = current
         @title = title
         super(items: routes, label: ->(route) { route_label(route) }, activate_on_click: true, **assigns)
-        start = routes.index { |route| route.name == current }
+        start = items.index { |route| route.name == current }
         state.select(start) if start
       end
 
-      # Clicks land pane-local: shift past the title rows (activation on click
-      # comes from List's activate_on_click).
+      # Clicks land pane-local: shifted past the title rows, which List then
+      # ignores as above its rows. A click activates the route (List's
+      # activate_on_click); the wheel moves the highlight.
       def handle_mouse(event)
-        return nil unless event.respond_to?(:click?) && event.click?
-        return nil if event.y < NAV_OFFSET
-
         super(event.with(y: event.y - NAV_OFFSET))
       end
 
       def draw(frame, area)
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(text: @title, **focus_kwargs),
-          RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: 1)
+          RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min)
         )
         super(frame, RatatuiRuby::Layout::Rect.new(
           x: area.x, y: area.y + NAV_OFFSET,

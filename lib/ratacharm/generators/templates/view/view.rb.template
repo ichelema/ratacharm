@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+module __APP_CLASS__
+  module __RESOURCE_MODULE__
+    class __ACTION_VIEW_CLASS__View < Ratacharm::View
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "__RESOURCE_NAME__"), area)
+      end
+    end
+  end
+end

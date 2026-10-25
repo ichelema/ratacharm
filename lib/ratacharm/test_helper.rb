@@ -1,0 +1,194 @@
+# frozen_string_literal: true
+
+require "ratacharm"
+require "charming/test_helper"
+require "timeout"
+
+module Ratacharm
+  # Test ergonomics for Ratacharm apps: everything Charming::TestHelper offers
+  # (build_controller, key_event, press, press_sequence, navigate_to) plus
+  # drawing on RatatuiRuby's headless test terminal — no TTY needed.
+  #
+  #   require "ratacharm/test_helper"
+  #
+  #   RSpec.describe HomeController do
+  #     include Ratacharm::TestHelper
+  #
+  #     it "greets on enter" do
+  #       expect(press(build_controller(HomeController), "enter")).to render_text("Hello")
+  #     end
+  #
+  #     it "runs end to end" do
+  #       frames = run_app(MyApp::Application.new, keystroke("j"), click(2, 3))
+  #       expect(frames.last).to include("> second")
+  #     end
+  #   end
+  #
+  # Helpers:
+  # - `screen_text(body, width:, height:)` — draws a Response, View, Component, or
+  #   string body and returns the buffer as text (one line per row)
+  # - `draw_text(width:, height:) { |frame, area| ... }` — draws anything
+  # - `run_app(app, *events, width:, height:)` — the real Charming::Runtime with
+  #   Ratacharm's backend and renderer, fed terminal events; returns every
+  #   repainted frame as text and quits with ctrl+c (unless the app binds it)
+  # - terminal events for run_app: `keystroke("ctrl+p")`, `type("hello")`,
+  #   `click(x, y)`, `release(x, y)`, `drag(x, y)`, `scroll(x, y, :up)`,
+  #   `paste("text")`, `resize(width, height)`
+  #
+  # The render_text / render_match matchers also accept Ratacharm bodies (they
+  # draw them at 80x24, or pass width:/height:).
+  #
+  # Limitation: RatatuiRuby's event injection accepts ASCII characters only (a
+  # non-ASCII code reaches the app as :null); real terminal input is unaffected.
+  module TestHelper
+    include Charming::TestHelper
+
+    # Charming key names → crossterm codes for injection.
+    CODES = {"escape" => "esc", "space" => " ", "return" => "enter", "backslash" => "\\", "square_close" => "]"}.freeze
+
+    # One injectable terminal event (RatatuiRuby.inject_test_event arguments).
+    TerminalEvent = Data.define(:type, :data)
+
+    # Charming's key_event splits on "+": "+" and "ctrl++" raised NoMethodError.
+    def key_event(description)
+      head, _, name = description.to_s.rpartition("+")
+      return super unless name.empty?
+
+      super([head.chomp("+"), "x"].reject(&:empty?).join("+")).with(key: :+, char: "+")
+    end
+
+    module_function
+
+    def screen_text(body, width: 80, height: 24)
+      body = body.body if body.is_a?(Charming::Response)
+      headless(width, height) do
+        Renderer.new.render(body)
+        RatatuiRuby.get_buffer_content
+      end
+    end
+
+    # Yields the same ClippedFrame production views draw on.
+    def draw_text(width: 80, height: 24)
+      headless(width, height) do
+        RatatuiRuby.draw { |frame| yield ClippedFrame.new(frame), frame.area }
+        RatatuiRuby.get_buffer_content
+      end
+    end
+
+    def run_app(application, *events, width: 80, height: 24, quit: true, timeout: 5)
+      renderer = RecordingRenderer.new
+      headless(width, height) do
+        RatatuiRuby.clear_events # the queue is global: a crashed run leaves its events unread
+        (events.flatten + (quit ? [keystroke("ctrl+c")] : [])).each do |event|
+          RatatuiRuby.inject_test_event(event.type, event.data)
+        end
+        Timeout.timeout(timeout) do
+          Charming::Runtime.new(application, backend: Backend.new, renderer: renderer).run
+        end
+      end
+      renderer.frames
+    end
+
+    # "j", "G", "enter", "ctrl+p", "shift+tab", "alt+x", "f5", "space", "escape", "+".
+    def keystroke(description)
+      head, _, name = description.to_s.rpartition("+")
+      head, name = head.chomp("+"), "+" if name.empty? # "+" and "ctrl++"
+      modifiers = head.split("+").map { |m| (m.downcase == "control") ? "ctrl" : m.downcase }
+      code = CODES.fetch(name, name)
+      code = "back_tab" if code == "tab" && modifiers.include?("shift")
+      TerminalEvent.new(type: "key", data: {code: code, modifiers: modifiers})
+    end
+
+    # One keystroke per character (ASCII only, see the limitation above).
+    def type(text)
+      text.each_char.map { |char| TerminalEvent.new(type: "key", data: {code: char, modifiers: []}) }
+    end
+
+    def click(x, y, button: :left)
+      mouse("down", x, y, button)
+    end
+
+    def release(x, y, button: :left)
+      mouse("up", x, y, button)
+    end
+
+    def drag(x, y, button: :left)
+      mouse("drag", x, y, button)
+    end
+
+    def scroll(x, y, direction = :down)
+      mouse("scroll_#{direction}", x, y, :none)
+    end
+
+    def paste(text)
+      TerminalEvent.new(type: "paste", data: {content: text})
+    end
+
+    def resize(width, height)
+      TerminalEvent.new(type: "resize", data: {width: width, height: height})
+    end
+
+    def mouse(kind, x, y, button)
+      TerminalEvent.new(type: "mouse", data: {kind: kind, button: button.to_s, x: x, y: y, modifiers: []})
+    end
+
+    # Runs the block on a fresh headless terminal of the given size.
+    def headless(width, height)
+      RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+      RatatuiRuby.init_test_terminal(width, height)
+      yield
+    ensure
+      RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+    end
+
+    # Text of any response body: strings lose their ANSI codes, Ratacharm bodies
+    # are drawn headless.
+    def body_text(body, width: 80, height: 24)
+      body = body.body if body.is_a?(Charming::Response)
+      return Ansi.strip(body) if body.is_a?(String)
+
+      screen_text(body, width: width, height: height)
+    end
+
+    # Renderer that snapshots the buffer after every repaint.
+    class RecordingRenderer < Renderer
+      attr_reader :frames
+
+      def initialize
+        super
+        @frames = []
+      end
+
+      def render(body)
+        super
+        @frames << RatatuiRuby.get_buffer_content
+      end
+    end
+  end
+end
+
+if defined?(RSpec)
+  # Charming's matchers coerce the body with to_s; these draw Ratacharm bodies
+  # first, and keep the ANSI-stripped behavior for string bodies.
+  RSpec::Matchers.define :render_text do |expected, width: 80, height: 24|
+    match do |response|
+      response.respond_to?(:body) &&
+        Ratacharm::TestHelper.body_text(response.body, width: width, height: height).include?(expected)
+    end
+    failure_message do |response|
+      body = response.respond_to?(:body) ? Ratacharm::TestHelper.body_text(response.body, width: width, height: height) : response.inspect
+      "expected response body to include #{expected.inspect}, got:\n#{body}"
+    end
+  end
+
+  RSpec::Matchers.define :render_match do |pattern, width: 80, height: 24|
+    match do |response|
+      response.respond_to?(:body) &&
+        Ratacharm::TestHelper.body_text(response.body, width: width, height: height).match?(pattern)
+    end
+    failure_message do |response|
+      body = response.respond_to?(:body) ? Ratacharm::TestHelper.body_text(response.body, width: width, height: height) : response.inspect
+      "expected response body to match #{pattern.inspect}, got:\n#{body}"
+    end
+  end
+end

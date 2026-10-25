@@ -1,0 +1,60 @@
+# RatatuiRuby 1.5.2: comportamenti da conoscere
+
+Fatti controllati con test o script headless. Le insidie del contratto con Charming stanno in
+[integrazione-charming.md](integrazione-charming.md).
+
+## Panic (Ruby `fatal`, non intercettabile: l'app muore)
+
+| Caso | Protezione in ratacharm |
+|---|---|
+| `Widgets::Clear` su celle fuori dal buffer | `ClippedFrame` ritaglia ogni rettangolo |
+| `Gauge` / `LineGauge` con `ratio` fuori da 0..1 o NaN (ratatui fa `assert`) | `ClippedFrame#safe` porta il ratio in 0..1 (NaN → 0) |
+
+Una view che disegna sul frame del Renderer passa sempre da `ClippedFrame`. Chi chiama
+`RatatuiRuby.draw` da solo non ha queste protezioni.
+
+Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKILL):
+`Widgets::Chart` con un campione finito oltre ~1e303 (dipende dal pane), perché
+`Painter#get_point` va in overflow a Infinity. `Components::Chart` scarta i campioni con
+`abs >= 1e300` (CD-04).
+
+## Errori Ruby e limiti
+
+- `Widgets::Sparkline`: i valori sono `u64`. Un valore negativo solleva `RangeError` al draw,
+  i float vengono troncati con `Integer()` (una serie in 0..1 disegna barre vuote).
+- `Widgets::BarChart` / `Sparkline`: valori e `max:` sono `u64`; oltre `2**64 - 1` (e con
+  `max:` negativo) RatatuiRuby solleva `RangeError` al draw. I componenti fanno il clamp a
+  `0..2**64 - 1` (CD-03), e un `max:` NaN torna alla scala automatica. Vicino a u64::MAX la
+  scala di ratatui va in overflow e la barra resta vuota.
+- `Widgets::Paragraph`: `wrap: true` vuol dire sempre `Wrap { trim: true }`, quindi il testo
+  a capo perde l'indentazione iniziale. Non c'è un'opzione per cambiarlo.
+- Il contenuto delle celle perde i `\t` (`"a\tb"` diventa `"ab"`). `Ansi.text` li espande
+  fino al tab stop successivo (ogni 8 colonne di display); chi passa stringhe proprie ai
+  widget deve espanderli da sé.
+- `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
+  - solleva `NoMethodError` se `borders:` è un Symbol (`:all`), che il renderer accetta;
+  - ignora la riga del titolo quando manca il bordo superiore.
+  `Components::Block` compensa entrambi i casi.
+- `Widgets::Block` ha `borders: [:all]` come default: un Block usato solo come sfondo deve
+  passare `borders: []` (bug THEME-1).
+- `ListState#select_next` è ottimista: i componenti fanno il clamp degli indici.
+- `inject_test_event` accetta solo caratteri ASCII: un carattere non ASCII arriva come `:null`.
+  La coda è globale e `restore_terminal` non la svuota: serve `RatatuiRuby.clear_events`.
+- `resize_terminal` ridimensiona solo il terminale di test (crossterm si ridimensiona da solo).
+- `render_widget` salta in silenzio gli oggetti che non conosce: la scelta del renderer Rust
+  usa il nome esatto della classe, quindi anche una sottoclasse di `Paragraph` non disegna
+  nulla. `ClippedFrame#render_widget` disegna i componenti e le view ratacharm con
+  `draw(frame, rect)`. Dentro i contenitori ratatui (`Block children:`, `Overlay`, `Center`,
+  `Layout`) un componente ratacharm resta invisibile.
+- `Rect#to_ary` esiste: `Array#flatten` trasforma i Rect annidati di `Layout.split` in interi.
+  Usa `flatten(1)`.
+- `Canvas` ignora `Shape::Point`: per un punto usa una `Shape::Line` di lunghezza zero.
+- `poll_event(timeout: 0.0)` non blocca: è la base di `Backend#input_pending?`.
+- crossterm 0.29 non scrive nessun colore se `NO_COLOR` non è vuoto. L'`Image` di Kitty
+  codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`.
+
+## Colori
+
+I colori del tema arrivano dal rendering ANSI di Charming (`Ratacharm::Theme`), quindi seguono
+`Charming::UI::ColorSupport.level`: truecolor (`"#rrggbb"`), 256 colori indicizzati, 16 colori
+o nessuno (`NO_COLOR`). La suite fissa `level = :truecolor` in `spec/spec_helper.rb`.

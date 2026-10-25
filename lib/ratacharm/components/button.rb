@@ -2,9 +2,11 @@
 
 module Ratacharm
   module Components
-    # Clickable button: pane-local click or enter (while focused) fires
-    # Result.selected(nil), routed via the controller's `on_select`. The label
-    # can be a callable so memoized slots show live values.
+    # Clickable button: a pane-local left click, or enter/space while focused,
+    # fires Result.selected(nil), routed via the controller's `on_select`.
+    # Other buttons, drags and releases do nothing. The label is any object
+    # (drawn via to_s; ratatui Text::Line/Span keep their styling) or a
+    # callable returning one, so memoized slots show live values.
     class Button < Component
       def initialize(label:, **assigns)
         super(**assigns)
@@ -12,19 +14,19 @@ module Ratacharm
       end
 
       def text
-        @label.respond_to?(:call) ? @label.call : @label
+        label = @label.respond_to?(:call) ? @label.call : @label
+        case label
+        when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span, Array then label
+        else label.to_s
+        end
       end
 
       def handle_key(event)
-        return Result.selected(nil) if Charming.key_of(event) == :enter
-
-        nil
+        Result.selected(nil) if %i[enter space].include?(Charming.key_of(event))
       end
 
       def handle_mouse(event)
-        return Result.selected(nil) if event.respond_to?(:click?) && event.click?
-
-        nil
+        Result.selected(nil) if event.click? && event.button_name == :left
       end
 
       def draw(frame, area)

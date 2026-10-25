@@ -1,0 +1,44 @@
+# Test
+
+## Suite
+
+Prima del lavoro (2026-10-25) la suite aveva 49 esempi: backend, componenti, generatori,
+senza rendering né end-to-end. Dopo il lavoro: 981 esempi, verdi anche con `NO_COLOR=1` e
+con `LANG=C LC_ALL=C`. Struttura nuova:
+
+- `spec/<file>_spec.rb`: unità delle fondamenta (backend, ansi, theme, renderer, view,
+  layout, shell, patches, controller_helpers, test_helper). `spec/ratacharm_spec.rb`
+  esegue `Ratacharm.run`, l'entry point degli esempi e delle app generate.
+- `spec/components/<snake>_spec.rb`: un file per componente (regola 12 di
+  [componenti.md](componenti.md)). `spec/components/contract_spec.rb`: regole comuni a
+  tutti i componenti (fermate di Tab, disegno su aree vuote o fuori schermo).
+- `spec/integration/runtime_spec.rb`: mini app end-to-end sul runtime reale.
+  `spec/integration/examples_spec.rb`: avvia ogni esempio di `examples/`.
+  `spec/integration/gallery_spec.rb`: la galleria con tutti i componenti.
+- Ogni fix ha una spec che fallisce sul codice vecchio; le review hanno controllato le spec
+  con mutazioni (togliere il fix deve far fallire almeno un esempio).
+- `spec/generators_spec.rb` e `spec/cli_spec.rb`: generatori e CLI. Un test genera un'app,
+  esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete).
+- `COVERAGE=1 bundle exec rspec`: copertura con la stdlib (`spec/support/coverage.rb`).
+  Il report elenca anche i file di `lib/` mai caricati.
+
+`Ratacharm::TestHelper` (`lib/ratacharm/test_helper.rb`) incapsula l'harness qui sotto:
+`run_app`, `screen_text`, `draw_text`, eventi `keystroke`/`type`/`click`/`drag`/`scroll`.
+
+## Harness headless
+
+Il runtime reale gira senza TTY sul terminale di test di RatatuiRuby:
+
+1. `RatatuiRuby.init_test_terminal(width, height)` crea un buffer in memoria.
+2. `RatatuiRuby.inject_test_event("key", {code: "a", modifiers: ["ctrl"]})` mette
+   l'evento nella coda di crossterm. Tipi: `key`, `mouse` (`kind`, `button`, `x`, `y`),
+   `paste` (`content`), `resize`.
+3. `Charming::Runtime.new(app, backend: Ratacharm::Backend.new, renderer: renderer).run`
+   consuma gli eventi. Un `ctrl+c` non associato chiude il runtime
+   (`Runtime#unbound_interrupt?`).
+4. `RatatuiRuby.get_buffer_content` restituisce il testo del frame.
+5. `RatatuiRuby.restore_terminal` chiude la sessione di test.
+
+Un renderer che registra `get_buffer_content` dopo ogni `render` cattura ogni frame.
+Il test helper di RatatuiRuby dipende da minitest (`stub`): con RSpec si chiamano
+direttamente le funzioni sopra.

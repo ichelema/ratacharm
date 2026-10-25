@@ -6,27 +6,49 @@ module Ratacharm
     # lives for the component's lifetime (declare it in a Charming `slot` so
     # selection survives events); items refresh via `items=` on each show.
     #
-    # handle_key: up/k / down/j move, page up/down jump, enter →
+    # `label:` maps an item to what its row shows (default: the item): a
+    # String, its tabs expanded, or a styled ratatui ListItem/Line/Span, drawn
+    # as it is. Charming's options: `selected_index:` (clamped), `keymap: nil`
+    # turns the j/k letters off (custom keymap hashes are not supported), and
+    # `filter:` / filter= narrow the items with Charming's FuzzyMatcher on the
+    # labels, best match first. items, the selection, clicks and enter then
+    # work on the filtered view; items= takes the full list.
+    #
+    # handle_key: up/k / down/j move, page up/down jump the pane height less
+    # one row (PAGE before the first draw), home/end, enter →
     # Result.selected(item).
     # handle_mouse: pane-local click selects the clicked row (offset-aware).
+    # The highlight paints with the focus style while focused, else
+    # `highlight_style:` or the theme's :selected.
     class List < Component
       Result = Charming::Components::Result
       PAGE = 10
+      VIM_KEYS = {k: :up, j: :down}.freeze
+      STYLED = [RatatuiRuby::Widgets::ListItem, RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
 
-      def initialize(items:, label: :to_s.to_proc, highlight_style: nil, activate_on_click: false, **assigns)
+      def initialize(items:, selected_index: 0, label: :itself.to_proc, highlight_style: nil, activate_on_click: false,
+        keymap: :vim, filter: nil, **assigns)
         super(**assigns)
-        @items = items
-        @label = label
+        @label = label || :to_s.to_proc # nil reads as to_s, as in Charming
         @highlight_style = highlight_style
         @activate_on_click = activate_on_click
-        @state = RatatuiRuby::ListState.new(items.empty? ? nil : 0)
+        @keymap = keymap
+        @filter = filter
+        @state = RatatuiRuby::ListState.new(nil)
+        @source = items
+        refresh(selected_index)
       end
 
-      attr_reader :items, :state
+      attr_reader :items, :filter, :state
 
       def items=(items)
-        @items = items
-        clamp
+        @source = items
+        refresh
+      end
+
+      def filter=(query)
+        @filter = query
+        refresh
       end
 
       def selected_index
@@ -38,11 +60,15 @@ module Ratacharm
       end
 
       def handle_key(event)
-        case Charming.key_of(event)
-        when :up, :k then move(-1)
-        when :down, :j then move(+1)
-        when :page_up then move(-PAGE)
-        when :page_down then move(+PAGE)
+        key = Charming.key_of(event)
+        key = VIM_KEYS.fetch(key, key) if @keymap == :vim
+        case key
+        when :up then move(-1)
+        when :down then move(+1)
+        when :page_up then move(-page)
+        when :page_down then move(+page)
+        when :home then move(-items.length)
+        when :end then move(+items.length)
         when :enter
           return nil unless selected_item
 
@@ -55,8 +81,9 @@ module Ratacharm
       # selection by one row. With activate_on_click a click also activates
       # the item (→ on_select), like a nav menu.
       def handle_mouse(event)
-        return move(event.button_name == :scroll_up ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
+        return move((event.button_name == :scroll_up) ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
         return nil unless event.respond_to?(:click?) && event.click?
+        return nil if event.y.negative? # above the rows (Sidebar's title)
 
         index = @state.offset + event.y
         return nil if index >= items.length
@@ -68,12 +95,13 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        style = focused ? FOCUS_STYLE : @highlight_style
+        @height = area.height
+        rewind(area.height)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
-            items: items.map { |item| @label.call(item) },
+            items: items.each_with_index.map { |item, index| row(item, index) },
             highlight_symbol: "> ",
-            **(style ? {highlight_style: style} : {})
+            highlight_style: focused ? focus_style : (@highlight_style || theme_style(:selected))
           ),
           area,
           @state
@@ -81,6 +109,8 @@ module Ratacharm
       end
 
       private
+
+      def page = @height ? [@height - 1, 1].max : PAGE
 
       # select_next is optimistic (can run past the end — ratatui reclamps only
       # at the next draw), so clamp indices ourselves.
@@ -92,13 +122,45 @@ module Ratacharm
         Result.handled
       end
 
-      def clamp
-        return @state.select(nil) if items.empty?
+      # Shown items: the source, fuzzy-filtered (each with its source index).
+      # The selection keeps its index, clamped; items arriving select the first.
+      # ponytail: the filter matches a styled label by its inspect text, match
+      # its spans' content once a styled list needs filtering.
+      def refresh(index = selected_index)
+        if filter.to_s.empty?
+          @items, @source_indices = @source, nil
+        else
+          pairs = Charming::Components::FuzzyMatcher.filter(filter, @source.each_with_index.to_a) { |(item, _)| @label.call(item) }
+          @items, @source_indices = pairs.map(&:first), pairs.map(&:last)
+        end
+        @state.select(items.empty? ? nil : (index || 0).clamp(0, items.length - 1))
+      end
 
-        current = selected_index
-        return @state.select(0) unless current # items arrived: select the first
+      # The index in the full list (items=) of shown row *index*.
+      def source_index(index) = @source_indices ? @source_indices[index] : index
 
-        @state.select(current.clamp(0, items.length - 1))
+      # ratatui keeps an offset the rows no longer fill (items shrank, the pane
+      # grew), hiding items above blank rows: select(nil) zeroes it and ratatui
+      # scrolls back just enough to show the highlight.
+      def rewind(height)
+        return if state.offset <= [items.length - height, 0].max
+
+        index = selected_index
+        state.select(nil)
+        state.select(index)
+      end
+
+      # The row shown for *item* (at shown *index*): its label. ratatui drops
+      # "\t" from cells; expanding only labels that have one keeps long lists
+      # fast: every row is rebuilt on every frame.
+      def row(item, _index)
+        label = @label.call(item)
+        case label
+        when *STYLED then label
+        else
+          text = label.to_s
+          text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
+        end
       end
     end
   end

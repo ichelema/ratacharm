@@ -1,0 +1,213 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+# examples/shell in miniature: a route sidebar, the palette on ctrl+p, the theme
+# picker on ctrl+t, and a global ctrl+a that navigates — so the screen can change
+# while the palette is open. Each screen prints its name, a log and the focus.
+module ShellSpec
+  Rect = RatatuiRuby::Layout::Rect
+
+  class ShellView < Ratacharm::View
+    def panes(area) = {sidebar: Rect.new(x: 0, y: 0, width: 14, height: area.height)}
+
+    def draw(frame, area)
+      sidebar.draw(frame, panes(area)[:sidebar])
+      status = "#{body} log: #{log} focus=#{focus_name}"
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: status), Rect.new(x: 15, y: 0, width: area.width - 15, height: 1))
+    end
+  end
+
+  class BaseController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+    include Ratacharm::Shell
+
+    key "ctrl+p", :open_palette, scope: :global
+    key "ctrl+t", :open_theme_palette, scope: :global
+    key "ctrl+a", :go_about, scope: :global
+    command("Log hello") { log("hello") }
+    command("Log bye") { log("bye") }
+    command "Go to about", :go_about
+    focus_ring :sidebar
+    on_select :sidebar, :go
+    slot(:sidebar) { Ratacharm::Components::Sidebar.new(routes: application.routes.all, current: route&.name) }
+
+    def show
+      @log ||= []
+      draw ShellView.new(sidebar: sidebar, body: body, log: @log.join(","), focus_name: focus.current.inspect)
+    end
+
+    def log(word) = (@log << word) && show
+
+    def go_about = navigate(:about)
+
+    def go(target) = navigate(target.name)
+  end
+
+  class HomeController < BaseController
+    def body = "Home"
+  end
+
+  class AboutController < BaseController
+    command("Shout") { log("shout") }
+
+    def body = "About"
+  end
+
+  class Application < Charming::Application
+    theme :nord, built_in: "nord"
+    theme :tokyo_night, built_in: "tokyonight"
+    routes do
+      root "home#show"
+      screen :about, "about#show", title: "About"
+    end
+  end
+end
+
+RSpec.describe Ratacharm::Shell do
+  let(:app) { ShellSpec::Application.new }
+  let(:controller) { build_controller(ShellSpec::HomeController, app: app) }
+
+  def labels(palette) = palette.filtered.map { |command| command[:label] }
+
+  def palette_of(controller) = controller.send(:component_for, :palette)
+
+  describe "commands" do
+    it "registers commands per class and inherits them in subclasses" do
+      expect(ShellSpec::HomeController.palette_commands.map { |c| c[:label] }).to eq(["Log hello", "Log bye", "Go to about"])
+      expect(ShellSpec::AboutController.palette_commands.map { |c| c[:label] }).to eq(["Log hello", "Log bye", "Go to about", "Shout"])
+    end
+
+    it "runs a block command or sends a symbol one, closing the palette first" do
+      frames = run_app(app, keystroke("ctrl+p"), *type("bye"), keystroke("enter"), width: 70, height: 14)
+      expect(frames.last).to include("Home log: bye focus=:sidebar").and not_include("Command palette")
+
+      frames = run_app(app, keystroke("ctrl+p"), *type("about"), keystroke("enter"), keystroke("ctrl+p"), *type("shout"), keystroke("enter"), width: 70, height: 14)
+      expect(frames.last).to include("About log: shout focus=:sidebar") # the screen's own command
+    end
+  end
+
+  describe "opening and closing" do
+    it "opens on its key and closes on escape, giving the keys back to the screen" do
+      frames = run_app(app, keystroke("ctrl+p"), keystroke("escape"), keystroke("down"), keystroke("enter"), width: 70, height: 14)
+
+      expect(frames[1]).to include("focus=:palette").and include("Command palette")
+      expect(frames.last).to include("About log:  focus=:sidebar")
+    end
+
+    it "is a no-op when already open: one escape still closes it" do
+      frames = run_app(app, keystroke("ctrl+p"), *type("by"), keystroke("ctrl+p"), keystroke("escape"),
+        keystroke("down"), keystroke("enter"), width: 70, height: 14)
+
+      expect(frames[4]).to include("│> by") # the second ctrl+p kept the query
+      expect(frames.last).to include("About log:  focus=:sidebar") # no hidden palette ran "Log bye"
+    end
+
+    it "pops only its own scope" do
+      controller.dispatch(:open_palette)
+      controller.focus.push_scope([:sidebar], origin: :modal) # something opened over the palette
+      controller.dispatch(:close_palette)
+      expect([controller.focus.overlay?, controller.focus.ring]).to eq([true, [:sidebar]])
+
+      controller.focus.pop_scope
+      expect(controller.palette_open?).to be true
+      controller.dispatch(:close_palette)
+      expect([controller.palette_open?, controller.focus.overlay?]).to eq([false, false])
+    end
+
+    it "leaves no scope behind when the screen exits while it is open" do
+      frames = run_app(app, keystroke("ctrl+p"), keystroke("ctrl+a"), keystroke("up"), keystroke("enter"), width: 70, height: 14)
+
+      expect(frames[2]).to include("About log:  focus=:sidebar")
+      expect(frames.last).to include("Home log:  focus=:sidebar").and not_include("Command palette")
+    end
+
+    it "hands the open palette the app theme and the focus" do
+      controller.dispatch(:open_palette)
+
+      expect(palette_of(controller).theme).to equal(app.theme)
+      expect(palette_of(controller).focused).to be true
+    end
+
+    it "draws over String bodies and objects that only #draw, as the Renderer does" do
+      card = Object.new.tap { |o| o.define_singleton_method(:draw) { |frame, area| frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "card body"), area) } }
+      ["\e[1mtext\e[0m body", card].each do |body| # ANSI styling becomes spans, as in the Renderer
+        controller_class = Class.new(Charming::Controller) do
+          include Ratacharm::ControllerHelpers
+          include Ratacharm::Shell
+
+          define_method(:show) { draw(body) }
+        end
+
+        response = build_controller(controller_class).dispatch(:open_palette)
+        expect(response).to render_text("Search commands", width: 40, height: 12)
+        expect(response).to render_text("#{body.is_a?(String) ? "text" : "card"} body", width: 40, height: 12)
+      end
+    end
+
+    it "stays off the implicit focus ring, whatever the include order" do
+      controller_class = Class.new(Charming::Controller) do
+        include Ratacharm::Shell
+        include Ratacharm::ControllerHelpers
+
+        slot(:list) { Ratacharm::Components::List.new(items: %w[a b]) }
+      end
+
+      expect(build_controller(controller_class).focus.ring).to eq([:list])
+    end
+  end
+
+  describe "theme picker" do
+    it "lists the registered themes like Charming and switches to the picked one" do
+      controller.dispatch(:open_theme_palette)
+      expect(labels(palette_of(controller))).to eq(["Nord", "Tokyo Night"])
+      expect(controller.dispatch(:show)).to render_text("> Search themes", width: 70, height: 14)
+
+      %w[t o k enter].each { |key| press(controller, key) }
+      expect(app.theme).to equal(ShellSpec::Application.themes[:tokyo_night])
+      expect(controller.palette_open?).to be false
+    end
+
+    it "gives the command palette its own commands back on the next opening" do
+      controller.dispatch(:open_theme_palette)
+      press(controller, "escape")
+      controller.dispatch(:open_palette)
+
+      expect(labels(palette_of(controller))).to eq(["Log hello", "Log bye", "Go to about"])
+    end
+  end
+end
+
+RSpec.describe Ratacharm::Shell, "commands" do
+  it "registers commands per class and inherits them in subclasses" do
+    base = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+      include Ratacharm::Shell
+
+      command "Base", :base_action
+    end
+    child = Class.new(base) do
+      command "Child", :child_action
+    end
+
+    expect(base.palette_commands.map { |c| c[:label] }).to eq(["Base"])
+    expect(child.palette_commands.map { |c| c[:label] }).to eq(["Base", "Child"])
+  end
+
+  it "sends a String action as a method name, as Charming's palette does" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+      include Ratacharm::Shell
+
+      command "Mark", "mark"
+      attr_reader :marked
+
+      def mark = (@marked = true)
+    end
+    controller = build_controller(controller_class)
+
+    controller.dispatch(:open_palette)
+    press(controller, "enter")
+    expect(controller.marked).to be true
+  end
+end

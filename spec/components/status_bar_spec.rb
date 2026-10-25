@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "ratacharm/components/status_bar"
+
+RSpec.describe Ratacharm::Components::StatusBar do
+  let(:nord) { Charming::UI::Theme.load_builtin("nord") }
+
+  def row(component, width) = screen_text(component, width: width, height: 1).chomp
+
+  def cells(component, width:, height: 1)
+    headless(width, height) do
+      Ratacharm::Renderer.new.render(component)
+      Array.new(height) { |y| Array.new(width) { |x| RatatuiRuby.get_cell_at(x, y) } }
+    end
+  end
+
+  it "aligns the left, center and right segments on one row, centering like Charming" do
+    bar = described_class.new(left: "NORMAL", center: "file.rb", right: "main")
+
+    expect(row(bar, 30)).to eq("NORMAL#{" " * 5}file.rb#{" " * 8}main") # (30 - 7) / 2 = 11
+  end
+
+  it "lets the right segment win over the center, and the center over the left" do
+    bar = described_class.new(left: "a" * 10, center: "bbbb", right: "cc")
+
+    expect(row(bar, 10)).to eq("aaabbbbacc")
+  end
+
+  it "cuts a wide character under a stronger segment instead of hiding that segment's first cell" do
+    expect(row(described_class.new(left: "ファイル.rb", right: "main"), 11)).to eq("ファイ main")
+    expect(row(described_class.new(left: "日本語日", center: "x"), 8)).to eq("日 x語日")
+  end
+
+  describe "hints" do
+    it "fill the center as key description pairs" do
+      bar = described_class.new(left: "L", hints: [["q", "quit"], ["?", "help"]])
+
+      expect(row(bar, 20)).to eq("L  q quit  ? help   ")
+    end
+
+    it "give way to an explicit center" do
+      expect(row(described_class.new(center: "busy", hints: [["q", "quit"]]), 8)).to eq("  busy  ")
+    end
+
+    it "accept a controller's key bindings" do
+      controller = Class.new(Charming::Controller) do
+        key "q", :quit
+        key "ctrl+p", :palette
+      end
+
+      expect(row(described_class.new(hints: controller.key_bindings), 24).strip).to eq("q quit  ctrl+p palette")
+    end
+  end
+
+  it "re-reads callable segments and hints on every draw" do
+    mode = "normal"
+    bar = described_class.new(left: -> { mode.upcase }, hints: -> { [["i", mode]] }, right: -> { mode.size })
+    expect(row(bar, 24)).to eq("NORMAL  i normal       6")
+
+    mode = "insert"
+    expect(row(bar, 24)).to eq("INSERT  i insert       6")
+  end
+
+  it "shows no hints when a hints callable returns nil or false" do
+    expect([nil, false].map { |hints| row(described_class.new(left: "L", hints: -> { hints }), 4) }).to all(eq("L   "))
+  end
+
+  it "turns ANSI styling into cell styles instead of printing escape codes" do
+    bar = described_class.new(left: "\e[1;31mERR\e[0m ok")
+
+    expect(row(bar, 8)).to eq("ERR ok  ")
+    first = cells(bar, width: 8).first.first
+    expect([first.fg, first.modifiers]).to match([:red, contain_exactly(:bold, :reversed)])
+  end
+
+  it "fills its row, gaps included, with the bar style: reversed without a theme, :footer with one" do
+    bar = described_class.new(left: "a", right: "b")
+    expect(cells(bar, width: 6).first.map(&:modifiers)).to all(eq([:reversed]))
+
+    footer = Ratacharm::Theme.style(nord, :footer)
+    bar.app_theme = nord
+    expect(cells(bar, width: 6).first.map { |cell| [cell.fg, cell.bg] }).to all(eq([footer.fg, footer.bg]))
+  end
+
+  it "draws on the first row only" do
+    expect(cells(described_class.new(left: "a"), width: 4, height: 2).last.map(&:modifiers)).to all(eq([]))
+  end
+
+  it "handles no keys and no mouse" do
+    bar = described_class.new(left: "a")
+
+    expect(bar.handle_key(key_event("q"))).to be_nil
+    expect(bar.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))).to be_nil
+  end
+
+  it "never raises on tiny areas" do
+    bar = described_class.new(left: "NORMAL", center: "file.rb", right: "main")
+
+    [[0, 0], [1, 1]].each do |width, height|
+      expect {
+        draw_text(width: 2, height: 2) { |frame, _| bar.draw(frame, RatatuiRuby::Layout::Rect.new(width: width, height: height)) }
+      }.not_to raise_error
+    end
+  end
+end

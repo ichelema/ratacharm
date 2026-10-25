@@ -1,0 +1,50 @@
+# Decisioni
+
+Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
+
+1. **Overlay, non fork** (scelta originale del progetto). Ratacharm è una gem sopra charming:
+   nessun codice copiato, gli aggiornamenti upstream arrivano da soli. I punti di aggancio
+   sono `Runtime.new(app, backend:, renderer:)` e i mixin del controller.
+2. **2026-10-25 — Scope dei widget: entrambi** (scelta dell'utente). Ratacharm integra tutti
+   i widget di RatatuiRuby, con un componente interattivo dove l'interazione ha senso. In più
+   offre un equivalente ratatui di ogni componente Charming.
+3. **2026-10-25 — Bug di charming: patch dentro ratacharm** (scelta dell'utente). Il checkout
+   vendor resta intatto. Ogni patch indica il bug upstream in un commento e deve restare
+   innocua quando charming contiene già la correzione (per esempio su Windows con la PR #26).
+4. **2026-10-25 — Dipendenze.** charming con path relativo `../../Vendor/charming`;
+   ratatui_ruby da rubygems (1.5.2 precompilata), non dal checkout locale.
+5. **2026-10-25 — Documenti di sessione.** `RIPRESA.md` e `memory/` sono in git e in
+   italiano. Il README resta in inglese come il resto della gem.
+6. **2026-10-25 — Test.** RSpec. I test end-to-end usano il `Charming::Runtime` reale sul
+   terminale di test di RatatuiRuby (`init_test_terminal` + `inject_test_event`).
+7. **2026-10-25 — Generatori e CLI.** `Ratacharm::CLI` è una sottoclasse di `Charming::CLI`.
+   I generatori del livello view (`new`, `screen`, `component`, `view`, `controller`) sono di
+   ratacharm. `model`, `migration`, `console` e `db:*` restano di Charming. Le app nuove non
+   hanno layout; `generate layout [--style sidebar]` ne aggiunge uno (decisione 8).
+   - Il gemspec generato dichiara `charming` e `ratacharm`: l'app usa entrambe le API, e
+     `db:install` di Charming inserisce le dipendenze dopo la riga `charming`.
+   - Il Gemfile generato riceve `gem "...", path:` per ratacharm e charming quando girano da
+     un checkout (fuori da ogni `Gem.path`): ratacharm non è su rubygems.org.
+   - Lo `spec_helper` generato include `Ratacharm::TestHelper`.
+   - L'`ApplicationController` generato include `Ratacharm::Shell`: ctrl+p apre la palette,
+     e ogni screen generato aggiunge il suo comando (GEN-07).
+8. **2026-10-25 — DSL `layout` di Charming.** `draw` lo ignorava in silenzio. Ora
+   `ControllerHelpers#compose` avvolge la view in `self.class.layout` quando è una sottoclasse
+   di `Ratacharm::Layout`.
+   - Il layout riceve gli assign di Charming: quelli della view, `content` (la view),
+     `screen`, `controller`. Un pane del layout con il nome di uno slot del controller
+     riceve il componente come assign: focus e tema arrivano anche a lui. Il componente
+     vince su un assign della view con lo stesso nome (GE-01: `generate screen sidebar`
+     disegna `ShowView.new(sidebar: sidebar_state)`). `panes` e `content_area` del layout
+     possono leggere gli slot (il layout di prova li riceve pigri). Gli slot senza pane
+     del layout non sono assign: il layout li legge con `controller.component_for`.
+   - `Layout#draw` disegna la view in `content_area(area)`; `Layout#panes` sposta lì i pane
+     della view. Le sottoclassi disegnano la cornice e chiamano `super`.
+   - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `compose`, non `draw`.
+   - I layout a stringhe di Charming valgono solo per `render`; lambda e stringhe passate a
+     `draw` disegnano tutto il frame.
+   - `ratacharm generate layout [--style sidebar]` (`Generators::LayoutGenerator`, sottoclasse
+     di quello di Charming): scrive `app/views/layouts/application_layout.rb` (sidebar di 22
+     colonne), inserisce nell'`ApplicationController` `layout`, lo slot `:sidebar`,
+     `on_select :sidebar, :go_to`, ctrl+t per i temi, e registra i temi built-in. Non
+     inserisce `focus_ring`: un ring esplicito toglierebbe da Tab i pane degli screen.

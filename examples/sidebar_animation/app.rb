@@ -27,7 +27,7 @@ module SidebarAnimationDemo
     def draw(frame, area)
       rects = panes(area)
       sidebar.draw(frame, rects[:sidebar]) if rects[:sidebar]
-      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: body), rects[:content])
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: body, wrap: true), rects[:content])
     end
   end
 
@@ -55,7 +55,7 @@ module SidebarAnimationDemo
       @target ||= @width
       draw ShellView.new(
         sidebar: sidebar, width: @width,
-        body: "#{body}\n\ns → toggle the sidebar (springy!) · click/enter navigates · q quits"
+        body: "#{body}\n\nq quits · s → toggle the sidebar (springy!) · click/enter navigates"
       )
     end
 
@@ -75,8 +75,10 @@ module SidebarAnimationDemo
       show
     end
 
+    # A closed sidebar has no pane, so Charming hands the keys back to the
+    # focus ring, sidebar included: enter on it must not navigate.
     def go(target)
-      return show if route && target.name == route.name
+      return show if !sidebar_open? || (route && target.name == route.name)
 
       navigate target.name
     end

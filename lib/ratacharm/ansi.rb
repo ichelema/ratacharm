@@ -1,0 +1,127 @@
+# frozen_string_literal: true
+
+module Ratacharm
+  # Converts ANSI-styled strings — what Charming's string views, components, error
+  # screen and welcome screen produce — into ratatui text: one Text::Line per line,
+  # SGR runs as styled Text::Spans. Every other escape (cursor moves, OSC titles,
+  # hyperlinks) is dropped: ratatui owns the cells.
+  module Ansi
+    SGR = /\e\[[0-9;]*m/
+    SGR_SPLIT = /(\e\[[0-9;]*m)/
+    # OSC (…BEL or …ST), any other CSI, and two-byte escapes.
+    OTHER_ESCAPES = /\e\][^\a\e]*(?:\a|\e\\)|\e\[[0-?]*[ -\/]*[@-~]|\e[@-Z\\-_]/
+    BASIC = %i[black red green yellow blue magenta cyan gray].freeze
+    BRIGHT = %i[dark_gray light_red light_green light_yellow light_blue light_magenta light_cyan white].freeze
+    MODIFIERS = {
+      1 => :bold, 2 => :dim, 3 => :italic, 4 => :underlined, 5 => :slow_blink,
+      6 => :rapid_blink, 7 => :reversed, 8 => :hidden, 9 => :crossed_out
+    }.freeze
+    RESETS = {
+      21 => %i[bold], 22 => %i[bold dim], 23 => %i[italic], 24 => %i[underlined],
+      25 => %i[slow_blink rapid_blink], 27 => %i[reversed], 28 => %i[hidden], 29 => %i[crossed_out]
+    }.freeze
+
+    module_function
+
+    # Array of Text::Line, ready for any widget's text: parameter. SGR state carries
+    # across newlines, like a terminal.
+    def text(string)
+      state = blank_state
+      lines = utf8(string.to_s).split("\n", -1)
+      (lines.empty? ? [""] : lines).map { |line| line(line, state) }
+    end
+
+    # ratatui draws nothing for BINARY text and split raises on stray bytes:
+    # byte reads (File.binread and HTTP bodies are BINARY, File.read in a C
+    # locale is US-ASCII) read as UTF-8, U+FFFD where they are not.
+    def utf8(string)
+      string = String.new(string, encoding: Encoding::UTF_8) if string.encoding == Encoding::BINARY || string.encoding == Encoding::US_ASCII
+      string.valid_encoding? ? string : string.scrub
+    end
+
+    # The ratatui Style a Charming UI::Style paints on its content — read back from its
+    # own render, so theme tokens resolve exactly as Charming emits them (nil when it
+    # paints nothing). Borders and padding render extra rows: search them all.
+    def style(charming_style)
+      text(charming_style.render("x")).flat_map(&:spans).find { |span| span.content.include?("x") }&.style
+    end
+
+    # Plain text with every escape removed (for widths and hit-testing).
+    def strip(string)
+      string.to_s.gsub(SGR, "").gsub(OTHER_ESCAPES, "")
+    end
+
+    def line(string, state)
+      column = 0 if string.include?("\t")
+      spans = string.split(SGR_SPLIT).each_slice(2).flat_map do |chunk, sgr|
+        content = chunk.gsub(OTHER_ESCAPES, "").delete("\r")
+        content, column = expand_tabs(content, column) if column
+        span = content.empty? ? [] : [RatatuiRuby::Text::Span.new(content: content, style: style_of(state))]
+        apply(sgr[2..-2], state) if sgr
+        span
+      end
+      RatatuiRuby::Text::Line.new(spans: spans)
+    end
+
+    # ratatui drops "\t": each one becomes spaces up to the next 8-column stop,
+    # like a terminal. Returns the content and the display column after it.
+    def expand_tabs(content, column)
+      parts = content.split(/(\t)/).map do |part|
+        part = " " * (8 - column % 8) if part == "\t"
+        column += RatatuiRuby::Text.width(part)
+        part
+      end
+      [parts.join, column]
+    end
+
+    def blank_state = {fg: nil, bg: nil, modifiers: []}
+
+    def style_of(state)
+      return nil if state[:fg].nil? && state[:bg].nil? && state[:modifiers].empty?
+
+      RatatuiRuby::Style::Style.new(fg: state[:fg], bg: state[:bg], modifiers: state[:modifiers].dup)
+    end
+
+    # Applies one SGR parameter list ("1;38;5;202") to the running state.
+    def apply(params, state)
+      codes = params.split(";").map(&:to_i)
+      codes = [0] if codes.empty?
+      index = 0
+      while index < codes.length
+        index += apply_code(codes, index, state)
+      end
+    end
+
+    # Applies the code at *index*; returns how many parameters it consumed.
+    def apply_code(codes, index, state)
+      code = codes[index]
+      case code
+      when 0 then state.replace(blank_state)
+      when 1..9 then state[:modifiers] |= [MODIFIERS[code]]
+      when 21..29 then state[:modifiers] -= RESETS.fetch(code, [])
+      when 30..37 then state[:fg] = BASIC[code - 30]
+      when 39 then state[:fg] = nil
+      when 40..47 then state[:bg] = BASIC[code - 40]
+      when 49 then state[:bg] = nil
+      when 90..97 then state[:fg] = BRIGHT[code - 90]
+      when 100..107 then state[:bg] = BRIGHT[code - 100]
+      when 38, 48
+        color, consumed = extended_color(codes, index)
+        state[(code == 38) ? :fg : :bg] = color
+        return consumed
+      end
+      1
+    end
+
+    # 38;5;n (indexed) or 38;2;r;g;b (truecolor) → [color, parameters consumed].
+    # An unknown color-space selector is consumed with the 38/48 and ignored.
+    def extended_color(codes, index)
+      case codes[index + 1]
+      when 5 then [codes[index + 2].to_i.clamp(0, 255).to_s, 3]
+      when 2 then [format("#%02x%02x%02x", *codes[index + 2, 3].map { |c| c.to_i.clamp(0, 255) }), 5]
+      when nil then [nil, 1]
+      else [nil, 2]
+      end
+    end
+  end
+end
