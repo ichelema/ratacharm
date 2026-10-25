@@ -50,6 +50,14 @@ RSpec.describe Ratacharm::Components::Badge do
     expect(screen_text(badge, width: 12, height: 1)).to eq(" v1      2  \n")
   end
 
+  # Expanding the tabs split the label, which raises on stray bytes.
+  it "draws and measures a label read in a C locale as UTF-8" do
+    badge = described_class.new(label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+
+    expect(badge.width).to eq(6)
+    expect(screen_text(badge, width: 8, height: 1)).to eq(" café   \n")
+  end
+
   it "re-reads a callable label on every draw" do
     count = 1
     badge = described_class.new(label: -> { "#{count} new" })

@@ -211,14 +211,17 @@ module Ratacharm
       end
 
       # Cached; the cache holds a copy of the content, so a String edited in
-      # place is seen.
+      # place is seen, also as an Array element: those lines come from the
+      # copy, so the rows cache sees the change too.
       def lines
         source = content.respond_to?(:render) ? content.render.to_s : content
         return @lines if @lines && source == @source
 
         @source = source.dup
         @lines = case source
-        when Array then source.flat_map { |line| (line.is_a?(String) && line.include?("\n")) ? line.lines(chomp: true) : [line] }
+        when Array
+          @source.map! { |line| line.is_a?(String) ? line.dup : line }
+          @source.flat_map { |line| (line.is_a?(String) && line.include?("\n")) ? line.lines(chomp: true) : [line] }
         when *STYLED then [source]
         else
           text = source.to_s

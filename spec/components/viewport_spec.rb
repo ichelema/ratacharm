@@ -235,6 +235,20 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(shown(described_class.new(content: ["one\ntwo", "", "three\n"]), height: 4)).to eq(["one", "two", "", "three"])
   end
 
+  # The cache copied the Array only: its Strings stayed shared, so they never changed.
+  it "sees Array Strings edited in place: wrapped again and split at a new newline" do
+    log = [+"abc", +"x"]
+    viewport = described_class.new(content: log, wrap: true)
+    shown(viewport, width: 4, height: 5)
+
+    log.first << "defgh" # streamed output appended to a line
+    viewport.content = log
+    expect(shown(viewport, width: 4, height: 5)).to eq(%w[abcd efgh x] + ["", ""])
+    log.first << "\nnew"
+    viewport.content = log
+    expect(shown(viewport, width: 4, height: 5)).to eq(%w[abcd efgh new x] + [""])
+  end
+
   it "keeps the colors of ANSI-styled content, as Charming's Viewport does, also wrapped and scrolled sideways" do
     colored = described_class.new(content: "\e[31mred\e[0m plain\n\e[1;32mgo\tbold\e[0m\nab\xFF\e[33my\e[0m".b)
 

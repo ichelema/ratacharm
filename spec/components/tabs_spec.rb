@@ -136,6 +136,14 @@ RSpec.describe Ratacharm::Components::Tabs do
     expect(tabbed.selected_index).to eq(1)
   end
 
+  it "draws a title read in a C locale as UTF-8, and hit-tests it as drawn" do
+    read = described_class.new(titles: [String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII), "next"]) # File.read in a C locale
+
+    expect(screen_text(read, width: 13, height: 1)).to eq(" café | next \n")
+    expect(read.handle_mouse(click_at(7))).to eq(result.handled)
+    expect(read.selected_index).to eq(1)
+  end
+
   it "lays out titles without tabs as they are: the bar's window search measures them many times" do
     allow(Ratacharm::Ansi).to receive(:expand_tabs).and_call_original
 

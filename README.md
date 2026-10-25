@@ -146,9 +146,9 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text that is not valid
-UTF-8 still draws in string bodies, `Paragraph`, `Viewport` and `Markdown`: byte
-reads (`File.binread`, HTTP bodies, `File.read` in a C locale) are read as
-UTF-8, and stray bytes show as U+FFFD.
+UTF-8 still draws in string bodies, `Paragraph`, `Viewport`, `Markdown`, `Badge`,
+`Select` and `Tabs`: byte reads (`File.binread`, HTTP bodies, `File.read` in a C
+locale) are read as UTF-8, and stray bytes show as U+FFFD.
 
 ### Panes: mouse and Tab stops
 
@@ -232,11 +232,13 @@ end
 ```
 
 The layout receives Charming's layout assigns: the view's own assigns, `content`
-(the view), `screen` and `controller`. A layout pane named after a controller
-slot (`sidebar` above) also receives the slot's component as an assign, with its
-focus flag and theme, even when the view has an assign of the same name;
-`panes` and `content_area` can read it too. Slots without a layout pane are no
-assigns of the layout: read them with `controller.component_for(:name)`.
+(the view), `screen` and `controller`. As in Charming, the layout paints with
+the app theme: a `theme:` assign of the view stays the view's. A layout pane
+named after a controller slot (`sidebar` above) also receives the slot's
+component as an assign, with its focus flag and theme, even when the view has
+an assign of the same name; `panes` and `content_area` can read it too. Slots
+without a layout pane are no assigns of the layout: read them with
+`controller.component_for(:name)`.
 Charming's string layouts keep wrapping `render` only; with a `Ratacharm::Layout`,
 Charming's `render` (and its implicit `render("")`) shows the String without the
 layout. `ratacharm generate layout` writes this layout into an app; see also

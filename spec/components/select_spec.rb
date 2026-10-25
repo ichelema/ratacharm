@@ -178,6 +178,18 @@ RSpec.describe Ratacharm::Components::Select do
       end
     end
 
+    # The field joined such a label to the UTF-8 arrow (incompatible encodings),
+    # and ratatui's List refused it.
+    it "draws and picks an option read in a C locale as UTF-8, closed and open" do
+      cafe = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      select = described_class.new(options: [cafe, "tea"])
+
+      expect(rows(screen_text(select, width: 8, height: 1))).to eq(["café ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 8, height: 3))).to eq(["café ▴", "> café", "  tea"])
+      expect(select.handle_key(key_event("enter"))).to eq(result.selected(cafe))
+    end
+
     it "stays closed and selects nothing without options" do
       empty = described_class.new(options: [])
 

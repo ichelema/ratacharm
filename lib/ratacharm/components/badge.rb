@@ -23,9 +23,10 @@ module Ratacharm
         @token = token
       end
 
-      # The label as drawn: tabs expanded, since ratatui drops "\t".
+      # The label as drawn: read as UTF-8 (Ansi.utf8), tabs expanded, since
+      # ratatui drops "\t".
       def label
-        Ansi.expand_tabs((@label.respond_to?(:call) ? @label.call : @label).to_s, 0).first
+        Ansi.expand_tabs(Ansi.utf8((@label.respond_to?(:call) ? @label.call : @label).to_s), 0).first
       end
 
       # Display columns of the pill: the label plus one space on each side.
