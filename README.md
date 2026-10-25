@@ -4,204 +4,527 @@
 controllers, session state, timers, background tasks, generators — with
 [RatatuiRuby](https://github.com/setdef/RatatuiRuby) as the rendering layer.
 
-The best of both loops: Charming's **event-driven** runtime (repaint only when a
-controller responds, zero work at idle) drawing **immediate-mode** ratatui
-widgets (the UI is always a function of state; crossterm handles every platform,
-Windows included, natively).
+Charming's event-driven runtime repaints only when a controller responds, so an
+idle app does no work. The views draw immediate-mode ratatui widgets, so the UI
+is always a function of state, and crossterm drives the terminal on Linux, macOS
+and Windows.
 
 ```
 Charming::Application ─ routes ─▶ Charming::Controller (slots, key/on_select, state)
-                                        │  draw MyView.new(...)   ← ControllerHelpers
+                                        │  draw MyView.new(...)   ← Ratacharm::ControllerHelpers
                                         ▼
 Charming::Runtime (event loop, timers, tasks)
    backend:  Ratacharm::Backend   ← RatatuiRuby.poll_event → Charming::Events
-   renderer: Ratacharm::Renderer  ← body.call(frame) → RatatuiRuby.draw
+   renderer: Ratacharm::Renderer  ← view.call(frame) inside RatatuiRuby.draw
                                         ▼
                           Ratacharm::View#draw(frame, area)  (ratatui widgets)
 ```
 
-## Design decision: overlay, not fork
+Ratacharm is a gem on top of Charming, not a fork: `Charming::Runtime` takes an
+injected backend and renderer, and Ratacharm plugs into those two seams. Routes,
+controllers, slots, key bindings, focus rings, timers, tasks, themes and
+generators stay Charming's.
 
-Charming's `Runtime.new(app, backend:, renderer:)` accepts injected backends and
-renderers (that's how its own tests run on `MemoryBackend`). Ratacharm is a gem
-**on top of** charming — zero copied code, upstream updates flow in. The five
-integration points:
+## Requirements
 
-| Piece | What it does |
-|---|---|
-| `Ratacharm::Backend` | translates `RatatuiRuby.poll_event` events into `Charming::Events::*`; maps alt-screen enter/leave onto `init_terminal`/`restore_terminal` |
-| `Ratacharm::Renderer` | `render(body)` → `RatatuiRuby.draw { body.call(frame) }`; strings (welcome/error screens) fall back to a `Paragraph` |
-| `Ratacharm::View` | assigns-as-methods + `draw(frame, area)`; optional `panes(area)` for mouse |
-| `Ratacharm::Component` | a View answering Charming's dispatch (`handle_key`/`handle_mouse` → `Charming::Components::Result`) |
-| `Ratacharm::ControllerHelpers` | `draw(view)` — builds the render Response directly **and** registers `panes` as Charming mouse targets |
-| `Ratacharm::Generators` + CLI | `ratacharm new` / `generate screen`: charming's generators, ratatui templates win via a `template_file` override with fallback |
+- Ruby 4.0 or later
+- [charming](https://github.com/lbpdevcodes/charming) 0.4
+- [ratatui_ruby](https://github.com/setdef/RatatuiRuby) 1.5 (precompiled native gems)
 
-## Status
+## Installation
 
-- [x] Phase 1 — runtime spike (`examples/hello`): routing, key bindings, quit
-- [x] Phase 2 — components (`examples/list`): `Components::List` on a native
-      `ListState`, focus ring, `on_select`, pane-based mouse hit-testing
-- [x] Phase 3 — generators: `ratacharm new NAME`, `ratacharm generate screen NAME`
-- [x] Real app generated and verified: `D:\Sviluppo\Test\test_ratacharm`
-      (two clickable buttons: hello + counter; reusable `Button` component worth
-      promoting into `Ratacharm::Components`)
-- [x] Phase 4 — Smith_TUI migrated to **`D:\Sviluppo\Progetti\smith`**
-      (new project, in-process, no gRPC): MainController + Tree/List/Viewport,
-      Switchyard pipelines in app/actions + app/services (Ikigai style),
-      run_task/on_task for Linear calls. The original hand-written app stays
-      in `D:\Sviluppo\Progetti\Smith_TUI` as reference.
-- [x] Components: `Button`, `Table` (TableState, header-aware clicks),
-      `Viewport` (Paragraph scroll + wheel) — demo in `examples/widgets`
-- [x] `Tabs` (horizontal click hit-testing) and `TextInput` (captures_text?,
-      real terminal cursor via `frame.set_cursor_position` + `focused` flag
-      synced by the controller in `show`)
-- [x] `Modal` (Clear + Block popup, swallows keys; pair with
-      `focus.push_scope([:slot], origin: :modal)` / `pop_scope`) and a visual
-      scrollbar built into `Viewport`
-- [x] Shell chrome: `Components::Sidebar` (route list, click/enter →
-      `navigate`) + `Components::Palette` overlay driven by the
-      `Ratacharm::Shell` concern (`command` DSL, inherited by screens;
-      `open_palette` bound by the app, e.g. `key "ctrl+p"`) — demo in
-      `examples/shell`
-- [x] `Form` (multi-field: composes TextInput/Select/TextArea in one slot;
-      tab moves, ctrl+s submits with required/validate checks → `on_submit`
-      gets `{name => value}`, escape → `on_cancel`; size the pane with
-      `form.height`) — demo in `examples/form`
-- [x] `Select` (dropdown: closed = one "value ▾" row, open = option list
-      below; the view sizes the pane on `open?` so option clicks hit-test) —
-      demo in `examples/select`
-- [x] `TextArea` (multiline TextInput: enter = newline, no submit key — the
-      controller reads `value`; scrolls to keep the cursor visible) — demo in
-      `examples/textarea`
-- [x] `Tree` (collapsible tree flattened onto a List/ListState; expansion
-      keyed by label-path, enter/click toggle branches, leaves fire
-      `on_select`) — demo in `examples/tree`
-- [x] Focus indicator: `Component#focused` synced automatically by
-      `ControllerHelpers#draw` from the focus ring (assign name == slot name);
-      components render `Component::FOCUS_STYLE` (yellow bold) on their
-      style/highlight_style/thumb_style when focused
-- [x] Audio: `Charming::Audio::Player` works unchanged (spawns a system
-      binary — ffplay on Windows —, never touches the TTY) — demo in
-      `examples/audio`
-- [x] Inline images: `Components::Image` wraps `Charming::Image::Source`
-      (Kitty Unicode placeholders rebuilt as ratatui text + exact truecolour
-      fg; `Backend#write_escape` flushes the out-of-band transmit). The
-      controller must call `image.register_transmit` inside the dispatch.
-      Kitty/Ghostty only — WezTerm lacks Unicode placeholders → fallback text.
-      Demo in `examples/image` (FORCE_KITTY=1 to override detection).
-- [x] Animation: Charming's `animate` DSL + `Charming::Spring` work unchanged
-      (timers are scheduled by the EventLoop, backend-agnostic) — demo in
-      `examples/animation`; spring-animated sidebar open/close in
-      `examples/sidebar_animation`. Caveat: `Application#coalesce_input?` would need
-      `Backend#input_pending?`, not implementable (ratatui has no 0s peek) —
-      leave coalescing off.
-- [ ] Theme story (ratatui `Style` objects instead of Charming's `UI::Style`)
-- [ ] Publish to rubygems (blocked on charming release, see below)
-
-## Hard-won knowledge (read before touching the integration)
-
-1. **`Controller#render` coerces every body to String** (`render_body` calls
-   `.to_s`). That is why `ControllerHelpers#draw` builds
-   `Charming::Response.render(view)` directly — never route Ratacharm views
-   through `render`.
-2. **`Runtime#initialize` reads `backend.size` before `setup_terminal`**, and
-   RatatuiRuby raises on size queries with no terminal — so `Ratacharm.run`
-   calls `RatatuiRuby.init_terminal` *before* constructing the Runtime.
-3. **Mouse releases must never look like clicks.** ratatui reports
-   `kind: "up"` with the original button; Charming's convention is button code 3
-   for releases. The Backend maps `"up"` → `{button: 3, release: true}`.
-   The matching upstream bug (pane-local events dropped `release`/`motion`,
-   double-firing buttons) is fixed in charming PR #26.
-4. **Mouse reaches a component only through `panes(area)`**: the view returns
-   `{slot_name => RatatuiRuby::Layout::Rect}`, computed *purely* (Layout math,
-   no drawing) so the same rects feed `draw` and Charming's hit-testing.
-   Pane name must equal the slot name. Coordinates arrive pane-local.
-   Panes nothing declares — no `slot`, no `focus_ring` entry, no same-named
-   method — are layout-only and skipped (registering them as focus slots
-   raises `Charming::UnknownSlot`). A `focus_ring` name with no component is
-   enough for a pane that only the shell handles, e.g. `:sidebar`.
-5. **`ListState#select_next` is optimistic** (runs past the end until the next
-   draw reclamps) — `Components::List` clamps indices itself.
-6. **Slot memoization is your friend**: declare components in `slot(:name) {}`
-   so native state (ListState) survives events; refresh data via accessors.
-   Use an explicit `focus_ring` (the default ring filters by component type).
-7. **Windows + bundler**: `bundle exec exe/app` fails ("not executable") —
-   run `bundle exec ruby exe/app`.
-
-## Usage
-
-```sh
-# generate an app (until ratacharm is on rubygems, run the CLI from this repo)
-cd /d/Sviluppo/Progetti/ratacharm
-bundle exec exe/ratacharm            # usage
-bundle exec ruby -e 'require_relative "lib/ratacharm/cli"; Ratacharm::CLI.new(pwd: "TARGET_DIR").call(["new", "myapp"])'
-
-cd TARGET_DIR/myapp
-# point the generated Gemfile at the local checkouts (see "Local paths" below),
-# uncomment/add:
-#   gem "ratacharm", path: "D:/Sviluppo/Progetti/ratacharm"
-#   gem "charming",  path: "D:/Sviluppo/Vendor/charming"
-bundle install
-bundle exec ruby -e '...CLI...call(["generate", "screen", "home"])'
-# set `root "home#show"` in config/routes.rb
-bundle exec ruby exe/myapp
-```
-
-Canonical screen (from the verified test app):
+Ratacharm is not on rubygems.org yet. Point your Gemfile at a checkout:
 
 ```ruby
-class HomeController < ApplicationController      # includes Ratacharm::ControllerHelpers
-  focus_ring :hello_button, :counter_button
-  on_select :hello_button, :greet
-  on_select :counter_button, :increment
-  slot(:hello_button)   { Button.new(label: "[ Hello World ]") }
-  slot(:counter_button) { Button.new(label: -> { "[ Counter: #{@count} ]" }) }
-
-  def show
-    @count ||= 0
-    draw Home::ShowView.new(hello_button: hello_button,
-      counter_button: counter_button, greeting: @greeting)
-  end
-
-  def greet(_ = nil) = (@greeting = "Hello!") && show
-  def increment(_ = nil) = (@count += 1) && show
-end
-
-class Home::ShowView < Ratacharm::View
-  def panes(area)   # pure rect math → drawing AND mouse hit-testing
-    {hello_button: RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 20, height: 1),
-     counter_button: RatatuiRuby::Layout::Rect.new(x: 2, y: area.height / 2 + 1, width: 20, height: 1)}
-  end
-
-  def draw(frame, area)
-    hello_button.draw(frame, panes(area)[:hello_button])
-    counter_button.draw(frame, panes(area)[:counter_button])
-  end
-end
+gem "ratacharm", path: "../ratacharm"
 ```
 
-## Local paths & related repos (dev environment)
+## Quick start
 
-| What | Where |
-|---|---|
-| This repo | `D:\Sviluppo\Progetti\ratacharm` |
-| charming checkout (dependency, **with the Windows fixes**) | `D:\Sviluppo\Vendor\charming`, branch `fix/windows-support` |
-| Upstream PR carrying those fixes | https://github.com/lbpdevcodes/charming/pull/26 (fork `ichelema/charming`) |
-| Verified demo app | `D:\Sviluppo\Test\test_ratacharm` (Button component lives here) |
-| Phase-4 migration target | `D:\Sviluppo\Progetti\Smith_TUI` (hand-written ratatui + gRPC/Linear backend) |
-| ratatui_ruby API skill | `D:\AI\skills\ratatuiRuby` (SKILL.md + references) |
-| charming API skill | `D:\AI\skills\charming` |
-
-**Gemfile constraint**: this repo (and generated apps) pin
-`gem "charming", path: "D:/Sviluppo/Vendor/charming"` because the Windows/ConPTY
-fixes exist only on that branch until PR #26 is merged and released. When
-charming ships a release containing it, drop the path entries and pin versions.
-
-## Tests
+From a ratacharm checkout:
 
 ```sh
-bundle exec rspec        # backend translation, List component, generators (11 examples)
+bundle install
+bundle exec ruby exe/ratacharm new myapp
+cd myapp
+bundle install
+bundle exec ratacharm generate screen home
 ```
 
-Generator specs build a real app in a tmpdir; the generated app's own specs are
-exercised in `D:\Sviluppo\Test\test_ratacharm` (5 examples).
+Make the screen the home screen in `config/routes.rb` (`root "home#show"`), then:
+
+```sh
+bundle exec myapp        # on Windows: bundle exec ruby exe/myapp
+bundle exec rspec
+```
+
+The generated Gemfile points at the ratacharm and charming checkouts the app was
+generated from. The generated `ApplicationController` includes
+`Ratacharm::ControllerHelpers` and `Ratacharm::Shell`: `ctrl+p` opens a command
+palette with one command per generated screen, `q` quits.
+
+## A screen
+
+```ruby
+module Demo
+  class HomeController < ApplicationController
+    on_select :hello, :greet
+    on_select :counter, :increment
+
+    slot(:hello) { Ratacharm::Components::Button.new(label: "[ Say hello ]") }
+    slot(:counter) { Ratacharm::Components::Button.new(label: -> { "[ Count: #{@count} ]" }) }
+
+    def show
+      @count ||= 0
+      draw Home::ShowView.new(hello: hello, counter: counter, greeting: @greeting)
+    end
+
+    private
+
+    def greet(_)
+      @greeting = "Hello!"
+      show
+    end
+
+    def increment(_)
+      @count += 1
+      show
+    end
+  end
+
+  module Home
+    class ShowView < Ratacharm::View
+      # Pure rect math: the same rects feed draw, mouse hit-testing and Tab.
+      def panes(area) = {hello: rows(area)[0], counter: rows(area)[1]}
+
+      def draw(frame, area)
+        hello.draw(frame, rows(area)[0])
+        counter.draw(frame, rows(area)[1])
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: greeting.to_s), rows(area)[2])
+      end
+
+      private
+
+      def rows(area)
+        line = RatatuiRuby::Layout::Constraint.length(1)
+        RatatuiRuby::Layout::Layout.split(area.inner(1), direction: :vertical,
+          constraints: [line, line, line, RatatuiRuby::Layout::Constraint.fill(1)])
+      end
+    end
+  end
+end
+```
+
+Tab moves the focus between the two buttons. Enter or space presses the focused
+button, and a click presses the clicked one. The focused button shows the focus
+style without any code in the view.
+
+## Concepts
+
+### Views
+
+`Ratacharm::View` is immediate-mode: implement `draw(frame, area)` with
+RatatuiRuby widgets. The keywords given to `new` become readers (`greeting`
+above). `theme_style(:muted)` returns the app theme's style for a token, or nil
+without a theme. `assigns`, `call`, `draw`, `panes` and the methods every object
+has (`hash`, `method`, `display`, …) cannot be assign names: `new` raises
+ArgumentError.
+
+`ControllerHelpers#draw` responds with the view itself. Do not pass Ratacharm
+views to Charming's `render`: `render` turns every body into a String.
+`draw` also takes a lambda that receives the frame.
+
+The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
+
+- `render_widget` clips every rect to the buffer: a widget whose rect has a
+  negative size, a negative origin or reaches past the screen is laid out
+  again in the visible part of the rect (shifted, not cropped), or draws
+  nothing when no part is visible. ratatui panics or raises on these rects.
+- Ratacharm components and views passed to `render_widget` draw themselves.
+- Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped: ratatui panics
+  on them.
+
+String bodies (Charming's welcome and error screens, Charming string views)
+still work: their ANSI styling becomes ratatui spans. Text that is not valid
+UTF-8 still draws in string bodies, `Paragraph`, `Viewport` and `Markdown`: byte
+reads (`File.binread`, HTTP bodies, `File.read` in a C locale) are read as
+UTF-8, and stray bytes show as U+FFFD.
+
+### Panes: mouse and Tab stops
+
+A view's optional `panes(area)` returns `{slot_name => Rect}`. Compute the rects
+without drawing (`Layout.split`, `Rect#inner`), from `area`, so that `draw` and
+the controller agree. `ControllerHelpers` registers the panes as Charming render
+artifacts:
+
+- A click inside a pane goes to the component of the slot with that name, in
+  pane-local coordinates, and moves the focus there.
+- Tab cycles over the panes whose component is focusable, in pane order. With an
+  explicit `focus_ring`, Tab keeps the ring's order and members (those that have
+  a pane).
+- A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
+  `focus_ring` entry and no method of the app's controller classes (Charming's
+  own, like `screen` or `route`, do not count) is layout-only and is skipped.
+
+A view without `panes` keeps Charming's focus ring: every slot with a focusable
+component, in declaration order.
+
+### Components
+
+`Ratacharm::Component` is a View that answers Charming's dispatch:
+`handle_key`, `handle_mouse` and `handle_paste` return a
+`Charming::Components::Result`, or nil when the event is not handled. Wire the
+results with Charming's DSL:
+
+- `Result.selected(value)` → `on_select :slot, :action`
+- `Result.submitted(value)` → `on_submit :slot, :action`
+- `Result.cancelled` → `on_cancel :slot, :action`
+- `Result.changed(value)` and `Result.handled` need no handler: Charming repaints
+  with the default action, which reads the component's state.
+
+Without a handler, `selected`, `submitted` and `cancelled` raise
+`Charming::UnhandledComponentEvent` in development and test.
+
+Declare components in `slot(:name) { ... }`: slots are memoized, so the
+component's state (selection, scroll, text) survives events. Refresh their data
+through their setters (`items=`, `rows=`, `content=`).
+
+Before every draw, `ControllerHelpers#draw` sets `focused` on every component
+assign (true for the component of the focused slot, under any assign name) and
+hands over the app theme. Components with `focusable?` false (display-only
+components, overlays) are no Tab stops.
+
+### Layouts
+
+Charming's `layout` DSL works with `Ratacharm::Layout`. The layout draws the
+chrome that every screen shares, and `super` draws the screen's view in
+`content_area`, where the view's panes move too:
+
+```ruby
+class AppLayout < Ratacharm::Layout
+  def panes(area) = {sidebar: split(area).first, **super}
+
+  def content_area(area) = split(area).last.inner(1)
+
+  def draw(frame, area)
+    sidebar.draw(frame, split(area).first)
+    super
+  end
+
+  private
+
+  def split(area)
+    RatatuiRuby::Layout::Layout.split(area, direction: :horizontal, constraints: [
+      RatatuiRuby::Layout::Constraint.length(22), RatatuiRuby::Layout::Constraint.fill(1)
+    ])
+  end
+end
+
+class ApplicationController < Charming::Controller
+  include Ratacharm::ControllerHelpers
+
+  layout AppLayout
+  slot(:sidebar) { Ratacharm::Components::Sidebar.new(routes: application.routes.all, current: route&.name) }
+  on_select :sidebar, :go
+
+  def go(route) = navigate(route.name)
+end
+```
+
+The layout receives Charming's layout assigns: the view's own assigns, `content`
+(the view), `screen` and `controller`. A layout pane named after a controller
+slot (`sidebar` above) also receives the slot's component as an assign, with its
+focus flag and theme, even when the view has an assign of the same name;
+`panes` and `content_area` can read it too. Slots without a layout pane are no
+assigns of the layout: read them with `controller.component_for(:name)`.
+Charming's string layouts keep wrapping `render` only; with a `Ratacharm::Layout`,
+Charming's `render` (and its implicit `render("")`) shows the String without the
+layout. `ratacharm generate layout` writes this layout into an app; see also
+`examples/shell`.
+
+### Overlays
+
+Modal, Palette and HelpOverlay take the keys through a pushed Charming focus
+scope:
+
+```ruby
+def ask_reset
+  focus.push_scope([:confirm], origin: :modal)
+  show
+end
+
+def close_confirm
+  focus.pop_scope
+  show
+end
+```
+
+The overlays also capture printable keys (`captures_text?`): a global binding on
+one, like the generated app's `q`, does not fire while the overlay is open.
+Global bindings on ctrl and alt chords and on named keys (escape, enter, tab,
+arrows) still run first.
+
+While a pushed scope is open, the mouse belongs to it as well. A click on the
+pane of one of its slots goes to that slot, pane-local, and moves the focus
+there, as in Charming. Every other click goes to the focused slot's component,
+in screen coordinates; when that slot has a pane of its own (a dialog made of
+Buttons), a click beside the panes does nothing. Draw the overlay last.
+
+Select's dropdown needs no scope: while it is open it captures the printable
+keys. Size its pane with `select.height`, so clicks on the options reach it.
+
+### App shell
+
+`Ratacharm::Shell` mirrors Charming's `Shell::Palette`: a `command` class DSL
+(inherited by subclasses), a `:palette` slot, and the theme picker.
+
+```ruby
+include Ratacharm::Shell
+key "ctrl+p", :open_palette, scope: :global
+key "ctrl+t", :open_theme_palette, scope: :global
+command("Go home") { navigate :root }
+command "Quit", :quit
+```
+
+A command's action is a block, run on the controller, or a method name (Symbol
+or String), as in Charming. While the palette is open, `draw` paints it over the screen and its layout:
+views never draw it. Add a `Components::Sidebar` slot for route navigation.
+
+### Themes
+
+Register Charming themes on the application and switch with `use_theme`:
+
+```ruby
+class Application < Charming::Application
+  theme :nord, built_in: "nord"
+  theme :mocha, built_in: "catppuccin-mocha"
+end
+```
+
+Views and components then paint with the active theme's tokens (`:text`,
+`:title`, `:muted`, `:border`, `:selected`, `:info`, `:warn`, …), and the frame
+background takes the `:text` style. Without registered themes the terminal's
+default colors stay, with a few fixed accents (the focus style is yellow and
+bold).
+
+### Charming components, timers, tasks, media
+
+- `Components::Embed.new(charming_component)` hosts any Charming component or
+  view in a Ratacharm view: its ANSI render becomes ratatui text, and its keys,
+  clicks and Results pass through.
+- `timer`, `animate`, `run_task` / `on_task` and `Charming::Spring` work
+  unchanged (see `examples/animation`).
+- `Charming::Audio::Player` works unchanged; `Components::Audio` shows its
+  state (see `examples/audio`).
+- `Components::Image` shows a `Charming::Image::Source` with the Kitty graphics
+  protocol (Kitty, Ghostty), and fallback text elsewhere or with `NO_COLOR`. Call
+  `image.register_transmit` inside the action (see `examples/image`).
+
+## Components
+
+All in `Ratacharm::Components`. Each class documents its options, keys and
+Results in its header comment.
+
+| Component | What it is | Interaction |
+|---|---|---|
+| **Input** | | |
+| `Button` | clickable label (live with a callable) | enter, space, click → `selected` |
+| `TextInput` | single-line input: placeholder, masked, history | typing, paste; enter → `submitted(value)` |
+| `TextArea` | multiline editor | enter inserts a newline; read `value` |
+| `Select` | dropdown | enter, space, click open; pick → `selected(option)` |
+| `Autocomplete` | TextInput with filtered suggestions | enter, click → `submitted`; escape → `cancelled` |
+| `Form` | fields of TextInput, TextArea, Select, Autocomplete, Form::Confirm and Form::Multiselect, with validation; an input without a value (Calendar, MultiSelectList, Filepicker, Button) raises ArgumentError | tab moves; ctrl+s → `submitted({name => value})`; escape → `cancelled` |
+| `MultiSelectList` | List with checkboxes; checks stay on their items under `filter:` | space toggles; enter → `submitted(items)` |
+| `Calendar` | monthly date picker | arrows, pages → `changed(date)`; enter, click → `selected(date)` |
+| `Filepicker` | directory browser | enter on a file → `selected(path)` |
+| **Lists and navigation** | | |
+| `List` | stateful ratatui List: `label:`, fuzzy `filter:`, styled rows | arrows, j/k, pages, home/end, wheel, click; enter → `selected(item)` |
+| `Table` | stateful ratatui Table: header, Array/Hash/String rows, `sort_by!` | as List; a header click sorts; enter → `selected(row)` |
+| `Tree` | collapsible tree: `id:` keys the expansion, `expanded:` opens a node | arrows, pages, home/end; right/left open and close; enter on a leaf → `selected(node)` |
+| `Tabs` | tab bar (Charming's TabBar) that scrolls to the selected tab | left/right, h/l, home/end, click; enter → `selected(index)` |
+| `Sidebar` | route list for app shells | enter, click → `selected(route)` |
+| `Breadcrumbs` | navigation trail | click on an item → `selected(item)` |
+| `Paginator` | page indicator (dots or `2/3`) | left/right, click → `changed(page)` |
+| `Viewport` | scrollable text (ANSI colors, styled lines, anything with `render`): `wrap:`, `follow:`, horizontal scroll, scrollbar | arrows, h/j/k/l, pages, home/end, wheel |
+| `Scrollbar` | interactive scrollbar | arrows, click, drag → `changed(position)` |
+| **Overlays** | | |
+| `Modal` | confirm dialog | y, enter → `submitted(true)`; n, escape → `cancelled` |
+| `Palette` | command palette with fuzzy matching | typing filters; enter → `selected(command)` |
+| `HelpOverlay` | key binding cheat sheet (`for_controller`) | any key or click → `cancelled` |
+| `Toast` | notification in a corner | click, escape → `cancelled` |
+| **Data and charts** | | |
+| `BarChart` | bars with a highlight | arrows → `changed(index)`; enter, click → `selected` |
+| `Chart` | line, bar or scatter datasets with a cursor | arrows → `changed([x, y])`; enter, click → `selected` |
+| `Canvas` | free drawing with ratatui shapes | click → `selected([x, y])`; drag → `changed` |
+| `Sparkline` | trend line, rolling window with `push` | display |
+| `Gauge` | progress bar | display |
+| `LineGauge` | one-row progress bar | display |
+| `Progressbar` | Charming's Progressbar API on a LineGauge | display |
+| **Text and status** | | |
+| `Paragraph` | text with a theme token, ANSI aware | display |
+| `Markdown` | CommonMark/GFM through Charming's renderer | arrows, j/k, pages, home/end, wheel scroll |
+| `Badge` | inline pill | display |
+| `StatusBar` | bottom bar: left, center, right segments | display |
+| `EmptyState` | placeholder: message, loading, error | display |
+| **Activity and time** | | |
+| `Spinner` | Charming's spinner presets | display |
+| `ActivityIndicator` | Charming's gradient activity row | display |
+| `Timer` | countdown | display |
+| `Stopwatch` | elapsed time | display |
+| **Media** | | |
+| `Image` | Kitty graphics protocol image | display |
+| `Audio` | playback indicator for an audio player | display |
+| **Composition** | | |
+| `Block` | borders, title and padding around one child | the child's |
+| `Embed` | any Charming component or view | the component's |
+| **Ratatui extras** | | |
+| `RatatuiLogo` | the Ratatui wordmark | display |
+| `RatatuiMascot` | the Ratatui mascot | display |
+
+## CLI
+
+```sh
+ratacharm new NAME [--database sqlite3] [--force]
+ratacharm generate screen NAME            # controller, view, state, specs, route, palette command
+ratacharm generate component NAME         # a Ratacharm::Component in app/components
+ratacharm generate view NAME [ACTION]     # a Ratacharm::View
+ratacharm generate controller NAME [ACTIONS]
+ratacharm generate layout [--style sidebar]        # app chrome: sidebar layout, themes
+ratacharm generate model|migration NAME [fields]   # Charming's generators
+ratacharm console
+ratacharm db:install sqlite3 | db:setup | db:migrate | db:rollback | db:seed | db:status
+```
+
+`ratacharm` is Charming's CLI with Ratacharm generators for the view layer.
+`generate layout` writes `app/views/layouts/application_layout.rb` (the route
+sidebar beside the screen), adds the layout, the `:sidebar` slot and a ctrl+t
+theme picker to `ApplicationController`, and registers Charming's built-in
+themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
+
+`generate screen`, `generate view` and `generate controller` refuse a name whose
+view module would hide a constant the generated code uses (`ratacharm`,
+`ratatui_ruby`, `charming`, `file`) or clash with the app's `VERSION`
+(`version`). `generate screen` also refuses names its view cannot read as an
+assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), methods every
+object has (`display`, `hash`), the `frame` and `area` parameters of `draw`, and
+Ruby keywords (`case`, `self`). The generated controller spec checks the
+screen's own view, without the layout's sidebar.
+
+## Testing
+
+`Ratacharm::TestHelper` adds headless drawing to `Charming::TestHelper`
+(`build_controller`, `key_event`, `press`, `navigate_to`). Generated apps
+include it in `spec/spec_helper.rb`.
+
+```ruby
+RSpec.describe Demo::HomeController do
+  it "greets on enter" do
+    expect(press(build_controller(described_class), "enter")).to render_text("Hello!")
+  end
+
+  it "counts clicks, end to end" do
+    frames = run_app(Demo::Application.new, keystroke("tab"), keystroke("enter"), click(3, 2))
+
+    expect(frames.last).to include("[ Count: 2 ]")
+  end
+end
+```
+
+- `render_text` and `render_match` draw Ratacharm bodies (80x24, or `width:` and
+  `height:`).
+- `screen_text(body)` and `draw_text { |frame, area| ... }` return the buffer as
+  text.
+- `run_app(app, *events)` runs the real `Charming::Runtime` with Ratacharm's
+  backend on RatatuiRuby's test terminal and returns every repainted frame. It
+  quits with ctrl+c at the end (`quit: false` when the app quits by itself).
+- Events for `run_app`: `keystroke("ctrl+p")` (Charming's key names, also
+  `ctrl+backslash` and `ctrl+square_close`), `type("text")`, `click(x, y)`,
+  `release(x, y)`, `drag(x, y)`, `scroll(x, y, :up)`, `paste("text")`,
+  `resize(width, height)`.
+
+RatatuiRuby's event injection accepts ASCII characters only; real terminal
+input has no such limit.
+
+## Charming compatibility
+
+`Ratacharm::Backend` mirrors the key normalization of Charming's TTY: ctrl
+chords carry no character, a character never carries shift (`"G"`), space is
+`:space`, and ctrl+\ and ctrl+] keep their names. Drags and releases are never
+clicks; hover moves arrive only with `mouse_motion :all`. Resize, bracketed
+paste, focus events, `coalesce_input true` and suspension (SIGTSTP/SIGCONT)
+work.
+
+`Ratacharm::Patches` compensates for Charming bugs. Each patch is a no-op where
+Charming already has the fix:
+
+- pane-local mouse events keep their drag and release flags (a drag over a pane
+  was a click);
+- on Windows, `Charming::Audio::System` finds `ffplay.exe` and stops players with
+  KILL;
+- `content_focused?` exists on every controller (a `:content` entry in the focus
+  ring raised `NoMethodError` on every key);
+- an error raised while a Ratacharm view draws shows Charming's error screen
+  instead of killing the app;
+- a SIGTSTP that arrives while a frame draws suspends the app as soon as the
+  frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell
+  stayed in raw mode on the alternate screen and `fg` showed a blank screen);
+- `key "+"` and `key "ctrl++"` bind the plus key (Charming's key name parser
+  raised `NoMethodError` while the controller class loaded), and
+  `key_event("+")` works in tests.
+
+## Known limits
+
+- The horizontal wheel is ignored: Charming reads its mouse codes as vertical
+  scrolling.
+- In raw mode ctrl+z reaches the app as a key; the app suspends on a SIGTSTP
+  sent from outside.
+- On Charming's error screen only keys work: `q` quits, any other key closes the
+  screen.
+- `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
+  Ghostty). WezTerm and others show the fallback text.
+- Ratacharm does not send Charming's OSC 11 background query (crossterm owns
+  the terminal input), so `Charming::UI::AdaptiveColor` follows `COLORFGBG` and
+  otherwise assumes a dark background. Set
+  `Charming::UI::Background.assume = :light` for light terminals.
+- On Windows, bundler cannot run `exe/` files directly: use
+  `bundle exec ruby exe/NAME`.
+
+## Examples
+
+```sh
+bundle exec ruby examples/NAME/app.rb
+```
+
+| Example | Shows |
+|---|---|
+| `gallery` | all 44 components on six pages, in a shared layout, with the theme picker (ctrl+t) |
+| `hello` | the smallest app: routing, a key binding, a ratatui widget |
+| `list` | List in a slot, `on_select`, mouse hit-testing through panes |
+| `widgets` | Button, TextInput, Tabs, Table, Viewport and a confirm Modal (d) |
+| `form` | Form with validation, a Select field and a TextArea |
+| `select` | dropdown Select |
+| `textarea` | multiline editor with paste |
+| `tree` | collapsible Tree |
+| `shell` | `Ratacharm::Layout` with a route Sidebar, and the command palette |
+| `sidebar_animation` | a sidebar that opens and closes with spring physics |
+| `animation` | Charming's `animate` DSL and `Charming::Spring` |
+| `audio` | `Charming::Audio::Player` with the Audio indicator |
+| `image` | an inline image with the Kitty graphics protocol |
+
+## Development
+
+```sh
+bundle install
+bundle exec rspec
+bundle exec standardrb
+COVERAGE=1 bundle exec rspec
+```
+
+The Gemfile uses the charming checkout at `../../Vendor/charming` when it
+exists, and the charming gem otherwise. `spec/integration/examples_spec.rb`
+boots every example headless, and `spec/generators_spec.rb` generates an app,
+bundles it and runs its own specs.
+
+## License
+
+MIT, see [LICENSE.txt](LICENSE.txt).

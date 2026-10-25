@@ -12,10 +12,10 @@ module TextAreaDemo
     end
 
     def draw(frame, area)
-      status = "type freely · enter = newline · click places cursor · esc quits   |   #{lines} lines, #{chars} chars"
+      status = "#{lines} lines, #{chars} chars\nesc quits · type freely · enter = newline · click places cursor"
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
-        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
+        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 2)
       )
       editor.draw(frame, panes(area)[:editor])
     end
@@ -32,7 +32,7 @@ module TextAreaDemo
     def show
       draw ShowView.new(
         editor: editor,
-        lines: editor.value.lines.count,
+        lines: editor.value.count("\n") + 1, # String#lines misses a trailing empty line
         chars: editor.value.length
       )
     end

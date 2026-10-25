@@ -1,0 +1,305 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+# examples/select plus a Button in the ring and a "q" content binding.
+module SelectSpec
+  Rect = RatatuiRuby::Layout::Rect
+  COLORS = %w[red green blue yellow magenta cyan].freeze
+
+  class ShowView < Ratacharm::View
+    def panes(_area)
+      {color: Rect.new(x: 2, y: 1, width: 24, height: color.height), ok: Rect.new(x: 30, y: 1, width: 6, height: 1)}
+    end
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+      color.draw(frame, panes(area)[:color])
+      ok.draw(frame, panes(area)[:ok])
+    end
+  end
+
+  class HomeController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    focus_ring :color, :ok
+    key "q", :mark
+    on_select :color, :pick
+    slot(:color) { Ratacharm::Components::Select.new(options: COLORS) }
+    slot(:ok) { Ratacharm::Components::Button.new(label: "[ok]") }
+
+    def show
+      @log ||= []
+      draw ShowView.new(color: color, ok: ok, log: "#{@log.join(",")} focus=#{focus.current}")
+    end
+
+    def mark = (@log << "q") && show
+
+    def pick(option) = (@log << "pick=#{option}") && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::Components::Select do
+  let(:result) { Charming::Components::Result }
+  let(:select) { described_class.new(options: %w[red green blue]) }
+
+  def pane_click(y) = Charming::Events::MouseEvent.new(button: 0, x: 1, y: y)
+
+  def wheel(button) = Charming::Events::MouseEvent.new(button: button, x: 1, y: 1)
+
+  def highlighted(component, height: 4) = screen_text(component, width: 12, height: height)[/> (\w+)/, 1]
+
+  describe "keys" do
+    it "opens on enter or space, moves with arrows, j/k and home/end, and picks with enter" do
+      expect(select.handle_key(key_event("space"))).to eq(result.handled)
+      expect(select).to be_open
+
+      select.handle_key(key_event("end"))
+      expect(highlighted(select)).to eq("blue")
+      select.handle_key(key_event("k"))
+      expect(highlighted(select)).to eq("green")
+      select.handle_key(key_event("up"))
+      expect(highlighted(select)).to eq("red")
+      select.handle_key(key_event("end"))
+      select.handle_key(key_event("home"))
+      select.handle_key(key_event("j"))
+      expect(select.handle_key(key_event("enter"))).to eq(result.selected("green"))
+      expect([select.open?, select.selected_option]).to eq([false, "green"])
+
+      select.handle_key(key_event("enter"))
+      expect(highlighted(select)).to eq("green") # reopens on the selection
+    end
+
+    it "captures text only while open, swallowing it there" do
+      expect(select.captures_text?).to be false
+      expect(select.handle_key(key_event("q"))).to be_nil
+
+      select.handle_key(key_event("enter"))
+      expect(select.captures_text?).to be true
+      expect(select.handle_key(key_event("q"))).to eq(result.handled)
+      expect(select.handle_key(key_event("ctrl+x"))).to eq(result.handled)
+    end
+
+    it "closes on escape, on tab (left unhandled so the focus moves on), and on close" do
+      select.handle_key(key_event("enter"))
+      expect(select.handle_key(key_event("escape"))).to eq(result.handled)
+      expect(select).not_to be_open
+
+      select.handle_key(key_event("enter"))
+      expect(select.handle_key(key_event("tab"))).to be_nil
+      expect(select).not_to be_open
+
+      select.handle_key(key_event("enter"))
+      expect(select.close).to eq(result.handled)
+      expect([select.open?, select.selected_option]).to eq([false, "red"])
+    end
+  end
+
+  describe "mouse" do
+    it "opens on a click, picks the clicked option, and closes on the field row" do
+      expect(select.handle_mouse(pane_click(0))).to eq(result.handled)
+      expect(select.handle_mouse(pane_click(0))).to eq(result.handled)
+      expect(select).not_to be_open
+
+      select.handle_mouse(pane_click(0))
+      expect(select.handle_mouse(pane_click(3))).to eq(result.selected("blue"))
+      expect(select).not_to be_open
+    end
+
+    it "maps clicks through the scroll offset of a list taller than its pane" do
+      select = described_class.new(options: (1..10).map { |n| "opt#{n}" })
+      select.handle_key(key_event("enter"))
+      7.times { select.handle_key(key_event("down")) }
+
+      expect(rows(screen_text(select, width: 10, height: 5))).to eq(["opt1 ▴", "  opt5", "  opt6", "  opt7", "> opt8"])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("opt5"))
+    end
+
+    it "moves the open highlight with the wheel and ignores motion and release" do
+      expect(select.handle_mouse(wheel(65))).to be_nil # closed: nothing to scroll
+
+      select.handle_key(key_event("enter"))
+      select.handle_mouse(wheel(65))
+      select.handle_mouse(wheel(65))
+      select.handle_mouse(wheel(65))
+      expect(highlighted(select)).to eq("blue")
+      select.handle_mouse(wheel(64))
+      expect(highlighted(select)).to eq("green")
+
+      expect(select.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 1, y: 2, motion: true))).to be_nil
+      expect(select.handle_mouse(Charming::Events::MouseEvent.new(button: 3, x: 1, y: 2, release: true))).to be_nil
+      expect(select).to be_open
+    end
+  end
+
+  describe "data" do
+    it "refreshes options with options=, keeping the selection and highlight in range" do
+      select = described_class.new(options: %w[a b c], selected_index: 2)
+      select.handle_key(key_event("enter"))
+
+      select.options = %w[x y]
+      expect([select.selected_option, highlighted(select)]).to eq(%w[y y])
+
+      select.options = []
+      expect([select.open?, select.selected_index, select.selected_option]).to eq([false, nil, nil])
+
+      select.options = %w[z]
+      expect(select.selected_option).to eq("z")
+    end
+
+    it "clamps the initial selection and labels options with label:" do
+      expect(described_class.new(options: %w[a b], selected_index: 9).selected_option).to eq("b")
+      expect(described_class.new(options: %w[a b], selected_index: -1).selected_option).to eq("a")
+
+      named = described_class.new(options: [{n: "Alpha"}], label: ->(option) { option[:n] })
+      expect(screen_text(named, width: 10, height: 1)).to eq("Alpha ▾   \n")
+    end
+
+    it "draws labels of any type via to_s, open too, and styled labels as they are" do
+      codes = described_class.new(options: [:it, 7, nil], label: ->(option) { option })
+      codes.handle_key(key_event("enter"))
+      expect(rows(screen_text(codes, width: 8, height: 4))).to eq(["it ▴", "> it", "  7", ""])
+
+      styled = described_class.new(options: %w[a b], label: ->(option) { RatatuiRuby::Text::Span.new(content: option, style: {fg: :red}) })
+      styled.handle_key(key_event("enter"))
+      headless(8, 3) do
+        Ratacharm::Renderer.new.render(styled)
+        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :red) # the field
+        expect(RatatuiRuby.get_cell_at(2, 2)).to have_attributes(symbol: "b", fg: :red) # below the highlight
+      end
+
+      line = ->(option) { RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: option)]) }
+      [line, ->(option) { RatatuiRuby::Widgets::ListItem.new(content: line.call(option)) }].each do |label|
+        expect(rows(screen_text(described_class.new(options: %w[c], label: label), width: 8, height: 1))).to eq(["c ▾"])
+      end
+    end
+
+    it "stays closed and selects nothing without options" do
+      empty = described_class.new(options: [])
+
+      expect(empty.handle_key(key_event("enter"))).to eq(result.handled)
+      expect(empty).not_to be_open
+      expect(empty.handle_mouse(pane_click(0))).to eq(result.handled)
+      expect([empty.open?, empty.selected_option, empty.height]).to eq([false, nil, 1])
+      expect(screen_text(empty, width: 4, height: 1)).to eq(" ▾  \n")
+    end
+
+    it "tells the view the pane height: the field, plus the options while open" do
+      expect(select.height).to eq(1)
+      select.handle_key(key_event("enter"))
+      expect(select.height).to eq(4)
+    end
+  end
+
+  describe "drawing" do
+    it "draws the closed field, then the option list below it" do
+      expect(rows(screen_text(select, width: 10, height: 4))).to eq(["red ▾", "", "", ""])
+
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 10, height: 4))).to eq(["red ▴", "> red", "  green", "  blue"])
+    end
+
+    it "never raises on tiny areas and keeps to the area it gets" do
+      select.handle_key(key_event("enter"))
+
+      [[0, 0], [1, 1], [3, 1], [1, 3]].each do |width, height|
+        expect { draw_text(width: 4, height: 4) { |frame, _| select.draw(frame, SelectSpec::Rect.new(x: 0, y: 0, width: width, height: height)) } }.not_to raise_error
+      end
+      text = draw_text(width: 6, height: 3) { |frame, _| select.draw(frame, SelectSpec::Rect.new(x: 0, y: 1, width: 6, height: 0)) }
+      expect(text.strip).to be_empty
+    end
+
+    it "styles the focused field and the open highlight, with the theme when there is one" do
+      headless(10, 3) do
+        select.focused = true
+        Ratacharm::Renderer.new.render(select)
+        expect([RatatuiRuby.get_cell_at(0, 0).fg, RatatuiRuby.get_cell_at(0, 0).modifiers]).to eq([:yellow, [:bold]])
+      end
+
+      nord = Charming::UI::Theme.load_builtin("nord")
+      select.app_theme = nord
+      select.handle_key(key_event("enter"))
+      headless(10, 3) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(2, 1).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+        expect(RatatuiRuby.get_cell_at(2, 2).bg).to eq(Ratacharm::Theme.style(nord, :text).bg) # Clear leaves no hole
+      end
+    end
+  end
+
+  describe "end to end" do
+    let(:app) { SelectSpec::Application.new }
+
+    it "swallows a bound printable key while open; closed, the binding fires" do
+      frames = run_app(app, keystroke("enter"), keystroke("q"), width: 40, height: 9)
+      expect(frames.last).to include("red ▴").and include("> red")
+      expect(frames.last.lines.first).not_to include("q")
+
+      frames = run_app(app, keystroke("enter"), keystroke("escape"), keystroke("q"), width: 40, height: 9)
+      expect(frames.last.lines.first).to include("log: q ")
+    end
+
+    it "routes keyboard and mouse picks to on_select" do
+      expect(run_app(app, keystroke("enter"), keystroke("down"), keystroke("enter"), width: 40, height: 9).last).to include("log: pick=green")
+
+      frames = run_app(app, click(3, 1), release(3, 1), click(3, 4), release(3, 4), width: 40, height: 9)
+      expect(frames.last).to include("log: pick=blue").and include("blue ▾")
+    end
+
+    it "closes on tab and lets the focus ring move on" do
+      frames = run_app(app, keystroke("enter"), keystroke("tab"), width: 40, height: 9)
+
+      expect(frames.last).to include("focus=ok").and include("red ▾")
+    end
+
+    it "opens on a short, narrow terminal, scrolled to the highlight, and clicks follow the scroll" do
+      frames = run_app(app, keystroke("enter"), keystroke("end"), width: 20, height: 6)
+      expect(rows(frames.last)[1..]).to eq(["  red ▴", "    blue", "    yellow", "    magenta", "  > cyan"])
+
+      frames = run_app(app, keystroke("enter"), keystroke("end"), click(4, 2), width: 20, height: 6)
+      expect(frames.last).to include("pick=blue")
+    end
+  end
+
+  def rows(text) = text.lines.map(&:rstrip)
+end
+
+RSpec.describe Ratacharm::Components::Select, "basics" do
+  let(:result) { Charming::Components::Result }
+  let(:select) { described_class.new(options: %w[red green blue]) }
+
+  def key(name) = Charming::Events::KeyEvent.new(key: name)
+
+  def mouse(y) = Charming::Events::MouseEvent.new(button: 0, x: 0, y: y)
+
+  it "opens on enter, navigates, and selects" do
+    expect(select.open?).to be false
+    select.handle_key(key(:enter))
+    expect(select.open?).to be true
+
+    select.handle_key(key(:down))
+    expect(select.handle_key(key(:enter))).to eq(result.selected("green"))
+    expect(select.open?).to be false
+    expect(select.selected_option).to eq("green")
+  end
+
+  it "swallows keys while open and closes on escape" do
+    select.handle_key(key(:enter))
+    expect(select.handle_key(key(:q))).to eq(result.handled)
+    expect(select.handle_key(key(:escape))).to eq(result.handled)
+    expect(select.open?).to be false
+    expect(select.handle_key(key(:q))).to be_nil
+  end
+
+  it "opens on click and picks the clicked option row" do
+    select.handle_mouse(mouse(0))
+    expect(select.open?).to be true
+
+    expect(select.handle_mouse(mouse(3))).to eq(result.selected("blue"))
+    expect(select.open?).to be false
+  end
+end

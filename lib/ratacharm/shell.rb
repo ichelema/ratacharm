@@ -1,32 +1,78 @@
 # frozen_string_literal: true
 
+require "delegate"
+
 module Ratacharm
   # Opt-in app chrome, mirroring Charming's Shell::Palette for ratatui views:
-  # a `command` class DSL + a memoized :palette slot wired to it. Include in a
-  # base controller (with ControllerHelpers) and bind an opener:
+  # a `command` class DSL + a memoized :palette slot wired to it, and the theme
+  # picker (`open_theme_palette` lists the app's registered themes). Include in
+  # a base controller (with ControllerHelpers) and bind the openers:
   #
   #   include Ratacharm::Shell
   #   key "ctrl+p", :open_palette, scope: :global
+  #   key "ctrl+t", :open_theme_palette, scope: :global
   #   command "Go home" do
   #     navigate :root
   #   end
   #   command "Quit", :quit
   #
-  # Commands are inherited: screens can add their own. The view must draw the
-  # overlay last with the full screen area — pass `palette: palette_open? &&
-  # palette` as an assign and `palette.draw(frame, area) if palette`.
-  # For a route sidebar, add a Components::Sidebar slot (see examples/shell).
+  # Commands are inherited: screens can add their own. While the palette is
+  # open, `draw` paints it over whatever the screen draws, as Charming's layout
+  # does: views never draw it. For a route sidebar, add a Components::Sidebar
+  # slot (see examples/shell).
+  #
+  # The palette is open while its focus scope is on top. Opening it again is a
+  # no-op, closing pops only that scope, and screen_exited closes it: Charming
+  # keeps focus scopes in the session, so one left behind would capture the
+  # keys when the user comes back. Call super when you override screen_exited.
   module Shell
     def self.included(base)
       base.extend(ClassMethods)
+      base.prepend(DrawsPalette)
       base.slot(:palette) { Components::Palette.new(commands: self.class.palette_commands) }
       base.on_select(:palette, :run_palette_command)
       base.on_cancel(:palette, :close_palette)
     end
 
+    # Prepended, so it wraps ControllerHelpers#compose whatever the include
+    # order: the palette goes over everything, the screen's layout included.
+    module DrawsPalette
+      private
+
+      def compose(view)
+        body = super
+        return body unless palette_open?
+
+        palette.focused = true
+        palette.app_theme = ratacharm_theme
+        PaletteOverlay.new(body, palette)
+      end
+    end
+
+    # The screen's body with the open palette drawn last on the full frame.
+    # Delegates assigns, panes and theme, so ControllerHelpers handles it as the view.
+    class PaletteOverlay < SimpleDelegator
+      def initialize(view, palette)
+        super(view)
+        @palette = palette
+      end
+
+      # The body draws as the Renderer draws it: callable, #draw, or a String.
+      def call(frame)
+        body = __getobj__
+        if body.respond_to?(:call)
+          body.call(frame)
+        else
+          frame.render_widget(body.respond_to?(:draw) ? body : RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)), frame.area)
+        end
+        @palette.draw(frame, frame.area)
+      end
+    end
+
     module ClassMethods
-      # command("Label", :action) sends the symbol; command("Label") { ... }
-      # instance_execs the block on the controller.
+      # command("Label", :action) sends the method name (Symbol or String, as
+      # Charming's palette); command("Label") { ... } instance_execs the block
+      # on the controller.
       def command(label, action = nil, &block)
         own_palette_commands << {label: label, value: block || action}
       end
@@ -42,28 +88,50 @@ module Ratacharm
     end
 
     def palette_open?
-      @palette_open
+      focus.overlay? && focus.ring == [:palette]
     end
 
     def open_palette
-      palette.reset
-      @palette_open = true
-      focus.push_scope([:palette], origin: :palette)
-      show
+      open_palette_with(self.class.palette_commands, placeholder: "Search commands", height: 6)
+    end
+
+    # Charming's theme picker: one command per registered theme (:dracula_dark → "Dracula Dark").
+    def open_theme_palette
+      themes = application.class.themes.keys.map do |name|
+        {label: name.to_s.tr("_", "-").split("-").map(&:capitalize).join(" "), value: -> { use_theme(name) }}
+      end
+      open_palette_with(themes, placeholder: "Search themes", height: 10)
     end
 
     def close_palette
-      @palette_open = false
-      focus.pop_scope
-      show
+      close_palette_scope
+      render_default_action
     end
 
     # The command's own response (navigate/show/quit) is the dispatch response.
     def run_palette_command(command)
-      @palette_open = false
-      focus.pop_scope
+      close_palette_scope
       value = command[:value]
-      value.is_a?(Symbol) ? send(value) : instance_exec(&value)
+      value.respond_to?(:call) ? instance_exec(&value) : send(value)
+    end
+
+    def screen_exited
+      close_palette_scope
+      super
+    end
+
+    private
+
+    def open_palette_with(commands, **options)
+      unless palette_open?
+        palette.reset(commands: commands, **options)
+        focus.push_scope([:palette], origin: :palette)
+      end
+      render_default_action
+    end
+
+    def close_palette_scope
+      focus.pop_scope while palette_open?
     end
   end
 end

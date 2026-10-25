@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+module __APP_CLASS__
+  class __COMPONENT_CLASS__ < Ratacharm::Component
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "__RESOURCE_NAME__", **focus_kwargs), area)
+    end
+  end
+end

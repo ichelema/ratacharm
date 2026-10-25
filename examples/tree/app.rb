@@ -23,10 +23,10 @@ module TreeDemo
     end
 
     def draw(frame, area)
-      status = "arrows expand/collapse · enter on a leaf picks · click toggles · q quits   |   picked: #{picked || "-"}"
+      status = "picked: #{picked || "-"}\nq quits · arrows expand/collapse · enter on a leaf picks · click toggles"
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: status),
-        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)
+        RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 2)
       )
       tree.draw(frame, panes(area)[:tree])
     end

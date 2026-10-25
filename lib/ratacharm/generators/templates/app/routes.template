@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+__APP_CLASS__::Application.routes do
+  # Generate your first screen with `ratacharm generate screen NAME`, then make it home:
+  #
+  #   root "home#show"
+end

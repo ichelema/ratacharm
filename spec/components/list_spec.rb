@@ -3,10 +3,25 @@
 require "spec_helper"
 
 RSpec.describe Ratacharm::Components::List do
+  let(:result) { Charming::Components::Result }
+  let(:nord) { Charming::UI::Theme.load_builtin("nord") }
   let(:list) { described_class.new(items: %w[a b c]) }
 
   def key(name)
     Charming::Events::KeyEvent.new(key: name)
+  end
+
+  def click_at(y) = Charming::Events::MouseEvent.new(button: 0, x: 0, y: y)
+
+  def numbered(count, prefix = "item ") = (1..count).map { |n| "#{prefix}#{n}" }
+
+  def rows(component, width: 14, height: 3) = screen_text(component, width: width, height: height).lines.map(&:rstrip)
+
+  def cell(component, x, y, width: 14, height: 3)
+    headless(width, height) do
+      Ratacharm::Renderer.new.render(component)
+      RatatuiRuby.get_cell_at(x, y)
+    end
   end
 
   it "starts on the first item and moves with clamping" do
@@ -38,8 +53,144 @@ RSpec.describe Ratacharm::Components::List do
   it "ignores clicks past the last row and reclamps when items shrink" do
     expect(list.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 9))).to be_nil
 
-    list.handle_key(key(:end)) # unhandled key → nil, selection untouched
+    list.handle_key(key(:down))
     list.items = %w[only]
     expect(list.selected_index).to eq(0)
+  end
+
+  it "ignores clicks above its rows, scrolled or not" do
+    expect(list.handle_mouse(click_at(-1))).to be_nil
+
+    long = described_class.new(items: numbered(9))
+    8.times { long.handle_key(key(:down)) }
+    rows(long) # scrolled to items 7-9
+    expect(long.handle_mouse(click_at(-1))).to be_nil
+    expect(long.selected_item).to eq("item 9")
+  end
+
+  it "activates the clicked item when activate_on_click is set" do
+    activating = described_class.new(items: %w[a b c], activate_on_click: true)
+
+    expect(activating.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 1)))
+      .to eq(Charming::Components::Result.selected("b"))
+  end
+
+  it "moves the selection with the wheel" do
+    wheel_down = Charming::Events::MouseEvent.new(button: 65, x: 0, y: 0)
+
+    expect(list.handle_mouse(wheel_down)).to eq(Charming::Components::Result.handled)
+    expect(list.selected_item).to eq("b")
+  end
+
+  it "jumps to the last and first item with end and home" do
+    expect(list.handle_key(key(:end))).to eq(result.handled)
+    expect(list.selected_item).to eq("c")
+
+    expect(list.handle_key(key(:home))).to eq(result.handled)
+    expect(list.selected_item).to eq("a")
+  end
+
+  it "pages by the drawn height less one row, by PAGE before the first draw" do
+    long = described_class.new(items: numbered(40))
+    long.handle_key(key(:page_down))
+    expect(long.selected_index).to eq(described_class::PAGE)
+
+    long.handle_key(key(:home))
+    rows(long, height: 4)
+    long.handle_key(key(:page_down))
+    expect(rows(long, height: 4)).to eq(["  item 1", "  item 2", "  item 3", "> item 4"])
+    long.handle_key(key(:page_down))
+    expect(rows(long, height: 4)).to eq(["  item 4", "  item 5", "  item 6", "> item 7"]) # nothing skipped
+
+    rows(long, height: 1)
+    long.handle_key(key(:page_up))
+    expect(long.selected_item).to eq("item 6")
+  end
+
+  it "scrolls back instead of leaving blank rows once the items shrink" do
+    long = described_class.new(items: numbered(30))
+    29.times { long.handle_key(key(:down)) }
+    rows(long, height: 6) # scrolled to items 25-30
+
+    long.items = numbered(8, "n")
+    expect(rows(long, height: 6)).to eq(["  n3", "  n4", "  n5", "  n6", "  n7", "> n8"])
+
+    long.items = %w[x y z]
+    expect(rows(long, height: 6)).to eq(["  x", "  y", "> z", "", "", ""])
+  end
+
+  it "expands hard tabs in labels to 8-column stops" do
+    columns = described_class.new(items: ["name\tsize", "a.txt\t12"])
+
+    expect(rows(columns, width: 20, height: 2)).to eq(["> name    size", "  a.txt   12"])
+  end
+
+  it "draws styled ListItem, Line and Span items as they are" do
+    styled = described_class.new(items: [
+      RatatuiRuby::Widgets::ListItem.new(content: "error.log", style: {fg: :red}),
+      RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "warn.log")]),
+      RatatuiRuby::Text::Span.new(content: "info.log", style: {fg: :blue})
+    ])
+
+    expect(rows(styled)).to eq(["> error.log", "  warn.log", "  info.log"])
+    expect([cell(styled, 2, 0).fg, cell(styled, 2, 2).fg]).to eq(%i[red blue])
+  end
+
+  describe "Charming's options" do
+    it "starts on selected_index:, clamped into the items" do
+      expect(described_class.new(items: %w[a b c], selected_index: 2).selected_item).to eq("c")
+      expect(described_class.new(items: %w[a b c], selected_index: 9).selected_item).to eq("c")
+      expect(described_class.new(items: %w[a b c], selected_index: -1).selected_item).to eq("a")
+      expect(described_class.new(items: [], selected_index: 2).selected_index).to be_nil
+    end
+
+    it "reads label: nil as to_s" do
+      expect(rows(described_class.new(items: [:sym, 42], label: nil))).to eq(["> sym", "  42", ""])
+    end
+
+    it "turns the j/k keys off with keymap: nil" do
+      arrows = described_class.new(items: %w[a b c], keymap: nil)
+
+      expect([arrows.handle_key(key(:j)), arrows.handle_key(key(:k))]).to eq([nil, nil])
+      expect(arrows.handle_key(key(:down))).to eq(result.handled)
+      expect(arrows.selected_item).to eq("b")
+      expect(list.handle_key(key(:j))).to eq(result.handled) # :vim by default
+    end
+
+    it "narrows the items with filter:, best match first; keys, clicks and enter follow the filtered view" do
+      fruits = described_class.new(items: %w[apple banana grape pineapple cherry], selected_index: 4, filter: "ap")
+
+      expect([fruits.items, fruits.selected_item]).to eq([%w[apple grape pineapple], "pineapple"])
+      expect(rows(fruits)).to eq(["  apple", "  grape", "> pineapple"])
+      fruits.handle_mouse(click_at(1))
+      expect(fruits.handle_key(key(:enter))).to eq(result.selected("grape"))
+
+      fruits.filter = "an"
+      expect([fruits.filter, fruits.items, fruits.selected_item]).to eq(["an", %w[banana], "banana"])
+      fruits.items = %w[mango melon]
+      expect(fruits.items).to eq(%w[mango])
+      fruits.filter = nil
+      expect(fruits.items).to eq(%w[mango melon])
+    end
+  end
+
+  describe "styling" do
+    it "paints the highlight with the focus style while focused, else highlight_style or the theme's :selected" do
+      expect(cell(list, 2, 0).fg).to be_nil # ratatui's plain highlight without a theme
+      list.focused = true
+      expect(cell(list, 2, 0)).to have_attributes(fg: :yellow, modifiers: include(:bold))
+
+      themed = described_class.new(items: %w[a b], theme: nord)
+      expect(cell(themed, 2, 0).bg).to eq(Ratacharm::Theme.style(nord, :selected).bg)
+      themed.focused = true
+      expect(cell(themed, 2, 0).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
+
+      expect(cell(described_class.new(items: %w[a b], highlight_style: {fg: :green}, theme: nord), 2, 0).fg).to eq(:green)
+    end
+  end
+
+  it "draws on tiny areas without raising" do
+    expect(screen_text(list, width: 0, height: 0)).to eq("")
+    expect(screen_text(list, width: 1, height: 1)).to eq(">\n")
   end
 end

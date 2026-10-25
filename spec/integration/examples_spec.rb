@@ -1,0 +1,203 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+# Boots every demo under examples/ headless and drives it a little, so the
+# examples cannot rot. Each file ends with `Ratacharm.run(App.new)`: the run is
+# intercepted to capture the application, then replayed through run_app.
+RSpec.describe "examples" do
+  def examples_dir = File.expand_path("../../examples", __dir__)
+
+  def self.applications
+    @applications ||= {}
+  end
+
+  # Loads examples/<name>/app.rb once per process; returns its Application class.
+  def example_app(name)
+    self.class.applications[name] ||= begin
+      captured = nil
+      allow(Ratacharm).to receive(:run) { |app| captured = app }
+      load File.join(examples_dir, name, "app.rb")
+      captured.class
+    end
+  end
+
+  def run_example(name, *events, **options)
+    run_app(example_app(name).new, *events, width: 80, height: 24, **options)
+  end
+
+  # run_app quits before the first 30 fps tick, so this plays the event loop:
+  # after *key*, it dispatches the :slide timer's action while the app keeps
+  # that timer running. Returns every drawn frame.
+  def animate(controller, key)
+    running = []
+    allow(controller.application.timer_control).to receive(:start) { |name| running << name }
+    allow(controller.application.timer_control).to receive(:stop) { |name| running.delete(name) }
+    action = controller.class.timer_bindings.fetch(:slide).action
+    responses = [controller.dispatch(:show), press(controller, key)]
+    responses << controller.dispatch(action) while running.include?(:slide) && responses.length < 200
+    expect(running).to be_empty, "the :slide timer never stopped"
+    responses.map { |response| screen_text(response) }
+  end
+
+  # The Image takes the graphics path in Kitty or Ghostty (or with the
+  # example's FORCE_KITTY): pretend a plain xterm, as gallery_spec does.
+  def plain_terminal
+    saved = %w[TERM TERM_PROGRAM KITTY_WINDOW_ID GHOSTTY_RESOURCES_DIR FORCE_KITTY].to_h { |key| [key, ENV[key]] }
+    ENV.update(saved.transform_values { nil }.merge("TERM" => "xterm-256color"))
+    yield
+  ensure
+    ENV.update(saved)
+  end
+
+  it "covers every example directory" do
+    expect(Dir.children(examples_dir).sort).to eq(%w[animation audio form gallery hello image list select shell
+      sidebar_animation textarea tree widgets]) # gallery has its own spec
+  end
+
+  it "hello: counts space presses and quits on q" do
+    frames = run_example("hello", keystroke("space"), keystroke("space"), keystroke("q"), quit: false)
+
+    expect(frames.last).to include("Space pressed 2 times")
+  end
+
+  it "list: picks the highlighted flavor" do
+    frames = run_example("list", keystroke("down"), keystroke("enter"))
+
+    expect(frames.first).to include("Pick a flavor").and include("Chosen: nothing yet")
+    expect(frames.last).to include("Chosen: chocolate")
+  end
+
+  it "widgets: the button counts presses and the confirm modal resets" do
+    frames = run_example("widgets", keystroke("enter"), keystroke("enter"), keystroke("d"))
+    expect(frames[2]).to include("Clicked 2 times")
+    expect(frames.last).to include("Reset the counter? (now 2)")
+
+    frames = run_example("widgets", keystroke("enter"), keystroke("d"), keystroke("y"))
+    expect(frames.last).to include("Clicked 0 times")
+  end
+
+  it "widgets: enter on the tabs is handled and the pick shows at 80 columns" do
+    frames = run_example("widgets", *%w[tab tab right enter tab enter].map { |key| keystroke(key) })
+
+    expect(frames.join).not_to include("Unhandled")
+    expect(frames.last).to include("picked: Mercury @ 0.39 AU").and include("400") # the Numbers tab
+  end
+
+  # A nil pane is hidden (no Tab stop, no clicks); a 0-wide one is an invisible Tab stop.
+  it "widgets: the panes are visible, inside the screen, and do not overlap from 80 down to 30 columns" do
+    example_app("widgets")
+    [80, 60, 40, 30].each do |width|
+      rects = WidgetsDemo::DemoView.new.panes(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: 12)).compact
+
+      rects.each do |name, rect|
+        visible = rect.width.positive? && rect.height.positive? && rect.x + rect.width <= width && rect.y + rect.height <= 12
+        expect(visible).to be(true), "#{name} at #{width} columns: #{rect}"
+      end
+      rects.values.combination(2).each { |a, b| expect(a.intersects?(b)).to be(false), "#{a} overlaps #{b} at #{width} columns" }
+    end
+  end
+
+  it "widgets: the hints name d, the key of the reset modal" do
+    expect(run_example("widgets").first).to include("d resets")
+  end
+
+  it "every example shows its quit key at 80x24" do
+    quit_keys = {"hello" => "q to quit", "form" => "esc quits", "textarea" => "esc quits"}
+    hidden = (Dir.children(examples_dir) - ["gallery"]).reject do |name|
+      plain_terminal { run_example(name) }.first.include?(quit_keys.fetch(name, "q quits"))
+    end
+
+    expect(hidden).to be_empty
+  end
+
+  it "audio: the quit key shows at 80x24 without an audio player too" do
+    player = instance_double(Charming::Audio::Player, available?: false, playing?: false)
+    allow(Charming::Audio::Player).to receive(:new).and_return(player)
+
+    expect(run_example("audio").first).to include("No audio player").and include("q quits")
+  end
+
+  it "form: required name blocks the submit until filled" do
+    frames = run_example("form", keystroke("ctrl+s"), *type("Ada"), keystroke("ctrl+s"))
+
+    expect(frames[1]).to include("not saved yet")
+    expect(frames.last).to include("saved:").and include("Ada").and include("esc quits") # the long values do not push it out
+  end
+
+  it "select: enter opens the dropdown and picks with enter" do
+    frames = run_example("select", keystroke("enter"), keystroke("down"), keystroke("enter"))
+
+    expect(frames[0]).not_to include("magenta")
+    expect(frames[1]).to include("magenta") # the open option list
+    expect(frames.last).to include("picked: green").and not_include("magenta")
+  end
+
+  it "tree: expands a branch with right" do
+    frames = run_example("tree", keystroke("right"))
+
+    expect(frames.last).to include("▾")
+  end
+
+  it "tree: the pick shows at 80 columns" do
+    frames = run_example("tree", keystroke("down"), keystroke("down"), keystroke("enter"))
+
+    expect(frames.last).to include("picked: README.md")
+  end
+
+  it "textarea: typing edits, the status counts lines, and escape quits" do
+    frames = run_example("textarea", *type("hi"), keystroke("enter"), keystroke("escape"), quit: false)
+
+    expect(frames.last).to include("hi").and include("2 lines, 3 chars")
+  end
+
+  it "shell: the palette and the layout's sidebar navigate to another screen" do
+    frames = run_example("shell", keystroke("ctrl+p"), *type("about"), keystroke("enter"))
+
+    expect(frames.first).to include("Home screen")
+    expect(frames.last).to include("About screen")
+
+    frames = run_example("shell", click(4, 3))
+    expect(frames.last).to include("About screen").and include("> ● About")
+  end
+
+  it "sidebar_animation: s closes the sidebar over spring frames" do
+    app = example_app("sidebar_animation").new
+    frames = animate(build_controller(SidebarAnimationDemo::HomeController, app: app), "s")
+    columns = frames.map { |frame| frame.lines[1].index("Home screen") }
+
+    expect(frames.first).to include("Menu")
+    expect(columns.first(2)).to eq([24, 24]) # the key starts the timer, the timer moves the content
+    expect(columns.uniq.length).to be > 5
+    expect(columns.last).to eq(2)
+    expect(frames.last).not_to include("Menu")
+  end
+
+  it "sidebar_animation: a closed sidebar does not navigate" do
+    frames = run_example("sidebar_animation", keystroke("s"), keystroke("down"), keystroke("enter"))
+
+    expect(frames.last).to include("Home screen")
+  end
+
+  it "animation: b bounces the ball across over spring frames" do
+    app = example_app("animation").new
+    frames = animate(build_controller(AnimationDemo::DemoController, app: app), "b")
+    columns = frames.map { |frame| frame.lines[12].index("●") }
+
+    expect(columns.first(2)).to eq([2, 2]) # the key starts the timer, the timer moves the ball
+    expect(columns.uniq.length).to be > 5
+    expect(columns.last).to eq(76) # settled 4 columns from the right edge
+  end
+
+  it "image: falls back to text without Kitty graphics" do
+    frames = plain_terminal { run_example("image") }
+
+    expect(frames.first).to include("protocol: none").and include("This terminal has no")
+  end
+
+  it "audio: boots and renders the player indicator" do
+    frames = run_example("audio")
+
+    expect(frames.first).to match(/[▶■]/)
+  end
+end

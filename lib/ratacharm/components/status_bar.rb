@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+module Ratacharm
+  module Components
+    # The classic bottom bar: one row with left-, center- and right-aligned
+    # segments (mode, key hints, app state), filled with the theme's :footer
+    # style (reversed without a theme). Segments are Strings — ANSI styling
+    # becomes cell styles, so Charming-styled snippets keep their colors — or
+    # callables returning one, re-read on every draw. Charming's StatusBar lays
+    # out the row, so segments sit where Charming puts them: where they collide
+    # the right one wins over the center, the center over the left, and a wide
+    # character cut at the boundary becomes a space.
+    #
+    # `hints:` fills the center when no center is given: [key, description]
+    # pairs drawn as "key description" (a callable may return nil for none).
+    # Anything yielding pairs works, so a controller's
+    # `self.class.key_bindings` gives an automatic hint line.
+    #
+    #   StatusBar.new(left: -> { mode.upcase }, right: "main", hints: [["q", "quit"], ["?", "help"]])
+    #
+    # Display only: no keys, no mouse. It draws on the first row of its area.
+    # Built in a view, pass it the view's `theme:`; passed as a view assign it
+    # gets the app theme from ControllerHelpers#draw.
+    class StatusBar < Component
+      FALLBACK = {modifiers: [:reversed]}.freeze
+
+      def initialize(left: "", center: "", right: "", hints: nil, **assigns)
+        super(**assigns)
+        @left = left
+        @center = center
+        @right = right
+        @hints = hints
+      end
+
+      def focusable? = false
+
+      def draw(frame, area)
+        row = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min)
+        # Layered ratatui paragraphs would let a wide character hide the first cell of the
+        # segment drawn over it; an empty Style leaves the bar style to ratatui.
+        segments = Charming::Components::StatusBar.new(
+          width: row.width, left: resolve(@left), center: resolve(@center), right: resolve(@right),
+          hints: resolve(@hints), style: Charming::UI::Style.new
+        ).render
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(segments), style: theme_style(:footer, FALLBACK)), row)
+      end
+
+      private
+
+      def resolve(value) = value.respond_to?(:call) ? value.call : value
+    end
+  end
+end

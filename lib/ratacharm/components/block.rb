@@ -1,0 +1,110 @@
+# frozen_string_literal: true
+
+module Ratacharm
+  module Components
+    # Frames ONE child component (or plain View) with ratatui's Block: borders,
+    # a title (a callable title stays live), padding. The border shows focus
+    # (focus_style while focused, else the theme's :border token); the title
+    # paints with :title.
+    #
+    # Everything else belongs to the child. handle_key, handle_paste and
+    # captures_text? forward to it, so a framed TextInput still types, pastes
+    # and wins printable keys over bindings. focused= and app_theme= reach it
+    # too, and its Results bubble unchanged: wire on_select/on_submit/on_cancel
+    # on the Block's slot. Pane-local mouse events are translated into
+    # child-local coordinates; on the frame itself they do nothing (nil).
+    # A child that sizes itself (Form) gives the Block a `height`: the child's
+    # plus the frame rows.
+    #
+    #   slot(:name) { Block.new(child: TextInput.new(placeholder: "name"), title: "Name") }
+    #   on_submit :name, :save
+    #   # view: name.draw(frame, panes(area)[:name]) with a 3-row pane
+    class Block < Component
+      def initialize(child:, title: nil, borders: [:all], border_type: :rounded, padding: 0,
+        title_alignment: nil, **assigns)
+        super(**assigns)
+        @child = child
+        @title = title
+        @borders = Array(borders) # ratatui takes :all too; Block#inner wants an array
+        @border_type = border_type
+        @padding = padding
+        @title_alignment = title_alignment
+      end
+
+      attr_reader :child
+
+      # A plain View child has no focus or app theme to take.
+      def focused=(value)
+        super
+        child.focused = value if child.respond_to?(:focused=)
+      end
+
+      def app_theme=(theme)
+        super
+        child.app_theme = theme if child.respond_to?(:app_theme=)
+      end
+
+      def captures_text?
+        child.respond_to?(:captures_text?) && child.captures_text?
+      end
+
+      def handle_key(event)
+        forward(:handle_key, event)
+      end
+
+      def handle_paste(event)
+        forward(:handle_paste, event)
+      end
+
+      # Hit-tests against the child's rect from the last draw.
+      def handle_mouse(event)
+        return nil unless @child_rect&.contains?(event.x, event.y)
+
+        forward(:handle_mouse, event.with(x: event.x - @child_rect.x, y: event.y - @child_rect.y))
+      end
+
+      # The frame rows (borders, padding, title row) are measured with the same
+      # rect draw gives the child, on a probe as large as a ratatui buffer can be.
+      def height
+        probe = RatatuiRuby::Layout::Rect.new(width: 0xFFFF, height: 0xFFFF)
+        child.height + probe.height - child_area(widget, probe).height
+      end
+
+      # A frame is a Tab stop when what it frames is one.
+      def focusable? = !child.respond_to?(:focusable?) || child.focusable?
+
+      def draw(frame, area)
+        block = widget
+        frame.render_widget(block, area)
+        inside = child_area(block, area)
+        @child_rect = inside.offset(-area.x, -area.y) # pane-local, like mouse events
+        # Nothing fits: spares the child, maybe a plain View, the zero-size edge case.
+        child.draw(frame, inside) unless inside.empty?
+      end
+
+      private
+
+      def widget
+        RatatuiRuby::Widgets::Block.new(
+          title: @title.respond_to?(:call) ? @title.call : @title,
+          title_alignment: @title_alignment, title_style: theme_style(:title),
+          borders: @borders, border_type: @border_type, padding: @padding,
+          border_style: focused ? focus_style : theme_style(:border)
+        )
+      end
+
+      # Block#inner ignores titles, but ratatui keeps the top row for one even
+      # without a top border: skip it, or the child would paint over the title.
+      def child_area(block, area)
+        rect = block.inner(area)
+        return rect if block.title.nil? || @borders.intersect?(%i[all top]) || rect.empty?
+
+        RatatuiRuby::Layout::Rect.new(x: rect.x, y: rect.y + 1, width: rect.width, height: rect.height - 1)
+      end
+
+      def forward(name, event)
+        child.public_send(name, event) if child.respond_to?(name)
+      end
+    end
+  end
+end

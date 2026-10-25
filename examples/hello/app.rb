@@ -10,7 +10,7 @@ module Hello
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(
           text: "Ratacharm is alive!\n\nCharming runtime + ratatui rendering.\n" \
-            "Pressed keys so far: #{presses}\n\nPress q to quit."
+            "Space pressed #{presses} times.\n\nPress space to count, q to quit."
         ),
         area
       )
@@ -21,10 +21,15 @@ module Hello
     include Ratacharm::ControllerHelpers
 
     key "q", :quit
+    key "space", :count
 
     def show
-      @presses = (@presses || 0) + 1
-      draw HomeView.new(presses: @presses)
+      draw HomeView.new(presses: @presses.to_i)
+    end
+
+    def count
+      @presses = @presses.to_i + 1
+      show
     end
   end
 

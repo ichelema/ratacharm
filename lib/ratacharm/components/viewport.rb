@@ -2,72 +2,127 @@
 
 module Ratacharm
   module Components
-    # Scrollable text pane: a Paragraph with a vertical scroll offset driven by
-    # keys (up/down, page up/down, home/end) and the mouse wheel.
+    # Scrollable text pane. `content:` is a String (one line per "\n"), an
+    # Array (one line per element: Strings, split at their own "\n", or styled
+    # ratatui Text::Line / Text::Span) or a single Line or Span; an object that
+    # responds to render (a Charming component or view) shows its render, as in
+    # Charming, anything else its to_s. ANSI colors in a String show as colors.
+    # Strings read as UTF-8 (U+FFFD for stray bytes), tabs expand to 8-column
+    # stops. content= refreshes it and keeps the scroll position, clamped:
+    # reset it with scroll_to(0) when the document changes.
+    #
+    # Keys, all Result.handled: up/k and down/j scroll a line, left/h and
+    # right/l a column, page up/down the pane height less one line (PAGE
+    # before the first draw), home goes to the top-left, end to the last
+    # screenful. The wheel scrolls WHEEL lines. Clicks and other keys: nil.
+    # A scrollbar takes the last column when the lines overflow a pane of 3 or
+    # more rows; while focused the text takes the focus style.
+    #
+    # Charming's options: `wrap: true` cuts lines into pane-wide rows, no word
+    # breaks (no horizontal scroll then); `follow: true` keeps the last line
+    # in view as the content grows, stops when the user scrolls up and starts
+    # again at the bottom (at_bottom? tells); `offset:` / `column:` set the
+    # starting position; `keymap: nil` turns the h/j/k/l letters off. The pane
+    # gives the size: width: and height: are not used.
+    #
+    #   slot(:log) { Ratacharm::Components::Viewport.new(content: "", follow: true) }
+    #   # show: log.content = File.read(path); view: log.draw(frame, panes(area)[:log])
     class Viewport < Component
       PAGE = 10
       WHEEL = 3
+      VIM_KEYS = {k: :up, j: :down, h: :left, l: :right}.freeze
+      STYLED = [RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
+      # ratatui scrolls a Paragraph by a u16 number of columns.
+      # ponytail: columns past this one are unreachable (wrap: drops them),
+      # slice the line in Ruby if such lines ever matter.
+      MAX_COLUMN = 65_535
 
-      def initialize(content:, **assigns)
+      def initialize(content:, offset: 0, column: 0, wrap: false, follow: false, keymap: :vim, **assigns)
         super(**assigns)
         @content = content
-        @offset = 0
+        @offset = offset
+        @column = column
+        @wrap = wrap
+        @follow = @following = follow
+        @keymap = keymap
+        settle
       end
 
-      attr_reader :content, :offset
+      attr_reader :content, :offset, :column
 
       def content=(content)
         @content = content
-        scroll_to(@offset)
+        settle
+      end
+
+      # True when the last line is in view (as of the last draw's pane size).
+      def at_bottom?
+        @offset >= max_offset
       end
 
       def handle_key(event)
-        case Charming.key_of(event)
-        when :up, :k then scroll_by(-1)
-        when :down, :j then scroll_by(+1)
-        when :page_up then scroll_by(-PAGE)
-        when :page_down then scroll_by(+PAGE)
-        when :home then scroll_to(0)
+        key = Charming.key_of(event)
+        key = VIM_KEYS.fetch(key, key) if @keymap == :vim
+        case key
+        when :up then scroll_by(-1)
+        when :down then scroll_by(+1)
+        when :page_up then scroll_by(-page)
+        when :page_down then scroll_by(+page)
         when :end then scroll_to(max_offset)
+        when :left then scroll_column(-1)
+        when :right then scroll_column(+1)
+        when :home
+          @column = 0
+          scroll_to(0)
         end
       end
 
       def handle_mouse(event)
         return nil unless event.respond_to?(:scroll?) && event.scroll?
 
-        scroll_by(event.button_name == :scroll_up ? -WHEEL : +WHEEL)
+        scroll_by((event.button_name == :scroll_up) ? -WHEEL : +WHEEL)
       end
 
+      # Only the rows in view reach ratatui, whose vertical scroll is a u16.
       def draw(frame, area)
-        frame.render_widget(
-          RatatuiRuby::Widgets::Paragraph.new(text: content, scroll: [@offset, 0]),
-          area
-        )
-        draw_scrollbar(frame, area) if content.lines.length > area.height
+        return if area.width.zero? || area.height.zero?
+
+        @height = area.height
+        @width = area.width
+        # The scrollbar's column, when ratatui draws one: its arrows leave no
+        # track below 3 rows. More lines than rows settles it without wrapping
+        # the content twice.
+        @width -= 1 if @height > 2 && (lines.length > @height || rows.length > @height)
+        settle
+        rows[@offset, @height].each_with_index do |(line, x), y|
+          cut = cut(line)
+          frame.render_widget(
+            RatatuiRuby::Widgets::Paragraph.new(text: [shown(line)], scroll: [0, x + @column + cut], **focus_kwargs),
+            RatatuiRuby::Layout::Rect.new(x: area.x + cut, y: area.y + y, width: [@width - cut, 0].max, height: 1)
+          )
+        end
+        draw_scrollbar(frame, area) if @width < area.width
       end
 
       # Public: controllers reset the scroll (e.g. when the shown document
       # changes) with scroll_to(0).
       def scroll_to(offset)
         @offset = offset.clamp(0, max_offset)
+        @following = at_bottom? if @follow
         Result.handled
       end
 
       private
 
-      # Visual scrollbar hugging the pane's right edge (widget-only: the
-      # position/length live in the widget itself, no native state needed).
+      # content_length counts scroll positions, so the thumb reaches the
+      # bottom of the track on the last screenful.
       def draw_scrollbar(frame, area)
         frame.render_widget(
-          # ponytail: the scrollbar thumb is the only focus indicator here —
-          # short content shows none; add a Block border if that ever matters.
           RatatuiRuby::Widgets::Scrollbar.new(
-            content_length: content.lines.length, position: @offset,
+            content_length: max_offset + 1, position: @offset,
             **focus_kwargs(:thumb_style)
           ),
-          RatatuiRuby::Layout::Rect.new(
-            x: area.x + area.width - 1, y: area.y, width: 1, height: area.height
-          )
+          RatatuiRuby::Layout::Rect.new(x: area.x + @width, y: area.y, width: 1, height: area.height)
         )
       end
 
@@ -75,12 +130,143 @@ module Ratacharm
         scroll_to(@offset + delta)
       end
 
-      # ponytail: clamps to the last content line, not content-minus-viewport —
-      # the viewport height is only known at draw time. Track it there if the
-      # overscroll at the bottom ever matters.
-      def max_offset
-        [content.lines.length - 1, 0].max
+      def scroll_column(delta)
+        @column = (@column + delta).clamp(0, max_column)
+        Result.handled
       end
+
+      # Back in range after the content or the pane changed, at the bottom
+      # while following.
+      def settle
+        @offset = @following ? max_offset : @offset.clamp(0, max_offset)
+        @column = @column.clamp(0, max_column) unless @column.zero?
+      end
+
+      def page = @height ? [@height - 1, 1].max : PAGE
+
+      # Before the first draw the pane counts as one row and one column.
+      def max_offset
+        [rows.length - (@height || 1), 0].max
+      end
+
+      def max_column
+        return 0 if wrap?
+
+        (lines.map { |line| columns(line) }.max.to_i - (@width || 1)).clamp(0, MAX_COLUMN)
+      end
+
+      def wrap?
+        @wrap && @width&.positive?
+      end
+
+      # Screen rows as [line, first column]: one per line, or with wrap: one per
+      # pane-wide slice of each line (Charming's hard wrap). Cached with the
+      # lines. Lines already wrapped at this width keep their starts: a growing
+      # log measures only its new lines.
+      def rows
+        key = [lines, wrap? && @width]
+        return @rows if key == @key
+
+        known = (key.last == @key&.last) ? @starts : {}
+        @key = key
+        @starts = {}
+        @rows = lines.flat_map do |line|
+          next [[line, 0]] unless wrap?
+
+          (@starts[line] ||= known[line] || wrap_starts(line)).map { |x| [line, x] }
+        end
+      end
+
+      # Row starts of a wrapped line. Each row takes the glyphs that fit whole,
+      # so a wide glyph across the edge starts the next row: cut there, ratatui
+      # would show it whole and push that row's last glyph out, never shown.
+      def wrap_starts(line)
+        text = plain(line)
+        width = RatatuiRuby::Text.width(text)
+        return (0...width.clamp(1, MAX_COLUMN + 1)).step(@width) if width <= @width || text.ascii_only?
+
+        x = 0
+        text.each_grapheme_cluster.with_object([0]) do |glyph, starts|
+          glyph_width = RatatuiRuby::Text.width(glyph)
+          starts << x if x > starts.last && x + glyph_width - starts.last > @width && x <= MAX_COLUMN
+          x += glyph_width
+        end
+      end
+
+      # Columns of a wide glyph cut at the left edge by the horizontal scroll:
+      # ratatui would show it whole and push the row's last glyph out, so the
+      # row starts after it, its visible half left blank.
+      def cut(line)
+        return 0 if @column.zero? || @column >= MAX_COLUMN
+
+        text = plain(line)
+        return 0 if text.ascii_only?
+
+        x = 0
+        text.each_grapheme_cluster do |glyph|
+          x += RatatuiRuby::Text.width(glyph)
+          break if x >= @column
+        end
+        [x - @column, 0].max
+      end
+
+      # Cached; the cache holds a copy of the content, so a String edited in
+      # place is seen.
+      def lines
+        source = content.respond_to?(:render) ? content.render.to_s : content
+        return @lines if @lines && source == @source
+
+        @source = source.dup
+        @lines = case source
+        when Array then source.flat_map { |line| (line.is_a?(String) && line.include?("\n")) ? line.lines(chomp: true) : [line] }
+        when *STYLED then [source]
+        else
+          text = source.to_s
+          text.include?("\e") ? ansi(Ansi.utf8(text)) : text.lines(chomp: true)
+        end
+      end
+
+      # Styled Lines of ANSI text. SGR state carries across lines, like a
+      # terminal: each line converts once per incoming state, so a growing log
+      # converts only its new lines.
+      def ansi(text)
+        known = @ansi || {}
+        @ansi = {}
+        state = Ansi.blank_state
+        text.lines(chomp: true).map do |raw|
+          key = [raw, state]
+          line, state = @ansi[key] ||= known[key] || ansi_line(raw, state)
+          line
+        end
+      end
+
+      # Ansi.line moves the state it gets: the incoming one stays a cache key.
+      def ansi_line(raw, state)
+        state = state.dup
+        [Ansi.line(raw, state), state]
+      end
+
+      # ratatui drops "\t" from cells: String lines get spaces to the next
+      # 8-column stop.
+      def shown(line)
+        case line
+        when *STYLED then line
+        else
+          text = Ansi.utf8(line.to_s)
+          text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
+        end
+      end
+
+      # The text of a line as ratatui lays it out, for measuring.
+      def plain(line)
+        case line
+        when RatatuiRuby::Text::Line then line.spans.map { |span| span.content.to_s }.join
+        when RatatuiRuby::Text::Span then line.content.to_s
+        else shown(line)
+        end
+      end
+
+      def columns(line) = RatatuiRuby::Text.width(plain(line))
     end
   end
 end

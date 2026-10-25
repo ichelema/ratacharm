@@ -3,29 +3,49 @@
 module Ratacharm
   module Components
     # Dropdown select. Closed it renders one row ("value ▾"); enter/space or a
-    # click opens the option list right below the field. Open: up/down move the
-    # highlight, enter/click pick (→ Result.selected(option), routed via
-    # `on_select`), escape closes; every other key is swallowed (like Modal) so
-    # controller bindings don't fire under an open dropdown.
+    # click opens the option list right below the field. `label:` maps an
+    # option to its text (default to_s; any object draws via to_s, a ratatui
+    # Line/Span/ListItem keeps its style, open or closed). Open:
+    # up/down (k/j) move the highlight, home/end jump, the wheel scrolls;
+    # enter or a click picks (→ Result.selected(option), routed via
+    # `on_select`); escape or a click on the field row closes; tab closes and
+    # lets the focus move on.
     #
-    # The view must size the pane to the open state so clicks on the options
-    # hit-test correctly:
+    # While open, captures_text? is true: printable keys reach the dropdown
+    # before key bindings and are swallowed ("q" can't quit under an open
+    # list). Charming still runs controller bindings for the other keys
+    # (escape, enter, arrows) before the focused component, so a screen that
+    # binds those should check `select.open?` in the action. `close` is
+    # public, for when the focus leaves another way (a Form closes its own).
     #
-    #   height: color_select.open? ? 1 + COLORS.length : 1
+    # Size the pane with `height` (1 closed, 1 + options open) so clicks on
+    # the options hit-test onto the component. A list taller than the pane or
+    # the screen scrolls to keep the highlight visible; clicks follow the
+    # scroll. Declare it in a `slot`; refresh changing options with `options=`.
     #
-    # ponytail: the open list draws all options with no scrolling — cap the
-    # option count to the pane height; add a ListState if long lists show up.
+    #   {color: Rect.new(x: 2, y: 2, width: 24, height: color_select.height)}
     class Select < Component
       def initialize(options:, selected_index: 0, label: :to_s.to_proc, **assigns)
         super(**assigns)
-        @options = options
         @label = label
-        @selected_index = options.empty? ? nil : selected_index.clamp(0, options.length - 1)
         @open = false
-        @highlight = @selected_index || 0
+        @state = RatatuiRuby::ListState.new(nil) # the open list's highlight and scroll offset
+        @selected_index = selected_index
+        self.options = options
       end
 
       attr_reader :options, :selected_index
+
+      # Keeps the selection (and an open highlight) in range; no options close the list.
+      def options=(options)
+        @options = options
+        @selected_index = options.empty? ? nil : (selected_index || 0).clamp(0, options.length - 1)
+        if options.empty?
+          @open = false
+        elsif open?
+          @state.select(@state.selected.clamp(0, options.length - 1))
+        end
+      end
 
       def open?
         @open
@@ -35,37 +55,54 @@ module Ratacharm
         selected_index && options[selected_index]
       end
 
+      # Rows the view should give the pane: the field, plus the options while open.
+      def height
+        open? ? 1 + options.length : 1
+      end
+
+      def captures_text?
+        open?
+      end
+
       def handle_key(event)
         open? ? handle_open_key(event) : handle_closed_key(event)
       end
 
+      # Pane-local: row 0 is the field, the options follow (scroll-aware).
       def handle_mouse(event)
+        if open? && event.respond_to?(:scroll?) && event.scroll?
+          return highlight(@state.selected + ((event.button_name == :scroll_up) ? -1 : 1))
+        end
         return nil unless event.respond_to?(:click?) && event.click?
-
         return open_dropdown unless open?
 
-        index = event.y - 1
+        index = @state.offset + event.y - 1
         return close if event.y.zero? || index >= options.length
 
         choose(index)
       end
 
+      # Closes the option list without picking.
+      def close
+        @open = false
+        Result.handled
+      end
+
       def draw(frame, area)
-        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: 1)
+        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
         return unless open?
 
         list = RatatuiRuby::Layout::Rect.new(
-          x: area.x, y: area.y + 1, width: area.width,
-          height: [options.length, [area.height - 1, 0].max].min
+          x: area.x, y: area.y + 1, width: area.width, height: (area.height - 1).clamp(0, options.length)
         )
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
-        frame.render_widget(
+        frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
-            items: options.map { |option| @label.call(option) },
-            selected_index: @highlight, highlight_symbol: "> ", highlight_style: FOCUS_STYLE
+            items: options.map { |option| option_text(option) },
+            style: theme_style(:text), highlight_symbol: "> ", highlight_style: focus_style
           ),
-          list
+          list, @state
         )
       end
 
@@ -79,10 +116,15 @@ module Ratacharm
 
       def handle_open_key(event)
         case Charming.key_of(event)
-        when :up, :k then move(-1)
-        when :down, :j then move(+1)
-        when :enter then choose(@highlight)
+        when :up, :k then highlight(@state.selected - 1)
+        when :down, :j then highlight(@state.selected + 1)
+        when :home then highlight(0)
+        when :end then highlight(options.length - 1)
+        when :enter then choose(@state.selected)
         when :escape then close
+        when :tab
+          close
+          nil # unhandled: the focus ring (or the Form) moves on
         else Result.handled # swallow while open, like Modal
         end
       end
@@ -91,12 +133,7 @@ module Ratacharm
         return Result.handled if options.empty?
 
         @open = true
-        @highlight = selected_index || 0
-        Result.handled
-      end
-
-      def close
-        @open = false
+        @state.select(selected_index)
         Result.handled
       end
 
@@ -106,14 +143,29 @@ module Ratacharm
         Result.selected(options[index])
       end
 
-      def move(delta)
-        @highlight = (@highlight + delta).clamp(0, options.length - 1)
+      def highlight(index)
+        @state.select(index.clamp(0, options.length - 1))
         Result.handled
       end
 
+      # The picked label, then the arrow; a styled label keeps its style (a
+      # ListItem shows its content), as in the open list.
       def field_text
-        label = selected_option ? @label.call(selected_option) : ""
-        "#{label} #{open? ? "▴" : "▾"}"
+        arrow = " #{open? ? "▴" : "▾"}"
+        label = selected_index ? @label.call(selected_option) : ""
+        label = label.content if label.is_a?(RatatuiRuby::Widgets::ListItem)
+        case label
+        when RatatuiRuby::Text::Line then label.push_span(RatatuiRuby::Text::Span.new(content: arrow))
+        when RatatuiRuby::Text::Span then RatatuiRuby::Text::Line.new(spans: [label, RatatuiRuby::Text::Span.new(content: arrow)])
+        else "#{label}#{arrow}"
+        end
+      end
+
+      # ratatui's List takes only text: any other label goes through to_s, as
+      # on the field; styled labels draw as they are.
+      def option_text(option)
+        label = @label.call(option)
+        List::STYLED.include?(label.class) ? label : label.to_s
       end
     end
   end

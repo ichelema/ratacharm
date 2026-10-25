@@ -5,28 +5,55 @@ module Ratacharm
     # Multi-field form composing the other input components. Fields are hashes:
     #
     #   {name: :title, label: "Title", input: TextInput.new, required: true,
-    #    validate: ->(v) { "too short" if v.length < 3 }, rows: 1}
+    #    validate: ->(v) { "too short" if v.length < 3 }, help: "3+ characters"}
+    #   {name: :notes, input: TextArea.new, rows: 3}               # label "Notes"
+    #   {name: :terms, label: "I accept", input: Form::Confirm.new, required: true}
+    #   {name: :tags, input: Form::Multiselect.new(options: %w[ruby rust], max_selections: 1)}
+    #   {note: "Static text: never focused, validated, or submitted"}
     #
-    # `input` is any Ratacharm component with a value (TextInput, TextArea via
-    # rows:, Select via selected_option). The form is ONE slot: it routes keys,
-    # mouse, and pastes to the active field, tab/shift-tab (and up/down when the
-    # field doesn't use them) move between fields.
+    # `input` is any Ratacharm component with a value: TextInput, TextArea
+    # (sized with rows:), Select (its selected_option), Autocomplete (the
+    # picked suggestion), Form::Confirm, Form::Multiselect. An input with
+    # neither `value` nor `selected_option` (Calendar, Button…) raises
+    # ArgumentError. The form hands its focus and theme to the inputs.
+    # `label` defaults to the humanized name (:first_name → "First name");
+    # `help` adds a muted line under the input.
+    #
+    # The form is ONE slot. Like Charming's Form it captures text: printable
+    # keys and tab reach it before key bindings and the focus ring. It routes
+    # keys, mouse, and pastes to the active field; tab/shift-tab move between
+    # fields whatever the field (up/down too when the field doesn't use them),
+    # skipping notes. Moving off a field closes its open Select.
     #
     # Submit: ctrl+s anywhere, or enter walking past the last field (a field
-    # answering submitted/selected advances). Validation runs on submit —
-    # errors show next to the labels and the form stays open (Result.handled);
-    # on success → Result.submitted({name => value}). Escape → Result.cancelled
-    # (unless the active field consumes it, e.g. an open Select).
+    # answering submitted/selected, or ignoring enter, advances; a submitted
+    # value, by key or click, becomes the field's value). Validation
+    # runs on submit: a required value must not be blank (nil, whitespace,
+    # empty, false); `validate` follows Charming's contract — nil/true valid,
+    # false "invalid", an Array of messages, anything else one message. Errors
+    # (comma-joined) show next to the labels and the form stays open (Result.handled); on
+    # success → Result.submitted({name => value}). Escape → Result.cancelled
+    # (unless the active field consumes it, e.g. an open Select); so does a
+    # field answering cancelled (an Autocomplete's escape).
     #
     # Wire with: on_submit :form_slot, :save / on_cancel :form_slot, :close.
-    # Size the pane with `form.height` (grows while a Select is open).
+    # Size the pane with `form.height` (grows while a Select is open); the form
+    # clips itself to the area it gets.
     class Form < Component
       INPUT_INDENT = 2
 
       def initialize(fields:, **assigns)
         super(**assigns)
+        # field_value reads value or selected_option: without either the form only fails on submit.
+        fields.each do |field|
+          input = field[:input]
+          next if input.nil? || input.respond_to?(:value) || input.respond_to?(:selected_option)
+
+          raise ArgumentError, "form field #{field[:name].inspect}: #{input.class} has no value " \
+            "(fields take TextInput, TextArea, Select, Autocomplete, Form::Confirm, Form::Multiselect)"
+        end
         @fields = fields
-        @active = 0
+        @active = focusable_indices.first || 0
         @errors = {}
       end
 
@@ -37,149 +64,328 @@ module Ratacharm
       end
 
       def values
-        fields.to_h { |field| [field[:name], field_value(field[:input])] }
+        fields.filter_map { |field| [field[:name], field_value(field[:input])] if field[:input] }.to_h
       end
 
-      # Pane height for the view: label + input rows + spacer per field.
+      # Pane height for the view: per field its label, input rows, help line, spacer.
       def height
-        fields.sum { |field| input_rows(field) + 2 }
+        fields.sum { |field| field_height(field) }
       end
 
       def captures_text?
-        input = active_input
-        input.respond_to?(:captures_text?) && input.captures_text?
+        true
       end
 
       def handle_key(event)
-        return submit if event.respond_to?(:ctrl) && event.ctrl && Charming.key_of(event) == :s
+        key = Charming.key_of(event)
+        return submit if key == :s && event.respond_to?(:ctrl) && event.ctrl
+        return move_focus((event.respond_to?(:shift) && event.shift) ? -1 : +1) if key == :tab
 
-        result = active_input.handle_key(event)
+        result = take(active_input, active_input&.handle_key(event))
         return advance_or_submit if result && (result.submitted? || result.selected?)
+        return result if result&.cancelled?
         return Result.handled if result
 
-        case Charming.key_of(event)
-        when :tab then event.shift ? focus_prev : focus_next
-        when :down then focus_next
-        when :up then focus_prev
+        case key
+        when :down then move_focus(+1)
+        when :up then move_focus(-1)
         when :escape then Result.cancelled
-        when :enter then submit
+        when :enter then advance_or_submit
         end
       end
 
       def handle_paste(event)
-        active_input.handle_paste(event) if active_input.respond_to?(:handle_paste)
+        input = active_input
+        input.handle_paste(event) if input.respond_to?(:handle_paste)
         Result.handled
       end
 
       # Pane-local click: activates the clicked field and forwards the event
-      # field-local (label row just activates).
+      # input-local (label and help rows just activate). The wheel scrolls the
+      # field under the pointer without moving the focus.
       def handle_mouse(event)
-        return nil unless event.respond_to?(:click?) && event.click?
+        return nil unless event.respond_to?(:click?)
+        return nil unless event.click? || event.scroll?
 
-        hit = field_at(event.y)
-        return nil unless hit
+        index, row = field_at(event.y)
+        return nil unless index
 
-        index, local_y = hit
-        @active = index
-        return Result.handled unless local_y
+        input = fields[index][:input]
+        local = event.with(x: [event.x - INPUT_INDENT, 0].max, y: row || 0)
+        return input.handle_mouse(local) if event.scroll?
 
-        fields[index][:input].handle_mouse(
-          event.with(x: [event.x - INPUT_INDENT, 0].max, y: local_y)
-        )
+        activate(index)
+        take(input, input.handle_mouse(local)) if row
         Result.handled
       end
 
       def draw(frame, area)
-        y = area.y
+        top = area.y
         fields.each_with_index do |field, index|
           active = focused && index == @active
-          field[:input].focused = active
-          frame.render_widget(
-            RatatuiRuby::Widgets::Paragraph.new(
-              text: field_label(field), **(active ? {style: FOCUS_STYLE} : {})
-            ),
-            RatatuiRuby::Layout::Rect.new(x: area.x, y: y, width: area.width, height: 1)
-          )
-          rows = input_rows(field)
-          field[:input].draw(
-            frame,
-            RatatuiRuby::Layout::Rect.new(
-              x: area.x + INPUT_INDENT, y: y + 1,
-              width: area.width - INPUT_INDENT, height: rows
-            )
-          )
-          y += rows + 2
+          if field[:input]
+            field[:input].focused = active
+            field[:input].app_theme = theme
+          end
+          draw_field(frame, area, field, top, active) if top < area.bottom
+          top += field_height(field)
         end
       end
 
       private
 
       def active_input
-        fields[@active][:input]
+        fields.dig(@active, :input)
       end
 
-      def input_rows(field)
-        input = field[:input]
-        return 1 + input.options.length if input.respond_to?(:open?) && input.open?
-
-        field[:rows] || 1
+      def focusable_indices
+        fields.each_index.select { |index| fields[index][:input] }
       end
 
-      # Pane-local row → [field_index, input-local row or nil for the label].
-      def field_at(y)
-        offset = 0
-        fields.each_with_index do |field, index|
-          rows = input_rows(field)
-          return [index, nil] if y == offset
-          return [index, y - offset - 1] if y.between?(offset + 1, offset + rows)
+      def move_focus(direction)
+        indices = focusable_indices
+        return nil if indices.empty?
 
-          offset += rows + 2
+        activate(indices[((indices.index(@active) || 0) + direction) % indices.length])
+      end
+
+      def advance_or_submit
+        return submit if @active == focusable_indices.last
+
+        move_focus(+1)
+      end
+
+      # A submitted value becomes the field's own: an Autocomplete submits the
+      # picked suggestion, while its value is the typed text.
+      def take(input, result)
+        input.value = result.value if result&.submitted? && input.respond_to?(:value=) && input.value != result.value
+        result
+      end
+
+      # An open Select must not outlive the focus on its field.
+      def activate(index)
+        close_dropdowns unless index == @active
+        @active = index
+        Result.handled
+      end
+
+      def close_dropdowns
+        fields.each do |field|
+          input = field[:input]
+          input.close if input.respond_to?(:open?) && input.open?
         end
-        nil
       end
 
-      def field_label(field)
-        label = +"#{field[:label] || field[:name]}#{" *" if field[:required]}"
-        error = errors[field[:name]]
-        label << "  ✗ #{error}" if error
-        label
+      def submit
+        close_dropdowns
+        @errors = fields.each_with_object({}) do |field, errors|
+          messages = field_errors(field)
+          errors[field[:name]] = messages.join(", ") unless messages.empty?
+        end
+        # Like Charming's focus_first_error: the user lands on what needs fixing.
+        invalid = fields.index { |field| @errors.key?(field[:name]) }
+        return activate(invalid) if invalid
+
+        Result.submitted(values)
+      end
+
+      # A blank required field skips its validator.
+      def field_errors(field)
+        return [] unless field[:input]
+
+        value = field_value(field[:input])
+        return ["required"] if field[:required] && blank?(value)
+
+        case (result = field[:validate]&.call(value))
+        when nil, true then []
+        when false then ["invalid"]
+        when Array then result.map(&:to_s)
+        else [result.to_s]
+        end
+      end
+
+      # Charming's blank (nil, whitespace, empty collections), plus false: a
+      # required Confirm must be checked.
+      def blank?(value)
+        return true if value.nil? || value == false
+        return value.strip.empty? if value.is_a?(String)
+
+        value.respond_to?(:empty?) && value.empty?
       end
 
       def field_value(input)
         input.respond_to?(:value) ? input.value : input.selected_option
       end
 
-      def advance_or_submit
-        return submit if @active == fields.length - 1
+      # Label, input rows, help line, spacer; a note: its lines and the spacer.
+      def field_height(field)
+        return [field[:note].to_s.lines.length, 1].max + 1 unless field[:input]
 
-        focus_next
+        input_rows(field) + (field[:help] ? 3 : 2)
       end
 
-      def focus_next
-        @active = (@active + 1) % fields.length
-        Result.handled
+      def input_rows(field)
+        input = field[:input]
+        return input.height if input.respond_to?(:open?) && input.open?
+
+        field[:rows] || (input.respond_to?(:height) ? input.height : 1)
       end
 
-      def focus_prev
-        @active = (@active - 1) % fields.length
-        Result.handled
+      # Pane-local row → [field index, input-local row or nil on the label and
+      # help rows]; nil on notes, spacers, and past the last field.
+      def field_at(y)
+        top = 0
+        fields.each_with_index do |field, index|
+          row = y - top
+          top += field_height(field)
+          next if y >= top
+          return nil if row.negative? || y == top - 1 || !field[:input]
+
+          return [index, (row - 1 if row.between?(1, input_rows(field)))]
+        end
+        nil
       end
 
-      def submit
-        @errors = validate_all
-        return Result.handled unless @errors.empty?
+      def draw_field(frame, area, field, top, active)
+        input = field[:input]
+        return paint(frame, field[:note].to_s, clip(area, area.x, top, area.width, field_height(field) - 1)) unless input
 
-        Result.submitted(values)
+        paint(frame, label_line(field, active), clip(area, area.x, top, area.width, 1))
+        rows = input_rows(field)
+        rect = clip(area, area.x + INPUT_INDENT, top + 1, area.width - INPUT_INDENT, rows)
+        input.draw(frame, rect) if rect
+        return unless field[:help]
+
+        help = clip(area, area.x + INPUT_INDENT, top + 1 + rows, area.width - INPUT_INDENT, 1)
+        paint(frame, field[:help], help, theme_style(:muted, {fg: :dark_gray}))
       end
 
-      def validate_all
-        fields.each_with_object({}) do |field, errors|
-          value = field_value(field[:input])
-          if field[:required] && value.to_s.strip.empty?
-            errors[field[:name]] = "required"
-          elsif field[:validate] && (message = field[:validate].call(value))
-            errors[field[:name]] = message
+      def paint(frame, text, rect, style = nil)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text, style: style), rect) if rect
+      end
+
+      # The part of a field's rect inside the form's area, or nil: the form never
+      # paints outside its pane nor hands an input a negative width.
+      def clip(area, x, y, width, height)
+        rect = RatatuiRuby::Layout::Rect.new(x: x, y: y, width: [width, 0].max, height: height).intersection(area)
+        rect unless rect.nil? || rect.empty?
+      end
+
+      def label_line(field, active)
+        label = "#{field[:label] || Charming::Internal::Inflections.humanize(field[:name])}#{" *" if field[:required]}"
+        spans = [RatatuiRuby::Text::Span.new(content: label, style: (focus_style if active))]
+        error = errors[field[:name]]
+        spans << RatatuiRuby::Text::Span.new(content: "  ✗ #{error}", style: theme_style(:warn, {fg: :yellow})) if error
+        RatatuiRuby::Text::Line.new(spans: spans)
+      end
+    end
+
+    # The field inputs Charming's Form has and the other components don't.
+    class Form
+      # Boolean input, like Charming's Form::Confirm: "[x]" or "[ ]". Space or a
+      # click toggles, y/right checks, n/left unchecks. A required Confirm must
+      # be checked.
+      class Confirm < Component
+        attr_accessor :value
+
+        def initialize(value: false, **assigns)
+          super(**assigns)
+          @value = value
+        end
+
+        def handle_key(event)
+          case Charming.key_of(event)
+          when :space then self.value = !value
+          when :y, :right then self.value = true
+          when :n, :left then self.value = false
+          else return nil
           end
+          Result.handled
+        end
+
+        def handle_mouse(event)
+          return nil unless event.respond_to?(:click?) && event.click?
+
+          self.value = !value
+          Result.handled
+        end
+
+        def draw(frame, area)
+          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: value ? "[x]" : "[ ]", **focus_kwargs), area)
+        end
+      end
+
+      # Multiple choice, like Charming's Form::Multiselect: one "[x] option"
+      # row per option. up/down (k/j), home/end and the wheel move, space or a
+      # click toggles (at most max_selections checked); enter is left to the Form.
+      # value: the checked options in option order. height: one row per
+      # option; a field given fewer rows scrolls.
+      class Multiselect < Component
+        def initialize(options:, selected_indices: [], max_selections: nil, label: :to_s.to_proc, **assigns)
+          super(**assigns)
+          @options = options
+          @checked = selected_indices.map(&:to_i).uniq.select { |index| index.between?(0, options.length - 1) }
+          @max_selections = max_selections
+          @label = label
+          @state = RatatuiRuby::ListState.new(options.empty? ? nil : 0)
+        end
+
+        attr_reader :options
+
+        def value
+          @checked.sort.map { |index| options[index] }
+        end
+
+        def height
+          options.length
+        end
+
+        def handle_key(event)
+          case Charming.key_of(event)
+          when :space then toggle(@state.selected)
+          when :up, :k then highlight(@state.selected.to_i - 1)
+          when :down, :j then highlight(@state.selected.to_i + 1)
+          when :home then highlight(0)
+          when :end then highlight(options.length - 1)
+          end
+        end
+
+        # Pane-local click toggles the option under the pointer (scroll-aware).
+        def handle_mouse(event)
+          return highlight(@state.selected.to_i + ((event.button_name == :scroll_up) ? -1 : 1)) if event.respond_to?(:scroll?) && event.scroll?
+          return nil unless event.respond_to?(:click?) && event.click?
+
+          index = @state.offset + event.y
+          return nil if index >= options.length
+
+          highlight(index)
+          toggle(index)
+        end
+
+        def draw(frame, area)
+          items = options.each_with_index.map do |option, index|
+            "#{@checked.include?(index) ? "[x]" : "[ ]"} #{@label.call(option)}"
+          end
+          frame.render_stateful_widget(
+            RatatuiRuby::Widgets::List.new(items: items, highlight_symbol: "> ", **focus_kwargs(:highlight_style)),
+            area, @state
+          )
+        end
+
+        private
+
+        def highlight(index)
+          @state.select(index.clamp(0, options.length - 1)) unless options.empty?
+          Result.handled
+        end
+
+        def toggle(index)
+          if @checked.include?(index)
+            @checked.delete(index)
+          elsif index && (@max_selections.nil? || @checked.length < @max_selections)
+            @checked << index
+          end
+          Result.handled
         end
       end
     end

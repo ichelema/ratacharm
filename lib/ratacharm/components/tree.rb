@@ -4,112 +4,149 @@ module Ratacharm
   module Components
     # Collapsible tree drawn as a flattened List (ratatui has no Tree widget).
     # Nodes are hashes: {label: "x", children: [...], value: anything} — only
-    # :label is required. Selection/scroll live in a ListState over the
-    # *visible* rows; expansion is keyed by label-path so it survives `nodes=`
-    # refreshes.
+    # :label is required; a label is text (its tabs expanded) or a styled
+    # ratatui Line/Span. Selection/scroll live in a ListState over the
+    # *visible* rows; expansion is keyed by node[:id], else by label-path, so
+    # it survives `nodes=` refreshes. Charming's options: a node's
+    # `expanded: true` opens it when it first appears (refreshes keep the
+    # user's toggles), `cursor_index:` (clamped; also a reader) and
+    # `keymap: nil`, which turns the h/j/k/l letters off (custom keymap hashes
+    # are not supported).
     #
-    # handle_key: up/k / down/j move; right/l expands; left/h collapses or
-    # jumps to the parent; enter toggles a branch, Result.selected(node) on a
-    # leaf. handle_mouse: pane-local click selects the row and toggles a branch.
+    # handle_key: up/k / down/j move, page up/down jump the pane height less
+    # one row (PAGE before the first draw), home/end; right/l expands; left/h
+    # collapses or jumps to the parent; enter toggles a branch,
+    # Result.selected(node) on a leaf. handle_mouse: pane-local click selects
+    # the row and toggles a branch (not on the scrollbar column); the wheel
+    # moves the selection.
     #
-    # ponytail: expansion keyed by label-path — duplicate sibling labels share
-    # state; add an explicit :id key to nodes if that ever matters.
+    #   slot(:files) { Ratacharm::Components::Tree.new(nodes: nodes) }
+    #   on_select :files, :open
+    #
+    # ponytail: duplicate sibling labels without an :id share expansion
+    # state; give such nodes an :id.
     class Tree < Component
       COLLAPSED = "▸ " # ▸
       EXPANDED = "▾ "  # ▾
       LEAF = "  "
       INDENT = "  "
+      PAGE = 10
+      VIM_KEYS = {k: :up, j: :down, h: :left, l: :right}.freeze
 
-      def initialize(nodes:, **assigns)
+      def initialize(nodes:, cursor_index: 0, keymap: :vim, **assigns)
         super(**assigns)
-        @nodes = nodes
+        @keymap = keymap
+        @known = Set.new
         @expanded = Set.new
-        @state = RatatuiRuby::ListState.new(nodes.empty? ? nil : 0)
+        @state = RatatuiRuby::ListState.new(nil)
+        self.nodes = nodes
+        clamp(cursor_index)
       end
 
       attr_reader :nodes, :state
 
+      # Seeds only nodes the previous tree did not have: a refresh with the
+      # same data must not reopen what the user closed. Keys are kept from the
+      # last assignment, so nodes appended in place to the same array count too.
       def nodes=(nodes)
+        all = flatten(nodes, all: true)
+        all.each { |row| @expanded.add(row[:key]) if row[:node][:expanded] && !@known.include?(row[:key]) }
+        @known = all.to_set { |row| row[:key] }
         @nodes = nodes
         clamp
       end
 
-      # Visible rows in draw order: {node:, path:, depth:}.
+      # Visible rows in draw order: {node:, key:, depth:}, key being what
+      # expanded? takes.
       def rows
-        flatten(nodes, [], 0)
+        flatten(nodes)
       end
 
       def selected_index
         @state.selected
       end
+      alias_method :cursor_index, :selected_index
 
       def selected_node
         row = selected_index && rows[selected_index]
         row && row[:node]
       end
 
-      def expanded?(path)
-        @expanded.include?(path)
+      def expanded?(key)
+        @expanded.include?(key)
       end
 
       def handle_key(event)
-        case Charming.key_of(event)
-        when :up, :k then move(-1)
-        when :down, :j then move(+1)
-        when :right, :l then expand_selected
-        when :left, :h then collapse_or_parent
+        key = Charming.key_of(event)
+        key = VIM_KEYS.fetch(key, key) if @keymap == :vim
+        case key
+        when :up then move(-1)
+        when :down then move(+1)
+        when :page_up then move(-page)
+        when :page_down then move(+page)
+        when :home then move(-rows.length)
+        when :end then move(+rows.length)
+        when :right then expand_selected
+        when :left then collapse_or_parent
         when :enter then activate
         end
       end
 
       # Expands every branch (e.g. data that arrives pre-expanded).
-      def expand_all!(nodes = @nodes, prefix = [])
-        nodes.each do |node|
-          next unless branch?(node)
-
-          path = prefix + [node[:label]]
-          @expanded.add(path)
-          expand_all!(node[:children], path)
+      def expand_all!
+        keep_selection do
+          flatten(@nodes, all: true).each { |row| @expanded.add(row[:key]) if branch?(row[:node]) }
         end
         self
       end
 
       def handle_mouse(event)
-        return move(event.button_name == :scroll_up ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
+        return move((event.button_name == :scroll_up) ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
         return nil unless event.respond_to?(:click?) && event.click?
+        return nil if @scrollbar_x && event.x >= @scrollbar_x
 
+        visible = rows
         index = @state.offset + event.y
-        return nil if index >= rows.length
+        return nil if index >= visible.length
 
         @state.select(index)
-        row = rows[index]
-        toggle(row[:path]) if branch?(row[:node])
+        toggle(visible[index][:key]) if branch?(visible[index][:node])
         Result.handled
       end
 
       def draw(frame, area)
         visible = rows
+        @height = area.height
+        rewind(visible.length, area.height)
+        # ratatui draws no bar without a track cell between its two arrows
+        scrollbar = visible.length > area.height && area.width.positive? && area.height > 2
+        list = scrollbar ? area.with(width: area.width - 1) : area
+        @scrollbar_x = scrollbar ? list.width : nil # pane-local, like clicks
+        max_depth = list.width / 4 # the indent takes at most half the row
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
-            items: visible.map { |row| row_label(row) },
+            items: visible.map { |row| row_label(row, max_depth) },
             highlight_symbol: "> ",
-            **focus_kwargs(:highlight_style)
+            **selection_kwargs(:highlight_style)
           ),
-          area,
+          list,
           @state
         )
-        draw_scrollbar(frame, area, visible.length) if visible.length > area.height
+        draw_scrollbar(frame, area, visible.length) if scrollbar
       end
 
       private
 
+      def page = @height ? [@height - 1, 1].max : PAGE
+
       # Visual scrollbar on the right edge when the visible rows overflow the
-      # pane; position comes from the ListState offset ratatui computed on the
-      # last draw.
+      # pane; position comes from the ListState offset ratatui just computed.
+      # Its length counts the offsets, so the thumb reaches the bottom on the
+      # last row.
       def draw_scrollbar(frame, area, total)
         frame.render_widget(
           RatatuiRuby::Widgets::Scrollbar.new(
-            content_length: total, position: @state.offset,
+            content_length: total - area.height + 1, position: @state.offset,
             **focus_kwargs(:thumb_style)
           ),
           RatatuiRuby::Layout::Rect.new(
@@ -118,11 +155,24 @@ module Ratacharm
         )
       end
 
-      def flatten(nodes, prefix, depth, out = [])
+      # ratatui keeps an offset the rows no longer fill (a branch collapsed,
+      # the pane grew), hiding rows above blank lines: select(nil) zeroes it
+      # and ratatui scrolls back just enough to show the selection.
+      def rewind(count, height)
+        return if @state.offset <= [count - height, 0].max
+
+        index = selected_index
+        @state.select(nil)
+        @state.select(index)
+      end
+
+      # The visible rows, or with all: every node.
+      def flatten(nodes, prefix = [], depth = 0, out = [], all: false)
         nodes.each do |node|
           path = prefix + [node[:label]]
-          out << {node: node, path: path, depth: depth}
-          flatten(node[:children], path, depth + 1, out) if branch?(node) && expanded?(path)
+          key = node[:id] || path
+          out << {node: node, key: key, depth: depth}
+          flatten(node[:children], path, depth + 1, out, all: all) if branch?(node) && (all || expanded?(key))
         end
         out
       end
@@ -131,20 +181,32 @@ module Ratacharm
         node[:children]&.any?
       end
 
-      def row_label(row)
+      def row_label(row, max_depth)
         arrow = if branch?(row[:node])
-          expanded?(row[:path]) ? EXPANDED : COLLAPSED
+          expanded?(row[:key]) ? EXPANDED : COLLAPSED
         else
           LEAF
         end
-        INDENT * row[:depth] + arrow + row[:node][:label].to_s
+        prefix = INDENT * [row[:depth], max_depth].min + arrow
+        label = row[:node][:label]
+        label = RatatuiRuby::Text::Line.new(spans: [label]) if label.is_a?(RatatuiRuby::Text::Span)
+        return label.with(spans: [RatatuiRuby::Text::Span.new(content: prefix), *label.spans]) if label.is_a?(RatatuiRuby::Text::Line)
+
+        text = prefix + label.to_s
+        text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text # ratatui drops "\t"
       end
 
-      # Collapsing only removes rows *below* the toggled one, so the selection
-      # index stays on the same row; clamp covers shrinking past the end.
-      def toggle(path)
-        expanded?(path) ? @expanded.delete(path) : @expanded.add(path)
-        clamp
+      # Expansion changes can add rows above the selection (expand_all!, two
+      # siblings sharing a label-path): keep the selected node.
+      def keep_selection
+        node = selected_node
+        yield
+        index = rows.index { |row| row[:node].equal?(node) }
+        index ? @state.select(index) : clamp
+      end
+
+      def toggle(key)
+        keep_selection { expanded?(key) ? @expanded.delete(key) : @expanded.add(key) }
         Result.handled
       end
 
@@ -152,7 +214,7 @@ module Ratacharm
         row = selected_index && rows[selected_index]
         return nil unless row
 
-        return toggle(row[:path]) if branch?(row[:node])
+        return toggle(row[:key]) if branch?(row[:node])
 
         Result.selected(row[:node])
       end
@@ -161,38 +223,34 @@ module Ratacharm
         row = selected_index && rows[selected_index]
         return nil unless row && branch?(row[:node])
 
-        @expanded.add(row[:path])
+        keep_selection { @expanded.add(row[:key]) }
         Result.handled
       end
 
+      # The parent is the nearest row above with a smaller depth (as in
+      # Charming), so repeated labels cannot send the selection elsewhere.
       def collapse_or_parent
-        row = selected_index && rows[selected_index]
+        visible = rows
+        row = selected_index && visible[selected_index]
         return nil unless row
 
-        return toggle(row[:path]) if branch?(row[:node]) && expanded?(row[:path])
+        return toggle(row[:key]) if branch?(row[:node]) && expanded?(row[:key])
 
-        parent = rows.index { |other| other[:path] == row[:path][0..-2] }
+        parent = selected_index.downto(0).find { |index| visible[index][:depth] < row[:depth] }
         @state.select(parent) if parent
         Result.handled
       end
 
       def move(delta)
-        visible = rows
-        return Result.handled if visible.empty?
-
-        current = selected_index || 0
-        @state.select((current + delta).clamp(0, visible.length - 1))
+        clamp((selected_index || 0) + delta)
         Result.handled
       end
 
-      def clamp
-        visible = rows
-        return @state.select(nil) if visible.empty?
-
-        current = selected_index
-        return @state.select(0) unless current # nodes arrived: select the first
-
-        @state.select(current.clamp(0, visible.length - 1))
+      # ListState#select_next is optimistic, so indices are clamped here;
+      # nodes arriving after an empty start select the first.
+      def clamp(index = selected_index || 0)
+        count = rows.length
+        @state.select(count.zero? ? nil : index.clamp(0, count - 1))
       end
     end
   end

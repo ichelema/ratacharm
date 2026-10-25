@@ -1,0 +1,124 @@
+# frozen_string_literal: true
+
+module Ratacharm
+  # Compensations for charming bugs (and two for how Ratacharm draws),
+  # applied on require. Each bug fix must stay a no-op where charming already
+  # carries it (the Windows checkout on PR #26's branch).
+  module Patches
+    # charming main rebuilds the pane-local MouseEvent without motion/release, so a
+    # drag over a pane reaches its component as a click (fixed upstream by
+    # ichelema/charming PR #26). Carry both flags over from the original event.
+    module LocalMouseEvent
+      private
+
+      def local_mouse_event(rect)
+        local = super
+        local&.with(motion: event.motion, release: event.release)
+      end
+    end
+
+    Charming::Controller::ComponentDispatch.prepend(LocalMouseEvent)
+
+    # charming main's Audio::System ignores Windows (fixed upstream by PR #26):
+    # which?("ffplay") never matches ffplay.exe, and terminate sends TERM, which
+    # Windows rejects for other processes (EINVAL); KILL maps onto TerminateProcess.
+    module WindowsAudioSystem
+      EXTENSIONS = ["", ".exe", ".bat", ".cmd"].freeze
+
+      def which?(command)
+        return super unless windows_host?
+
+        EXTENSIONS.any? { |extension| super(command + extension) }
+      end
+
+      def terminate(pid)
+        return super unless windows_host?
+
+        Process.kill("KILL", pid)
+      rescue Errno::ESRCH
+        nil
+      end
+
+      private
+
+      def windows_host?
+        @host_os.match?(/mingw|mswin|windows/i)
+      end
+    end
+
+    Charming::Audio::System.prepend(WindowsAudioSystem)
+
+    # charming's Dispatching calls content_focused? whenever the focus ring holds
+    # :content, but only Shell::Sidebar defines it: any other controller with a
+    # :content slot raised NoMethodError on every key. Same rule as Shell::Sidebar,
+    # which still wins where it is included.
+    module ContentFocus
+      private
+
+      def content_focused?
+        current = focus.current
+        !current.nil? && current != :sidebar
+      end
+    end
+
+    unless Charming::Controller.method_defined?(:content_focused?) || Charming::Controller.private_method_defined?(:content_focused?)
+      Charming::Controller.include(ContentFocus)
+    end
+
+    # Not a charming bug: string views render inside the action, under Charming's
+    # rescue, while Ratacharm views draw later, in Runtime#render. A draw error on
+    # the first frame, or after a key dismissed the error screen, killed the app.
+    # It now shows the error screen; an error screen that fails to draw still raises.
+    module SafeRender
+      private
+
+      def render(response)
+        super
+      rescue => e
+        raise if @error
+
+        super(error_response(e))
+      end
+    end
+
+    Charming::Runtime.prepend(SafeRender)
+
+    # Not a charming bug: RatatuiRuby lends its terminal out while a frame draws,
+    # so a SIGTSTP trapped inside a view's draw restored nothing and STOP left the
+    # shell raw on the alt screen; on SIGCONT the old terminal came back unpainted.
+    # A suspend that arrives mid-render runs when the render ends.
+    module DeferredSuspend
+      private
+
+      def render(response)
+        @rendering = true
+        super
+      ensure
+        @rendering = false
+        suspend if @suspend_pending
+      end
+
+      def suspend
+        @suspend_pending = @rendering
+        super unless @rendering
+      end
+    end
+
+    Charming::Runtime.prepend(DeferredSuspend)
+
+    # charming splits key names on "+": `key "+"` raised NoMethodError
+    # (nil.downcase) while the controller class loaded, and "alt+ctrl++" lost
+    # its key. A trailing "+" is the key; the modifiers normalize as before.
+    module PlusKey
+      def key_binding_name(name)
+        text = name.to_s
+        return super unless text.end_with?("+")
+
+        modifiers = text.delete_suffix("+").chomp("+")
+        modifiers.empty? ? :+ : :"#{super("#{modifiers}+_").to_s.chomp("_")}+"
+      end
+    end
+
+    Charming.singleton_class.prepend(PlusKey)
+  end
+end

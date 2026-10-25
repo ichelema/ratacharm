@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+module __APP_CLASS__
+  module Layouts
+    # The app chrome: the route sidebar on the left, the screen beside it.
+    # ApplicationController declares the :sidebar slot this layout draws.
+    class ApplicationLayout < Ratacharm::Layout
+      SIDEBAR_WIDTH = 22
+
+      def panes(area) = {sidebar: split(area).first, **super}
+
+      def content_area(area) = split(area).last.inner(1)
+
+      def draw(frame, area)
+        sidebar.draw(frame, split(area).first)
+        super
+      end
+
+      private
+
+      def split(area)
+        RatatuiRuby::Layout::Layout.split(area, direction: :horizontal, constraints: [
+          RatatuiRuby::Layout::Constraint.length(SIDEBAR_WIDTH), RatatuiRuby::Layout::Constraint.fill(1)
+        ])
+      end
+    end
+  end
+end

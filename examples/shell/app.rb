@@ -1,34 +1,41 @@
 # frozen_string_literal: true
 
-# App-shell demo: route sidebar (click or enter navigates) + command palette
-# (ctrl+p opens, type to filter, enter runs, esc closes). q quits.
+# App-shell demo: a shared layout (Ratacharm::Layout) with the route sidebar
+# (click or enter navigates) + command palette (ctrl+p opens, type to filter,
+# enter runs, esc closes). Each screen draws only its own view. q quits.
 # Run with: bundle exec ruby examples/shell/app.rb
 require "ratacharm"
 
 module ShellDemo
-  class ShellView < Ratacharm::View
-    SIDEBAR_W = 22
+  # The chrome every screen shares: the sidebar slot, the screen beside it.
+  class AppLayout < Ratacharm::Layout
+    def panes(area) = {sidebar: split(area).first, **super}
 
-    def panes(area)
-      {
-        sidebar: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: SIDEBAR_W, height: area.height),
-        content: RatatuiRuby::Layout::Rect.new(
-          x: SIDEBAR_W + 2, y: 1, width: area.width - SIDEBAR_W - 4, height: area.height - 2
-        )
-      }
-    end
+    def content_area(area) = split(area).last.inner(1)
 
     def draw(frame, area)
-      rects = panes(area)
-      sidebar.draw(frame, rects[:sidebar])
-      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: body), rects[:content])
-      palette.draw(frame, area) if palette # last: overlays everything
+      sidebar.draw(frame, split(area).first)
+      super
     end
+
+    private
+
+    def split(area)
+      RatatuiRuby::Layout::Layout.split(area, direction: :horizontal, constraints: [
+        RatatuiRuby::Layout::Constraint.length(22), RatatuiRuby::Layout::Constraint.fill(1)
+      ])
+    end
+  end
+
+  class BodyView < Ratacharm::View
+    def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: body), area)
   end
 
   class BaseController < Charming::Controller
     include Ratacharm::ControllerHelpers
     include Ratacharm::Shell
+
+    layout AppLayout
 
     key "q", :quit
     key "ctrl+p", :open_palette, scope: :global
@@ -48,10 +55,6 @@ module ShellDemo
       Ratacharm::Components::Sidebar.new(routes: application.routes.all, current: route&.name)
     end
 
-    def show
-      draw ShellView.new(sidebar: sidebar, body: body, palette: palette_open? && palette)
-    end
-
     def go(target)
       return show if route && target.name == route.name
 
@@ -60,16 +63,16 @@ module ShellDemo
   end
 
   class HomeController < BaseController
-    def body
-      "Home screen\n\nctrl+p opens the palette,\nclick or enter on the sidebar navigates."
+    def show
+      draw BodyView.new(body: "Home screen\n\nctrl+p opens the palette,\nclick or enter on the sidebar navigates.\nq quits.")
     end
   end
 
   class AboutController < BaseController
     command "Shout (About only)", :shout # screens can add their own commands
 
-    def body
-      @shout || "About screen — this screen adds its own palette command."
+    def show
+      draw BodyView.new(body: @shout || "About screen — this screen adds its own palette command.")
     end
 
     def shout

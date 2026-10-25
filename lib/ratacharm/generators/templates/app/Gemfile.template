@@ -3,10 +3,7 @@
 source "https://rubygems.org"
 
 gemspec
-
-# Until ratacharm is published, point it at your local checkout:
-# gem "ratacharm", path: "../ratacharm"
-
+__LOCAL_GEMS__
 group :development, :test do
   gem "irb"
   gem "rake", "~> 13.0"

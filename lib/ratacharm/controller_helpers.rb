@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Controller mixin: `draw(view)` responds with a Ratacharm view as the body.
+  # Controller mixin: `draw(view)` responds with a Ratacharm view (or any body
+  # the Renderer draws, e.g. a lambda taking the frame) as the body.
   # Bypasses Controller#render on purpose — Charming's render_body coerces every
   # body to a String, while the Ratacharm renderer needs the callable view intact.
   #
@@ -10,36 +11,164 @@ module Ratacharm
   # dispatch_mouse hit-tests clicks and routes them to the matching slot's
   # component — same contract as Charming's screen_layout panes.
   module ControllerHelpers
+    # Charming's layout assigns next to the view's own: never a slot component.
+    LAYOUT_ASSIGNS = %i[content screen controller].freeze
+    # The mouse target behind an open dialog whose slots have panes (overlay_slot).
+    BACKDROP = :"overlay backdrop"
+
     def draw(view)
-      sync_focus(view)
-      register_view_artifacts(view)
-      assign_response(Charming::Response.render(view), "draw(#{view.class})")
+      body = compose(view)
+      sync_view(body)
+      register_view_artifacts(body)
+      assign_response(Charming::Response.render(body), "draw(#{view.class})")
     end
 
     private
 
-    # Assign-name == slot-name convention: every Component assign picks up its
-    # `focused` flag from the focus ring right before drawing, so components
-    # can show a focus indicator without per-controller wiring.
-    def sync_focus(view)
+    # The body `draw` responds with: the view inside the controller's `layout`
+    # when that is a Ratacharm::Layout, with Charming's layout assigns plus the
+    # components of the layout's slot panes. Charming's string layouts wrap
+    # `render` only; lambdas draw the whole frame. Shell wraps the result again.
+    def compose(view)
+      layout = ratacharm_layout
+      return view unless layout && view.respond_to?(:assigns)
+
+      sync_view(view) # the content view's own theme
+      assigns = {**view.assigns, content: view, screen: screen, controller: self}
+      components = layout_slots(layout.new(**assigns)).to_h { |name| [name, component_for(name)] }
+      layout.new(**assigns, **components.reject { |name, component| component.nil? && assigns.key?(name) })
+    end
+
+    # The panes of *probe* (the layout) named after a slot, and fit for an
+    # assign: the slot's component is their assign, over a view assign of the
+    # same name too (a component-less focus_ring entry leaves that alone).
+    # Panes and content_area may size from slot components, so the probe reads
+    # them on demand, over view assigns as the layout will, but not over its
+    # own methods (Kernel's private ones aside) nor Charming's layout assigns.
+    def layout_slots(probe)
+      controller = self
+      self.class.slot_definitions.each_key do |name|
+        own = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
+        next if LAYOUT_ASSIGNS.include?(name) || (own && !Kernel.private_method_defined?(name))
+
+        probe.define_singleton_method(name) { controller.component_for(name) }
+      end
+      probe.panes(screen_area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && app_slot?(name) }
+    end
+
+    # The controller's `layout` when it is a Ratacharm::Layout.
+    def ratacharm_layout
+      layout = self.class.layout
+      layout if layout.is_a?(Class) && layout < Layout
+    end
+
+    # Charming's `render` wraps its String in the controller's layout as a
+    # string layout: a Ratacharm::Layout wraps `draw` only, so it is skipped.
+    def layout_body(layout, body, rendered)
+      ratacharm_layout ? rendered : super
+    end
+
+    # Right before drawing: the view gets the app theme (a `theme` assign it
+    # brought wins), and every Component assign picks up its `focused`
+    # flag plus the app theme, so components show focus and theme colors without
+    # per-controller wiring. The focused flag goes to the component the focused
+    # slot resolves to, under any assign name; a slot without a component
+    # matches the assign of the same name. Other bodies (lambdas) pass through.
+    def sync_view(view)
+      return unless view.respond_to?(:assigns)
+
+      app_theme = ratacharm_theme
+      current = focus.current
+      target = component_for(current) if current && app_slot?(current)
+      view.app_theme = app_theme
       view.assigns.each do |name, value|
-        value.focused = (focus.current == name) if value.is_a?(Ratacharm::Component)
+        next unless value.is_a?(Ratacharm::Component)
+
+        value.focused = target ? value.equal?(target) : name == current
+        value.app_theme = app_theme
       end
     end
 
+    # Charming defines the layout focus scope when the action returns, which can
+    # move the focus (first frame, changed panes): sync again before the paint.
+    def commit_render_artifacts
+      super
+      sync_view(response.body) if response
+    end
+
+    # The application's active Charming theme once it registers any
+    # (`theme :dark, built_in: "tokyonight"` + `use_theme`); nil keeps ratatui's
+    # terminal-default look, so apps opt into theming explicitly.
+    def ratacharm_theme
+      theme if application.class.themes.any?
+    end
+
+    # Charming's implicit ring (no explicit `focus_ring`) keeps only slots holding a
+    # Charming::Component; Ratacharm components are Views of their own, so admit
+    # them — except those that are no Tab stop (Component#focusable?).
+    def resolved_focus_ring
+      ring = self.class.focus_ring_slots
+      return ring if self.class.explicit_focus_ring?
+
+      ring.select do |name|
+        component = component_for(name)
+        (component.is_a?(Charming::Component) || component.is_a?(Ratacharm::Component)) && focusable_slot?(name)
+      end
+    end
+
+    # Every draw registers its panes — even none — so targets of a previous view
+    # never outlive it. Layout-only panes (no app_slot?) and hidden ones (a nil
+    # or false rect) are skipped: registering them as focus slots raises
+    # Charming::UnknownSlot. Panes of non-focusable components still get the
+    # mouse, they are just no Tab stop.
     def register_view_artifacts(view)
-      return unless view.respond_to?(:panes)
+      panes = view.respond_to?(:panes) ? view.panes(screen_area).select { |name, rect| rect && app_slot?(name) } : {}
+      targets = panes.map { |name, rect| mouse_target(name, rect) }
+      if (overlay = overlay_slot)
+        own = targets.select { |target| focus.ring.include?(target[:name]) }
+        backdrop = panes.key?(overlay) ? BACKDROP : overlay
+        targets += [mouse_target(backdrop, screen_area), *own]
+      end
 
-      # Layout-only panes (nothing declares them: no `slot`, no `focus_ring`
-      # entry, no same-named method) are skipped — registering them as focus
-      # slots raises Charming::UnknownSlot.
-      panes = view.panes(screen_area).select { |name, _| known_slot?(name) }
-      return if panes.empty?
+      dispatch_render_artifacts << Charming::RenderArtifacts.new(focus_slots: layout_focus_slots(panes), mouse_targets: targets)
+    end
 
-      dispatch_render_artifacts << Charming::RenderArtifacts.new(
-        focus_slots: panes.keys,
-        mouse_targets: panes.map { |name, rect| mouse_target(name, rect) }
-      )
+    # Tab stops after the draw: an explicit focus_ring keeps its order and
+    # members (those with a pane); otherwise every focusable pane, in pane order.
+    def layout_focus_slots(panes)
+      return self.class.focus_ring_slots.select { |name| panes.key?(name) } if self.class.explicit_focus_ring?
+
+      panes.keys.select { |name| focusable_slot?(name) }
+    end
+
+    # A slot the app declares: `slot`, a focus_ring entry, or a method of its own
+    # controller classes. Charming's known_slot? takes any method, Kernel's too:
+    # a layout-only pane named :format or :sleep was called as a component.
+    def app_slot?(name)
+      return true if self.class.slot_definitions.key?(name) || self.class.focus_ring_slots.include?(name)
+      return false unless respond_to?(name, true)
+
+      owner = method(name).owner
+      owner.is_a?(Class) && owner < Charming::Controller
+    end
+
+    # Component-less slots (an explicit focus_ring entry the shell handles) stay focusable.
+    def focusable_slot?(name)
+      component = component_for(name)
+      !component.respond_to?(:focusable?) || component.focusable?
+    end
+
+    # While a pushed focus scope (modal, palette, dropdown) is open the mouse
+    # belongs to it, like the keyboard: its current slot gets a full-screen
+    # target after the panes, so Charming's hit-testing (rfind) picks it over
+    # the panes underneath, and its component receives screen coordinates. The
+    # panes of the scope's own slots go on top again: as in Charming, a click
+    # there focuses that slot and arrives pane-local. When the current slot has
+    # a pane of its own (a dialog of Buttons), the full-screen target is
+    # BACKDROP, a name with no component: Charming drops those clicks, so a
+    # click beside the buttons presses none and reaches nothing underneath.
+    def overlay_slot
+      focus.current if focus.overlay?
     end
 
     def screen_area

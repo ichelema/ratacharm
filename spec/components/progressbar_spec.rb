@@ -1,0 +1,132 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "ratacharm/components/progressbar"
+
+RSpec.describe Ratacharm::Components::Progressbar do
+  let(:gradient) { ["#ff0000", "#0000ff"] }
+
+  # Foreground colors of row 0 after drawing on *area* (default: the whole screen).
+  def foregrounds(component, xs, width:, area: nil)
+    headless(width, 1) do
+      RatatuiRuby.draw { |frame| component.draw(Ratacharm::ClippedFrame.new(frame), area || frame.area) }
+      xs.map { |x| RatatuiRuby.get_cell_at(x, 0).fg }
+    end
+  end
+
+  it "takes Charming's keywords and defaults" do
+    bar = described_class.new(total: 10)
+
+    expect([bar.total, bar.current, bar.complete, bar.incomplete, bar.bar_format, bar.label])
+      .to eq([10, 0, "=", " ", :classic, nil])
+    expect(described_class.new(total: -3).total).to eq(0)
+    expect(described_class.new(total: "7", complete: :x, bar_format: "fancy"))
+      .to have_attributes(total: 7, complete: "x", bar_format: :fancy)
+  end
+
+  it "counts like Charming's Progressbar: tick, update, complete!, percent, each returning self" do
+    ours = described_class.new(total: 5)
+    theirs = Charming::Components::Progressbar.new(total: 5)
+
+    [[:tick], [:tick, 3], [:update, 9], [:update, -2], [:update, 2.7], [:complete!]].each do |call|
+      expect(ours.public_send(*call)).to equal(ours)
+      theirs.public_send(*call)
+      expect([ours.current, ours.percent]).to eq([theirs.current, theirs.percent])
+    end
+    expect(described_class.new(total: 3).update(2).percent).to eq(67)
+  end
+
+  it "rounds percent exactly like Charming at every count, and labels the line with it" do
+    counts = (1..100).flat_map { |total| (0..total).map { |done| [done, total] } }
+    mismatches = counts.reject do |done, total|
+      described_class.new(total: total).update(done).percent ==
+        Charming::Components::Progressbar.new(total: total).update(done).percent
+    end
+
+    expect(mismatches).to be_empty
+    expect(screen_text(described_class.new(total: 40).update(23), width: 9, height: 1)).to eq(" 58% ==  \n")
+  end
+
+  it "has Charming's accessors, current= clamped to 0..total" do
+    bar = described_class.new(total: 4)
+    bar.current = 9
+    bar.complete = "#"
+    bar.incomplete = "."
+    bar.bar_format = :fancy
+    bar.label = "x"
+
+    expect(bar).to have_attributes(current: 4, complete: "#", incomplete: ".", bar_format: :fancy, label: "x")
+    expect(screen_text(bar.update(2), width: 6, height: 1)).to eq("x ##..\n")
+  end
+
+  it "draws Charming's glyphs, the label left of the line" do
+    expect(screen_text(described_class.new(total: 4, label: "copy").update(2), width: 13, height: 1)).to eq("copy ====    \n")
+    expect(screen_text(described_class.new(total: 4).update(2), width: 13, height: 1)).to eq(" 50% ====    \n")
+  end
+
+  it "keeps Gauge's progress API" do
+    bar = described_class.new(total: 10)
+    bar.progress(Charming::Events::TaskProgressEvent.new(name: :copy, current: 3, total: 4))
+
+    expect([bar.current, bar.total, bar.percent]).to eq([3, 4, 75])
+  end
+
+  describe "gradient" do
+    it "colors each filled cell along the full line, so cells keep their color as the bar fills" do
+      bar = described_class.new(total: 4, label: "", gradient: gradient).update(2)
+      sweep = Charming::UI::Gradient.steps(*gradient, 8) # 9 columns minus the space after the empty label
+
+      expect(foregrounds(bar, 1..8, width: 9)).to eq(sweep.first(4) + [:dark_gray] * 4)
+      expect(screen_text(bar, width: 9, height: 1)).to eq(" ====    \n")
+
+      bar.complete!
+      expect(foregrounds(bar, 1..8, width: 9)).to eq(sweep)
+    end
+
+    it "starts after the label, ratatui's default percentage included" do
+      sweep = Charming::UI::Gradient.steps(*gradient, 8)
+
+      labelled = described_class.new(total: 2, label: "ab", gradient: gradient).update(1)
+      expect(foregrounds(labelled, 3..6, width: 11)).to eq(sweep.first(4))
+
+      unlabelled = described_class.new(total: 2, gradient: gradient).update(1)
+      expect(foregrounds(unlabelled, 5..8, width: 13)).to eq(sweep.first(4))
+    end
+
+    it "measures the label as ratatui draws it: control characters skipped, numbers and spans as text" do
+      sweep = Charming::UI::Gradient.steps(*gradient, 7) # 10 columns minus a 2-column label and the space
+
+      ["a\nb", "a\tb", 42, RatatuiRuby::Text::Span.new(content: "ab")].each do |label|
+        bar = described_class.new(total: 1, label: label, gradient: gradient).complete!
+        expect(foregrounds(bar, 2..9, width: 10)).to eq([nil] + sweep), "label #{label.inspect}"
+      end
+    end
+
+    it "sweeps from the first to the last color whatever the gradient's length, like Charming" do
+      three = described_class.new(total: 1, label: "", gradient: ["#ff0000", "#00ff00", "#0000ff"]).complete!
+      expect(foregrounds(three, 1..8, width: 9)).to eq(Charming::UI::Gradient.steps("#ff0000", "#0000ff", 8))
+
+      one = described_class.new(total: 1, label: "", gradient: ["#ff0000"]).complete!
+      expect(foregrounds(one, 1..8, width: 9)).to eq(["#ff0000"] * 8)
+    end
+
+    it "follows the gauge onto the visible part of a pane wider than the screen" do
+      bar = described_class.new(total: 2, label: "", gradient: gradient).update(1)
+      wide = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 20, height: 1)
+
+      # ClippedFrame draws the gauge on the 9 visible columns: 8 of line, 4 filled
+      expect(foregrounds(bar, 1..8, width: 9, area: wide))
+        .to eq(Charming::UI::Gradient.steps(*gradient, 8).first(4) + [:dark_gray] * 4)
+    end
+
+    it "paints nothing outside the pane, on tiny or label-only areas" do
+      bar = described_class.new(total: 2, gradient: gradient).complete!
+
+      expect(screen_text(bar, width: 0, height: 0)).to eq("")
+      expect(screen_text(bar, width: 1, height: 1)).to eq("1\n")
+      expect(screen_text(bar, width: 5, height: 1)).to eq("100% \n")
+      empty_pane = RatatuiRuby::Layout::Rect.new(x: 0, y: 1, width: 6, height: 0)
+      expect(draw_text(width: 6, height: 2) { |frame, _area| bar.draw(frame, empty_pane) }).to eq("      \n      \n")
+    end
+  end
+end

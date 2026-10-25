@@ -3,17 +3,9 @@
 require "__APP_SNAKE__"
 
 RSpec.describe __APP_CLASS__::__RESOURCE_MODULE__::ShowView do
-  describe "#draw" do
-    it "renders the state title into the frame" do
-      rendered = []
-      frame = Struct.new(:calls) do
-        def render_widget(widget, _area) = calls << widget
-      end.new(rendered)
-      area = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 40, height: 10)
+  it "draws the state title" do
+    view = described_class.new(__SCREEN_NAME__: double(title: "__TITLE__"))
 
-      described_class.new(__SCREEN_NAME__: double(title: "__TITLE__")).draw(frame, area)
-
-      expect(rendered.first.text).to eq("__TITLE__")
-    end
+    expect(screen_text(view, width: 40, height: 5)).to include("__TITLE__")
   end
 end

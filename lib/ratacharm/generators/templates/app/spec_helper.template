@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+__ENV_SETUP__require "__APP_SNAKE__"
+require "ratacharm/test_helper"
+
+RSpec.configure do |config|
+  config.include Ratacharm::TestHelper
+end
+__DATABASE_SPEC_SETUP__

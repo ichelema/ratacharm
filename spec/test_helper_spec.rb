@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+
+module TestHelperSpec
+  class CountView < Ratacharm::View
+    def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "marks=#{marks}"), area)
+  end
+
+  class SizeView < Ratacharm::View
+    def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{area.width}x#{area.height}"), area)
+  end
+
+  class HomeController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    key "x", :mark
+    key "ctrl+backslash", :mark
+    key "ctrl+square_close", :mark
+
+    def show = draw(CountView.new(marks: @marks.to_i))
+
+    def mark
+      @marks = @marks.to_i + 1
+      show
+    end
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
+RSpec.describe Ratacharm::TestHelper do
+  def data(event) = [event.type, event.data]
+
+  it "builds keystrokes with Charming's key names and modifiers" do
+    expect(data(keystroke("j"))).to eq(["key", {code: "j", modifiers: []}])
+    expect(data(keystroke("ctrl+p"))).to eq(["key", {code: "p", modifiers: ["ctrl"]}])
+    expect(data(keystroke("Control+Alt+x"))).to eq(["key", {code: "x", modifiers: %w[ctrl alt]}])
+    expect(data(keystroke("escape"))).to eq(["key", {code: "esc", modifiers: []}])
+    expect(data(keystroke("space"))).to eq(["key", {code: " ", modifiers: []}])
+    expect(data(keystroke("shift+tab"))).to eq(["key", {code: "back_tab", modifiers: ["shift"]}])
+    expect(data(keystroke("+"))).to eq(["key", {code: "+", modifiers: []}])
+    expect(data(keystroke("ctrl++"))).to eq(["key", {code: "+", modifiers: ["ctrl"]}])
+  end
+
+  it "injects Charming's names for ctrl+\\ and ctrl+], so their bindings fire" do
+    frames = run_app(TestHelperSpec::Application.new, keystroke("ctrl+backslash"), keystroke("ctrl+square_close"), width: 10, height: 1)
+
+    expect(frames.last).to eq("marks=2   \n")
+  end
+
+  it "builds Charming key events for the + key too" do
+    expect(key_event("+")).to have_attributes(key: :+, char: "+", ctrl: false)
+    expect(key_event("ctrl++")).to have_attributes(key: :+, char: "+", ctrl: true)
+    expect(key_event("ctrl+p")).to have_attributes(key: :p, ctrl: true)
+  end
+
+  it "types text one keystroke per character" do
+    expect(type("a b").map { |event| event.data[:code] }).to eq(["a", " ", "b"])
+  end
+
+  it "builds mouse, paste, and resize events" do
+    expect(data(click(1, 2))).to eq(["mouse", {kind: "down", button: "left", x: 1, y: 2, modifiers: []}])
+    expect(data(release(1, 2, button: :right))).to eq(["mouse", {kind: "up", button: "right", x: 1, y: 2, modifiers: []}])
+    expect(data(drag(3, 4))).to eq(["mouse", {kind: "drag", button: "left", x: 3, y: 4, modifiers: []}])
+    expect(data(scroll(0, 0, :up))).to eq(["mouse", {kind: "scroll_up", button: "none", x: 0, y: 0, modifiers: []}])
+    expect(data(paste("hi"))).to eq(["paste", {content: "hi"}])
+    expect(data(resize(10, 5))).to eq(["resize", {width: 10, height: 5}])
+  end
+
+  it "draws arbitrary widgets headless" do
+    text = draw_text(width: 8, height: 2) { |frame, area| frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "hey"), area) }
+
+    expect(text).to eq("hey     \n        \n")
+  end
+
+  it "runs the app on the given events only, not on events a crashed run left queued" do
+    RatatuiRuby.inject_test_event("key", {code: "x", modifiers: []})
+
+    expect(run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1).last).to eq("marks=1   \n")
+  end
+
+  it "restores the terminal even when the block raises" do
+    expect { draw_text { raise "boom" } }.to raise_error("boom")
+    expect(RatatuiRuby.terminal_active?).to be_falsy
+  end
+
+  it "keeps render_text/render_match working on string bodies (ANSI stripped)" do
+    response = Charming::Response.render("\e[1mbold\e[0m text")
+
+    expect(response).to render_text("bold text")
+    expect(response).to render_match(/bold\s+text/)
+    expect(response).not_to render_text("missing")
+  end
+
+  it "draws Ratacharm bodies at the matchers' width:/height:, 80x24 by default" do
+    response = Charming::Response.render(TestHelperSpec::SizeView.new)
+
+    expect(response).to render_text("20x3", width: 20, height: 3)
+    expect(response).to render_match(/\A20x3 /, width: 20, height: 3)
+    expect(response).to render_text("80x24").and render_match(/\A80x24 /)
+  end
+
+  it "reports the drawn body on a failed render_text or render_match" do
+    response = Charming::Response.render(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "shown"), frame.area) })
+
+    [render_text("absent", width: 10, height: 1), render_match(/absent/, width: 10, height: 1)].each do |matcher|
+      expect(matcher.matches?(response)).to be false
+      expect(matcher.failure_message).to include("shown")
+    end
+  end
+end

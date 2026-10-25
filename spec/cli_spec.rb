@@ -1,0 +1,107 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "ratacharm/cli"
+require "stringio"
+require "tmpdir"
+
+RSpec.describe Ratacharm::CLI do
+  around do |example|
+    Dir.mktmpdir("ratacharm-cli") { |dir| @tmp = dir and example.run }
+  end
+
+  let(:out) { StringIO.new }
+  let(:err) { StringIO.new }
+
+  def cli(*argv, pwd: @tmp) = described_class.new(out: out, err: err, pwd: pwd).call(argv)
+
+  def app = File.join(@tmp, "demo")
+
+  def read(path) = File.read(File.join(app, path))
+
+  it "creates a Ratacharm app with new" do
+    expect(cli("new", "demo")).to eq(0)
+
+    expect(read("exe/demo")).to include("Ratacharm.run(Demo::Application.new)")
+  end
+
+  it "rejects new without a name or with extra arguments" do
+    expect(cli("new")).to eq(1)
+    expect(cli("new", "demo", "extra")).to eq(1)
+    expect(err.string).to include("Usage: ratacharm new NAME")
+  end
+
+  it "uses the Ratacharm generators for the view layer" do
+    cli("new", "demo")
+
+    expect(cli("generate", "component", "counter", pwd: app)).to eq(0)
+    expect(cli("g", "screen", "home", pwd: app)).to eq(0)
+    expect(cli("g", "view", "home", "edit", pwd: app)).to eq(0)
+    expect(cli("g", "controller", "settings", pwd: app)).to eq(0)
+
+    expect(read("app/components/counter_component.rb")).to include("Ratacharm::Component")
+    expect(read("app/views/home/show_view.rb")).to include("Ratacharm::View")
+    expect(read("app/views/home/edit_view.rb")).to include("Ratacharm::View")
+    expect(read("app/controllers/settings_controller.rb")).to include("draw Settings::ShowView.new")
+  end
+
+  it "refuses to overwrite a generated file unless --force" do
+    cli("new", "demo")
+    cli("g", "component", "counter", pwd: app)
+
+    expect(cli("g", "component", "counter", pwd: app)).to eq(1)
+    expect(err.string).to include("File already exists")
+    expect(cli("g", "component", "counter", "--force", pwd: app)).to eq(0)
+  end
+
+  it "delegates models and migrations to Charming" do
+    cli("new", "demo", "--database", "sqlite3")
+
+    expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
+    expect(cli("generate", "migration", "add_done_to_tasks", pwd: app)).to eq(0)
+    expect(Dir[File.join(app, "db/migrate/*_create_tasks.rb")]).not_to be_empty
+    expect(Dir[File.join(app, "db/migrate/*_add_done_to_tasks.rb")]).not_to be_empty
+  end
+
+  it "installs the database into an existing Ratacharm app" do
+    cli("new", "demo")
+
+    expect(cli("db:install", "sqlite3", pwd: app)).to eq(0)
+    expect(read("demo.gemspec")).to include('spec.add_dependency "activerecord"')
+      .and include('spec.add_dependency "sqlite3"')
+    expect(read("lib/demo.rb")).to include('require_relative "../config/database"')
+      .and include('File.expand_path("../app/models", __dir__)')
+  end
+
+  it "generates the sidebar layout chrome once, without a focus ring" do
+    cli("new", "demo")
+
+    expect(cli("generate", "layout", pwd: app)).to eq(0)
+    expect(read("app/views/layouts/application_layout.rb")).to include("class ApplicationLayout < Ratacharm::Layout")
+    controller = read("app/controllers/application_controller.rb")
+    expect(controller).to include("layout Layouts::ApplicationLayout", "on_select :sidebar, :go_to")
+    expect(controller).not_to include("focus_ring", "Charming::Shell")
+    expect(read("lib/demo/application.rb")).to include("default_theme :phosphor")
+
+    expect(cli("generate", "layout", pwd: app)).to eq(0)
+    expect(read("app/controllers/application_controller.rb")).to eq(controller)
+    expect(out.string).to include("identical app/views/layouts/application_layout.rb")
+
+    expect(cli("generate", "layout", "--style", "tabs", pwd: app)).to eq(1)
+    expect(err.string).to include("Unknown layout style")
+  end
+
+  it "prints its usage for unknown commands" do
+    expect(cli("bogus")).to eq(1)
+    expect(err.string).to include("ratacharm new NAME")
+  end
+
+  it "names itself in the usage errors Charming raises" do
+    cli("new", "demo")
+
+    expect(cli("generate", "screen", "extra", "arg", pwd: app)).to eq(1)
+    expect(cli("generate", pwd: app)).to eq(1)
+    expect(err.string).to include("Usage: ratacharm generate screen NAME", "Usage: ratacharm generate TYPE")
+    expect(err.string).not_to include("Usage: charming")
+  end
+end

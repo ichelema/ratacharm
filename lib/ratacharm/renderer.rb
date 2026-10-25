@@ -3,21 +3,78 @@
 module Ratacharm
   # Renderer for Charming's Runtime: instead of diffing strings onto a terminal,
   # hands the response body to RatatuiRuby's draw. Bodies can be:
-  # - a callable (lambda/Ratacharm::View) receiving the RatatuiRuby frame
+  # - a callable (lambda/Ratacharm::View) receiving the frame
   # - any object responding to #draw(frame, area)
-  # - a plain string (Charming's welcome/error screens) → Paragraph fallback
+  # - a string (Charming's welcome/error screens, string views) → its ANSI styling
+  #   converted to ratatui spans, so it shows colors instead of escape codes
+  # Views draw on a ClippedFrame, never on the raw RatatuiRuby frame.
   class Renderer
     def render(body)
       if body.respond_to?(:call)
-        RatatuiRuby.draw { |frame| body.call(frame) }
+        RatatuiRuby.draw { |frame| body.call(ClippedFrame.new(frame)) }
       elsif body.respond_to?(:draw)
-        RatatuiRuby.draw { |frame| body.draw(frame, frame.area) }
+        RatatuiRuby.draw { |frame| body.draw(ClippedFrame.new(frame), frame.area) }
       else
-        RatatuiRuby.draw(RatatuiRuby::Widgets::Paragraph.new(text: body.to_s))
+        RatatuiRuby.draw(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)))
       end
     end
 
     # Repaints are unconditional in ratatui's buffers; nothing to invalidate.
     def invalidate = nil
+  end
+
+  # RatatuiRuby's Frame with every widget area clipped to the buffer. ratatui's
+  # Clear panics on cells outside the buffer — an unrescuable Ruby `fatal` that
+  # kills the app — e.g. a dropdown opening below the last row of a short
+  # terminal. Rects may even start off-screen or at negative coordinates here;
+  # only the visible part reaches ratatui. Same interface as RatatuiRuby::Frame.
+  class ClippedFrame
+    # ratatui asserts 0 <= ratio <= 1 for these and panics the same way, so a
+    # stray ratio (rounding, a task overshooting its total, 0/0) is clamped.
+    GAUGES = [RatatuiRuby::Widgets::Gauge, RatatuiRuby::Widgets::LineGauge].freeze
+
+    def initialize(frame)
+      @frame = frame
+    end
+
+    def area
+      @frame.area
+    end
+
+    # A Ratacharm component or view draws itself: ratatui skips unknown objects silently.
+    def render_widget(widget, rect)
+      return widget.draw(self, rect) if widget.respond_to?(:draw)
+
+      visible = clip(rect)
+      @frame.render_widget(safe(widget), visible) if visible
+    end
+
+    def render_stateful_widget(widget, rect, state)
+      visible = clip(rect)
+      @frame.render_stateful_widget(widget, visible, state) if visible
+    end
+
+    def set_cursor_position(x, y)
+      @frame.set_cursor_position(x, y) if area.contains?(x, y)
+    end
+
+    private
+
+    # Rect#intersection keeps a negative size (`area.width - 4` on a narrow
+    # terminal) as is, and ratatui raises RangeError on it.
+    def clip(rect)
+      visible = rect.intersection(area)
+      visible unless visible.nil? || visible.width <= 0 || visible.height <= 0
+    end
+
+    def safe(widget)
+      return widget unless GAUGES.any? { |gauge| widget.is_a?(gauge) }
+
+      ratio = widget.ratio
+      return widget.with(ratio: 0.0) if ratio.nan? # before between?, which raises on NaN
+      return widget if ratio.between?(0.0, 1.0)
+
+      widget.with(ratio: ratio.clamp(0.0, 1.0))
+    end
   end
 end

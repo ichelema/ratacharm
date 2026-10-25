@@ -2,32 +2,54 @@
 
 module Ratacharm
   module Components
-    # Tab bar: left/right (or h/l) switch tabs, a click on a title selects it.
-    # Both return Result.handled — the controller reads `selected_index`/
-    # `selected_title` on the next show (auto_render repaints).
+    # Tab bar, the twin of Charming's TabBar: left/right (or h/l, off with
+    # `keymap: nil`) switch tabs, home/end jump, a click on a title selects
+    # it — all Result.handled, so the controller reads
+    # `selected_index`/`selected_title` on the next show (auto_render
+    # repaints). Enter → Result.selected(selected_index), which needs an
+    # `on_select :tabs, :action` while the bar is on the focus ring.
+    # Refresh the titles with `titles=`: styled Lines/Spans draw as they are,
+    # anything else as its to_s (Symbols too, as in Charming).
     #
     # Divider and paddings are pinned so the mouse hit-test geometry matches
-    # what ratatui draws: " title " segments joined by a 1-char divider.
+    # what ratatui draws: " title " segments joined by the separator (default
+    # DIVIDER). When the titles overflow the pane, the bar scrolls to keep the
+    # selected one in view.
     class Tabs < Component
       DIVIDER = "|"
       PADDING = 1
+      VIM_KEYS = {h: :left, l: :right}.freeze
+      STYLED = [RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
 
-      def initialize(titles:, selected_index: 0, **assigns)
+      def initialize(titles:, selected_index: 0, separator: DIVIDER, keymap: :vim, **assigns)
         super(**assigns)
-        @titles = titles
-        @selected_index = titles.empty? ? nil : selected_index.clamp(0, titles.length - 1)
+        @selected_index = selected_index
+        @separator = separator
+        @keymap = keymap
+        @first = 0
+        self.titles = titles
       end
 
       attr_reader :titles, :selected_index
+
+      def titles=(titles)
+        @titles = titles
+        @selected_index = titles.empty? ? nil : (selected_index || 0).clamp(0, titles.length - 1)
+      end
 
       def selected_title
         selected_index && titles[selected_index]
       end
 
       def handle_key(event)
-        case Charming.key_of(event)
-        when :left, :h then move(-1)
-        when :right, :l then move(+1)
+        key = Charming.key_of(event)
+        key = VIM_KEYS.fetch(key, key) if @keymap == :vim
+        case key
+        when :left then move(-1)
+        when :right then move(+1)
+        when :home then move(-titles.length)
+        when :end then move(+titles.length)
+        when :enter then selected_index && Result.selected(selected_index)
         end
       end
 
@@ -42,11 +64,13 @@ module Ratacharm
       end
 
       def draw(frame, area)
+        @first = first_visible(area.width)
         frame.render_widget(
           RatatuiRuby::Widgets::Tabs.new(
-            titles: titles, selected_index: selected_index || 0,
-            divider: DIVIDER, padding_left: PADDING, padding_right: PADDING,
-            **focus_kwargs(:highlight_style)
+            titles: titles.drop(@first).map { |title| drawn(title) },
+            selected_index: (selected_index || 0) - @first,
+            divider: drawn(@separator), padding_left: PADDING, padding_right: PADDING,
+            **selection_kwargs(:highlight_style)
           ),
           area
         )
@@ -61,17 +85,52 @@ module Ratacharm
         Result.handled
       end
 
-      # Walks the rendered segments (" title " + divider) to find which title
-      # covers pane-local column x; nil on dividers and past the last tab.
+      # First title drawn. ratatui's Tabs cuts off what does not fit and never
+      # scrolls: keep the last window while the selected title fits in it,
+      # scroll just enough to show it otherwise, and scroll back when the
+      # titles after the window leave room.
+      def first_visible(width)
+        return 0 unless selected_index
+
+        first = [@first, selected_index].min
+        first -= 1 while first.positive? && segments_width(first - 1, titles.length - 1) <= width
+        first += 1 while first < selected_index && segments_width(first, selected_index) > width
+        first
+      end
+
+      # Display width of titles[from..to] as drawn: padded titles joined by the separator.
+      def segments_width(from, to)
+        titles[from..to].sum { |title| text_width(title) + PADDING * 2 } + text_width(@separator) * (to - from)
+      end
+
+      # Walks the drawn segments (" title " + separator) from the first drawn
+      # title to find which one covers pane-local column x; nil on separators
+      # and past the last tab.
       def title_index_at(x)
         cursor = 0
-        titles.each_with_index do |title, index|
-          width = title.length + PADDING * 2
+        (@first...titles.length).each do |index|
+          width = text_width(titles[index]) + PADDING * 2
           return index if x >= cursor && x < cursor + width
 
-          cursor += width + DIVIDER.length
+          cursor += width + text_width(@separator)
         end
         nil
+      end
+
+      # A title or the separator as handed to ratatui: styled Lines/Spans as
+      # they are, anything else as its to_s (RatatuiRuby draws only Strings,
+      # Lines and Spans) with tabs expanded (ratatui drops "\t").
+      def drawn(text)
+        return text if STYLED.include?(text.class)
+
+        text = text.to_s
+        text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
+      end
+
+      # Display columns (wide characters count 2) of a title or the separator, as drawn.
+      def text_width(text)
+        text = drawn(text)
+        text.is_a?(String) ? RatatuiRuby::Text.width(text) : text.width
       end
     end
   end
