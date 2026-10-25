@@ -53,6 +53,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       sezione "Review finale"
 - [x] Merge della copia di lavoro nel repo (2026-10-25): suite 981 esempi, 0 fallimenti
       (anche con `NO_COLOR=1` e con `LANG=C LC_ALL=C`), standardrb pulito; commit
+- [x] Review avversaria della fase di fix (revisore + verificatore): 5 finding, tutti
+      corretti; suite 986 esempi, 0 fallimenti (anche con `NO_COLOR=1` e con
+      `LANG=C LC_ALL=C`); esito in [memory/bug.md](memory/bug.md), sezione "Review della
+      fase di fix"
 
 ## Stato del codice
 
@@ -69,7 +73,10 @@ Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear
   solo per Quick start, sospensione (CORE-05) ed esempi singoli;
 - Windows: percorsi solo Windows (resize, audio, AltGr) e patch con la PR #26 di Charming,
   perché manca un host Windows;
-- performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe).
+- performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
+- testo letto in locale C che arriva a ratatui senza `Ansi.utf8` in TextInput, Spinner,
+  Progressbar, Stopwatch e Timer (Charming lo mostra): elenco in [memory/bug.md](memory/bug.md),
+  sezione "Review della fase di fix".
 
 ## Comandi
 

@@ -106,6 +106,15 @@ module LayoutSpec
     theme :nord, built_in: "nord"
     routes { root "home#show" }
   end
+
+  # A screen previewing another theme: its view pins its own `theme:`.
+  class PreviewView < Ratacharm::View
+    def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "x", style: theme_style(:text)), area.with(width: 1, height: 1))
+  end
+
+  class PreviewController < BaseController
+    def show = draw(PreviewView.new(theme: Charming::UI::Theme.load_builtin("catppuccin-mocha")))
+  end
 end
 
 RSpec.describe Ratacharm::Layout do
@@ -155,6 +164,21 @@ RSpec.describe Ratacharm::Layout do
 
     expect([body.theme, body.content.theme]).to all(equal(nord))
     expect([themed.component_for(:sidebar).theme, themed.component_for(:tag).theme]).to all(equal(nord))
+  end
+
+  # Charming's layout_assigns end with the controller's theme.
+  it "paints the chrome with the app theme under a view that pins its own, which keeps it" do
+    app = LayoutSpec::ThemedApplication.new
+    body = build_controller(LayoutSpec::PreviewController, app: app).dispatch(:show).body
+    background = ->(theme) { Ratacharm::Theme.style(theme, :text).bg }
+
+    cells = headless(20, 2) do
+      Ratacharm::Renderer.new.render(body)
+      [RatatuiRuby.get_cell_at(19, 1).bg, RatatuiRuby.get_cell_at(6, 0).bg] # an empty cell, the view's widget
+    end
+
+    expect(cells).to eq([background.call(app.class.themes[:nord]), background.call(body.content.theme)])
+    expect(background.call(body.content.theme)).not_to eq(background.call(app.class.themes[:nord]))
   end
 
   it "gives the layout Charming's layout assigns" do

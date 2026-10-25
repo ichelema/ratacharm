@@ -157,15 +157,15 @@ module Ratacharm
         case label
         when RatatuiRuby::Text::Line then label.push_span(RatatuiRuby::Text::Span.new(content: arrow))
         when RatatuiRuby::Text::Span then RatatuiRuby::Text::Line.new(spans: [label, RatatuiRuby::Text::Span.new(content: arrow)])
-        else "#{label}#{arrow}"
+        else "#{Ansi.utf8(label.to_s)}#{arrow}"
         end
       end
 
-      # ratatui's List takes only text: any other label goes through to_s, as
-      # on the field; styled labels draw as they are.
+      # ratatui's List takes only text: any other label goes through to_s,
+      # read as UTF-8 (Ansi.utf8), as on the field; styled labels draw as they are.
       def option_text(option)
         label = @label.call(option)
-        List::STYLED.include?(label.class) ? label : label.to_s
+        List::STYLED.include?(label.class) ? label : Ansi.utf8(label.to_s)
       end
     end
   end

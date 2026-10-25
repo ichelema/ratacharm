@@ -119,11 +119,12 @@ module Ratacharm
 
       # A title or the separator as handed to ratatui: styled Lines/Spans as
       # they are, anything else as its to_s (RatatuiRuby draws only Strings,
-      # Lines and Spans) with tabs expanded (ratatui drops "\t").
+      # Lines and Spans) read as UTF-8 (Ansi.utf8), with tabs expanded
+      # (ratatui drops "\t").
       def drawn(text)
         return text if STYLED.include?(text.class)
 
-        text = text.to_s
+        text = Ansi.utf8(text.to_s)
         text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
       end
 

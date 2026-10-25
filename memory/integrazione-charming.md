@@ -123,6 +123,8 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
 26. **DSL `layout`.** `render_with_layout` di Charming avvolge solo i body a stringa: `draw`
     lo saltava. `ControllerHelpers#compose` avvolge la view in un `Ratacharm::Layout` con
     gli stessi assign di `layout_assigns` (view + `content`, `screen`, `controller`).
+    Il `theme` della view resta fuori: `layout_assigns` di Charming chiude il merge con
+    `theme: theme`, quindi il layout dipinge con il tema dell'app (FR-04).
     Non usare il nome `layout_assigns` nei mixin: è un metodo privato di Charming con 2
     argomenti. `component_for` è pubblico in `Charming::Controller`. Con un
     `Ratacharm::Layout`, il `render` di Charming (anche il `render("")` implicito) restava

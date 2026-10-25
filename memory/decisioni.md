@@ -32,12 +32,14 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
    `ControllerHelpers#compose` avvolge la view in `self.class.layout` quando è una sottoclasse
    di `Ratacharm::Layout`.
    - Il layout riceve gli assign di Charming: quelli della view, `content` (la view),
-     `screen`, `controller`. Un pane del layout con il nome di uno slot del controller
-     riceve il componente come assign: focus e tema arrivano anche a lui. Il componente
-     vince su un assign della view con lo stesso nome (GE-01: `generate screen sidebar`
-     disegna `ShowView.new(sidebar: sidebar_state)`). `panes` e `content_area` del layout
-     possono leggere gli slot (il layout di prova li riceve pigri). Gli slot senza pane
-     del layout non sono assign: il layout li legge con `controller.component_for`.
+     `screen`, `controller`. Il `theme` della view non passa al layout: il layout
+     dipinge con il tema dell'app, come in Charming (FR-04). Un pane del layout con il
+     nome di uno slot del controller riceve il componente come assign: focus e tema
+     arrivano anche a lui. Il componente vince su un assign della view con lo stesso
+     nome (GE-01: `generate screen sidebar` disegna `ShowView.new(sidebar:
+     sidebar_state)`). `panes` e `content_area` del layout possono leggere gli slot (il
+     layout di prova li riceve pigri). Gli slot senza pane del layout non sono assign:
+     il layout li legge con `controller.component_for`.
    - `Layout#draw` disegna la view in `content_area(area)`; `Layout#panes` sposta lì i pane
      della view. Le sottoclassi disegnano la cornice e chiamano `super`.
    - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `compose`, non `draw`.

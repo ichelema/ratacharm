@@ -34,7 +34,9 @@ module Ratacharm
       return view unless layout && view.respond_to?(:assigns)
 
       sync_view(view) # the content view's own theme
-      assigns = {**view.assigns, content: view, screen: screen, controller: self}
+      # A view's own theme stays its own: the layout keeps the app theme, as
+      # Charming's layout_assigns end with the controller's theme.
+      assigns = {**view.assigns.except(:theme), content: view, screen: screen, controller: self}
       components = layout_slots(layout.new(**assigns)).to_h { |name| [name, component_for(name)] }
       layout.new(**assigns, **components.reject { |name, component| component.nil? && assigns.key?(name) })
     end

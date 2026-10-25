@@ -193,3 +193,35 @@ riga che ratatui non mostra insieme alla selezione (CD-05, commento ponytail in
 `render_match` non fanno lo scrub (parità con i matcher di Charming); click destro o
 centrale su un suggerimento di Autocomplete o su un'opzione di Select la sceglie; nomi di
 schermata come `initialize_copy` o `active_record` ancora accettati.
+
+## Review della fase di fix (revisore + verificatore, 2026-10-25)
+
+Review avversaria mirata sul commit bf1967b: un revisore su tutto il patch dei fix (62 file,
+interazioni tra i 5 gruppi, Viewport ANSI/render) e un verificatore che ha provato a
+confutare ogni finding. 5 finding, nessuno confutato, tutti `low`; ognuno corretto con una
+spec che fallisce sul codice vecchio. Repro e verdetti: scratchpad della sessione `d953ac91`
+(`review/findings.json`, `verify/verdicts.json`). Nessun difetto in: mouse degli overlay,
+DeferredSuspend/SafeRender, nomi di `keystroke`, Form negli esempi, nomi dei generatori.
+
+| ID | Bug | File | Stato |
+|---|---|---|---|
+| FR-01 | Badge con etichetta letta in locale C (US-ASCII con byte UTF-8): ArgumentError al draw; regressione di CD-08 (`expand_tabs` senza `Ansi.utf8`) | `components/badge.rb` | corretto |
+| FR-02 | Select con opzione letta in locale C: CompatibilityError sul campo chiuso (regressione di CI-03: freccia UTF-8 separata); la tendina sollevava già prima | `components/select.rb` | corretto (campo e tendina) |
+| FR-03 | Tabs con titolo letto in locale C: EncodingError di ratatui (preesistente) | `components/tabs.rb` | corretto |
+| FR-04 | il layout prendeva il `theme:` fissato dalla view: cornice con due temi; Charming dà al layout il tema del controller | `controller_helpers.rb` | corretto (`except(:theme)`) |
+| FR-05 | Viewport con contenuto Array: una String elemento cambiata sul posto non si vede con `wrap:` né con un `\n` aggiunto (cache con copia superficiale) | `components/viewport.rb` | corretto (copia anche delle String) |
+
+- FR-05, costo misurato su un log Array di 70k righe: ridisegno da 1,3 a 4,2 ms, frame con
+  append da 24 a 38 ms (prima della fase di fix: 10,4 e 45,3 ms).
+- Fonti in locale C (Ruby 4.0.7): `File.read`, `IO.popen` e backtick danno US-ASCII con byte
+  alti; `ENV`, `Dir.children` e `ARGV` danno BINARY. Su BINARY anche Charming solleva in
+  Badge, TabBar e Form::Select.
+
+Aperti, stessa causa di FR-01..03 (testo letto in locale C che arriva a ratatui senza
+`Ansi.utf8`), preesistenti, mentre Charming mostra lo stesso testo: TextInput solleva già
+alla costruzione (`text_input.rb:159-160`), Spinner perde l'etichetta (`spinner.rb:52`),
+Progressbar solleva EncodingError (`line_gauge.rb:34,45`), Stopwatch e Timer sollevano
+TypeError (`stopwatch.rb:45-46`, `timer.rb:43-45`). Parità, anche Charming solleva:
+Breadcrumbs, List, MultiSelectList, Table, Tree, Toast, Modal, EmptyState, TextArea,
+Autocomplete, HelpOverlay, StatusBar, Form::Select, Filepicker. Senza equivalente Charming:
+Gauge, Block, Button.
