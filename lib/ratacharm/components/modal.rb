@@ -69,14 +69,14 @@ module Ratacharm
 
       def draw(frame, area)
         width = [@width, area.width].min
-        text = RatatuiRuby::Widgets::Paragraph.new(text: message.to_s, wrap: true, alignment: :center)
+        text = RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(message.to_s), wrap: true, alignment: :center)
         # ponytail: RatatuiRuby's internal line counter (Paragraph#line_count wraps it but prints
         # an experimental-feature warning at exit); switch to line_count once it is stable.
         lines = RatatuiRuby._paragraph_line_count(text, [width - 2, 0].max)
         rect = centered(area, width, [@height || lines + CHROME, area.height].min)
         pad = (rect.height > CHROME) ? 1 : 0 # blank rows above and below, when there is room
         block = RatatuiRuby::Widgets::Block.new(
-          title: @title, borders: [:all], border_type: :rounded, padding: [0, 0, pad, pad],
+          title: Ansi.utf8(@title), borders: [:all], border_type: :rounded, padding: [0, 0, pad, pad],
           style: theme_style(:modal), border_style: theme_style(:border), title_style: theme_style(:title)
         )
         inner = block.inner(rect)
@@ -111,7 +111,7 @@ module Ratacharm
 
       def draw_help(frame, inner)
         frame.render_widget(
-          RatatuiRuby::Widgets::Paragraph.new(text: @help, alignment: :center, style: theme_style(:muted, {fg: :dark_gray})),
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@help), alignment: :center, style: theme_style(:muted, {fg: :dark_gray})),
           RatatuiRuby::Layout::Rect.new(x: inner.x, y: inner.y + inner.height - 1, width: inner.width, height: 1)
         )
       end

@@ -17,7 +17,7 @@ module Ratacharm
         label = @label.respond_to?(:call) ? @label.call : @label
         case label
         when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span, Array then label
-        else label.to_s
+        else Ansi.utf8(label.to_s)
         end
       end
 

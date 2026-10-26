@@ -139,6 +139,25 @@ RSpec.describe Ratacharm::Components::Modal do
       ])
     end
 
+    # ratatui refused such a message (TypeError), title or help; the old code never drew them.
+    it "draws a message, title and help read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      modal = described_class.new(message: read, title: "\xC3\xA9t\xC3\xA9".b, help: String.new("\xC3\xA7a va", encoding: Encoding::US_ASCII)) # ENV, File.binread
+
+      expect(rows(screen_text(modal, width: 50, height: 9))).to eq([
+        "",
+        "   ╭été───────────────────────────────────────╮",
+        "   │                                          │",
+        "   │                   café                   │",
+        "   │                                          │",
+        "   │                   ça va                  │",
+        "   │                                          │",
+        "   ╰──────────────────────────────────────────╯",
+        ""
+      ])
+      expect(modal.message).to be(read)
+    end
+
     it "wraps a long message and grows the box to fit it" do
       long = described_class.new(message: "Delete /home/user/projects/very/long/path/to/the/important/file.txt permanently?")
       screen = rows(screen_text(long, width: 50, height: 12))

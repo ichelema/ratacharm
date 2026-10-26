@@ -71,6 +71,13 @@ RSpec.describe Ratacharm::Components::Button do
       expect(screen_text(described_class.new(label: nil), width: 6, height: 1)).to eq("      \n")
     end
 
+    # ratatui refused such a label (TypeError).
+    it "draws a label read in a C locale or as bytes as UTF-8" do
+      read = described_class.new(label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+      expect(screen_text(read, width: 6, height: 1)).to eq("café  \n")
+      expect(screen_text(described_class.new(label: -> { "\xC3\xA9t\xC3\xA9".b }), width: 6, height: 1)).to eq("été   \n") # ENV, File.binread
+    end
+
     it "keeps ratatui text and its styling" do
       span = RatatuiRuby::Text::Span.new(content: "ok", style: RatatuiRuby::Style::Style.new(fg: :green))
       line = RatatuiRuby::Text::Line.new(spans: [span])

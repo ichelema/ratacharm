@@ -192,7 +192,7 @@ module Ratacharm
         label = RatatuiRuby::Text::Line.new(spans: [label]) if label.is_a?(RatatuiRuby::Text::Span)
         return label.with(spans: [RatatuiRuby::Text::Span.new(content: prefix), *label.spans]) if label.is_a?(RatatuiRuby::Text::Line)
 
-        text = prefix + label.to_s
+        text = prefix + Ansi.utf8(label.to_s)
         text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text # ratatui drops "\t"
       end
 

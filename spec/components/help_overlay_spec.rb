@@ -104,6 +104,15 @@ RSpec.describe Ratacharm::Components::HelpOverlay do
       ])
     end
 
+    # ratatui raised EncodingError (invalid byte sequence in UTF-8) on such a title or key.
+    it "draws a title, keys and descriptions read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+      help = described_class.new(bindings: {bytes => read}, title: read)
+
+      expect(rows(screen_text(help, width: 20, height: 3))).to eq(["╭café──────────────╮", "│ été  café        │", "╰──────────────────╯"])
+    end
+
     it "clears what is underneath it" do
       screen = draw_text(width: 50, height: 7) do |frame, area|
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["#" * 50] * 7).join("\n")), area)

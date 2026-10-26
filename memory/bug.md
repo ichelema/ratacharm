@@ -225,7 +225,17 @@ alla costruzione (`sanitize`), Spinner perdeva l'etichetta, Progressbar sollevav
 EncodingError (fix in `Gauge#label_text`, vale anche per Gauge e LineGauge), Stopwatch e
 Timer sollevavano TypeError (`Ansi.utf8` sul `render` di Charming).
 
-Limite (parità, anche Charming solleva su questo testo): Breadcrumbs, List,
-MultiSelectList, Table, Tree, Toast, Modal, EmptyState, TextArea, Autocomplete,
-HelpOverlay, StatusBar, Form::Select, Filepicker. Stessa causa e nessun equivalente
-Charming: Block, Button.
+Corretti con ICH-199 (2026-10-26), stessa causa, anche dove Charming solleva sullo stesso
+testo (decisione 3); ognuno con una spec che fallisce sul codice vecchio: Breadcrumbs, List
+(anche il filtro), MultiSelectList, Table (anche ordinamento e colonna per nome), Tree,
+Toast, Modal, EmptyState, TextArea, Autocomplete (anche il placeholder di TextInput),
+HelpOverlay, StatusBar (segmenti convertiti prima di Charming), Block, Button, Filepicker
+(con una root US-ASCII `Dir.children` dà BINARY i nomi non ASCII e `File.join` solleva) e
+Form::Select di Charming dentro Embed (patch `Utf8SelectValue`). `Ansi.utf8` transcodifica
+anche UTF-16 e UTF-32 (`Ansi.text`, Viewport) e restituisce invariato ciò che non è una
+String; `render_text` e `render_match` leggono come UTF-8 un body BINARY o US-ASCII.
+Restano fuori: Line, Span, Cell e Row di ratatui costruiti dall'app, gli altri campi del
+Form di Charming. Costo misurato su un log di 70k righe: con contenuto Array il frame con
+append passa da ~29 a ~31 ms (controllo della codifica di ogni riga, per l'UTF-16); con
+contenuto String e nel ridisegno nessuna differenza oltre il rumore. Il Viewport transcodifica
+subito solo l'UTF-16: i byte letti restano a `shown`, che legge solo le righe visibili.
