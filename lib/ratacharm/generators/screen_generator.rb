@@ -14,10 +14,12 @@ module Ratacharm
 
       # The view reads the state through an assign named after the screen
       # (`home.title` inside draw(frame, area)), so the name cannot be a public
-      # method of every object (display, hash...), a View method, private ones
+      # method of every object (display, hash..., and in a database app those
+      # ActiveSupport adds: presence, try), a View method, private ones
       # included (theme_style), a parameter of draw, nor a keyword (case, self).
       def initialize(name, args, **options)
         super
+        load_active_record
         method = self.name.snake_name.to_sym
         view_methods = Ratacharm::View::RESERVED + Ratacharm::View.instance_methods(false) + Ratacharm::View.private_instance_methods(false)
         reason =
@@ -30,6 +32,14 @@ module Ratacharm
       end
 
       private
+
+      # A database app runs with ActiveRecord loaded (config/database.rb), so
+      # the name check sees the methods it adds to every object.
+      def load_active_record
+        require "active_record" if File.exist?(File.join(destination, "config/database.rb"))
+      rescue LoadError
+        nil # run outside the app's bundle: check without them
+      end
 
       # The controller draws a Ratacharm view instead of rendering a string view.
       # The view lives under the resource module (Home::ShowView), so qualify it.

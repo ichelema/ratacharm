@@ -409,8 +409,9 @@ view module would hide a constant the generated code uses (`ratacharm`,
 `ratatui_ruby`, `charming`, `file`) or clash with the app's `VERSION`
 (`version`). `generate screen` also refuses names its view cannot read as an
 assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), methods every
-object has (`display`, `hash`), the `frame` and `area` parameters of `draw`, and
-Ruby keywords (`case`, `self`). The generated controller spec checks the
+object has (`display`, `hash`; in a `--database` app also those ActiveSupport
+adds, like `presence` and `try`), the `frame` and `area` parameters of `draw`,
+and Ruby keywords (`case`, `self`). The generated controller spec checks the
 screen's own view, without the layout's sidebar.
 
 ## Testing
