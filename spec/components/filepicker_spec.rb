@@ -144,6 +144,20 @@ RSpec.describe Ratacharm::Components::Filepicker do
     end
   end
 
+  # File.join raised Encoding::CompatibilityError (US-ASCII and BINARY) in the constructor: Dir.children returned BINARY names.
+  it "draws a non-ASCII root read in a C locale or as bytes as UTF-8, and selects paths with the same bytes" do
+    root = File.join(@root, "été")
+    FileUtils.mkdir_p(File.join(root, "café"))
+    File.write(File.join(root, "tea.txt"), "x")
+
+    [String.new(root, encoding: Encoding::US_ASCII), root.b].each do |read| # File.read in a C locale; ENV, File.binread
+      browser = described_class.new(root: read)
+
+      expect(rows(browser, height: 2)).to eq(["> café/", "  tea.txt"])
+      expect(press_keys(browser, "down", "enter").value.b).to eq(File.join(root, "tea.txt").b)
+    end
+  end
+
   describe "keys" do
     it "enters a directory with enter, right or l, listing the parent entry first" do
       expect(press_keys(picker, "enter")).to eq(result.handled)

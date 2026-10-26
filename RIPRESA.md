@@ -62,6 +62,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
 - [x] App `--database` provata a mano e GEN-10 corretto (2026-10-26): la View legge gli
       assign sopra i metodi che le librerie aggiungono a `Object`; suite 993 esempi,
       0 fallimenti nelle tre configurazioni
+- [x] Testo letto in locale C o come byte nei 16 componenti rimasti, UTF-16 in `Ansi.text` e
+      Viewport, matcher `render_text`/`render_match` (ICH-199, 2026-10-26): suite 1012 esempi,
+      0 fallimenti nelle tre configurazioni; esito in [memory/bug.md](memory/bug.md), sezione
+      "Review della fase di fix"
 
 ## Stato del codice
 

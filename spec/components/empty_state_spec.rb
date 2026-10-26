@@ -44,6 +44,15 @@ RSpec.describe Ratacharm::Components::EmptyState do
     end
   end
 
+  # The old code raised ArgumentError (invalid byte sequence in US-ASCII) splitting the text.
+  it "draws text read in a C locale or as bytes as UTF-8" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    expect(rows(described_class.new(message: read), width: 6, height: 1)).to eq([" café"])
+
+    failed = described_class.new(error_message: "\xC3\xA9t\xC3\xA9".b, help: read) # ENV, File.binread
+    expect(rows(failed, width: 6, height: 2)).to eq(["  été", " café"])
+  end
+
   it "shows help only in the error state" do
     expect(rows(described_class.new(message: "empty", help: "press n"), width: 7, height: 3)).to eq(["", " empty", ""])
   end

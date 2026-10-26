@@ -183,6 +183,21 @@ RSpec.describe Ratacharm::Components::Embed do
     expect { embed.nope }.to raise_error(NoMethodError)
   end
 
+  # Charming's Select raised ArgumentError (invalid byte sequence in US-ASCII) measuring the field's row.
+  it "draws a Form::Select option read in a C locale or as bytes as UTF-8, the option staying the value" do
+    theme = Charming::UI::Theme.default
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+
+    [[read, "> Plan: café  "], [bytes, "> Plan: été   "]].each do |option, shown|
+      select = Charming::Components::Form::Select.new(:plan, options: [option, "Pro"], theme: theme)
+      form = Charming::Components::Form.new(fields: [select], state: {}, theme: theme)
+
+      expect(screen_text(described_class.new(form), width: 14, height: 1)).to eq("#{shown}\n")
+      expect(form.values[:plan]).to be(option)
+    end
+  end
+
   it "never raises on tiny areas" do
     embed = described_class.new(Charming::Components::Badge.new("v1"))
 

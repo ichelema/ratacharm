@@ -95,6 +95,15 @@ RSpec.describe Ratacharm::TestHelper do
     expect(response).not_to render_text("missing")
   end
 
+  # include? and match? raised Encoding::CompatibilityError on such a body.
+  it "reads a string body read as bytes or in a C locale as UTF-8" do
+    response = Charming::Response.render("\e[1mcaf\xC3\xA9\e[0m au lait".b) # File.binread, HTTP bodies
+
+    expect(response).to render_text("café au lait")
+    expect(response).to render_match(/café/)
+    expect(Charming::Response.render(String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII))).to render_text("café") # File.read in a C locale
+  end
+
   it "draws Ratacharm bodies at the matchers' width:/height:, 80x24 by default" do
     response = Charming::Response.render(TestHelperSpec::SizeView.new)
 

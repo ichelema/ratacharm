@@ -90,6 +90,16 @@ RSpec.describe Ratacharm::Components::Block do
       expect(rows(screen_text(untitled, width: 4, height: 2))).to eq(["│hi ", "│   "])
     end
 
+    # ratatui raised EncodingError on such a title.
+    it "draws a title read in a C locale or as bytes as UTF-8" do
+      child = Ratacharm::Components::TextInput.new(value: "hi")
+      read = described_class.new(child: child, title: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+      expect(rows(screen_text(read, width: 12, height: 3)).first).to eq("╭café──────╮")
+
+      bytes = described_class.new(child: child, title: -> { "\xC3\xA9t\xC3\xA9".b }) # ENV, File.binread
+      expect(rows(screen_text(bytes, width: 12, height: 3)).first).to eq("╭été───────╮")
+    end
+
     it "frames a plain View, which takes no focus or app theme" do
       view = Class.new(Ratacharm::View) { def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "stats"), area) }.new
       framed = described_class.new(child: view, title: "S")

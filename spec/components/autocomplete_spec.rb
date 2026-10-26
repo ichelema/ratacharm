@@ -64,6 +64,19 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     end
   end
 
+  # ratatui raised TypeError on such a suggestion (expected String, Text::Span ..., got "caf\xC3\xA9").
+  it "draws suggestions and a placeholder read in a C locale or as bytes as UTF-8, and filters them" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+    placeholder = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    drinks = described_class.new(suggestions: [read, bytes, "tea"], placeholder: placeholder)
+
+    expect(rows(drinks, height: 4)).to eq(["café", "> café", "  été", "  tea"])
+    type_into(drinks, "é")
+    expect(drinks.filtered_suggestions).to eq(%w[café été])
+    expect(rows(drinks, height: 4)).to eq(["é", "> café", "  été", ""])
+  end
+
   describe "filtering" do
     it "shows every suggestion while the value is empty" do
       expect(combo.filtered_suggestions).to eq(suggestions)

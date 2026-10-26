@@ -55,6 +55,18 @@ RSpec.describe Ratacharm::Components::Breadcrumbs do
     expect(screen_text(described_class.new(items: %w[a b], separator: " / "), width: 6, height: 1)).to eq("a / b \n")
   end
 
+  # expand_tabs raised ArgumentError (invalid byte sequence in US-ASCII) on such a label.
+  it "draws items read in a C locale or as bytes as UTF-8, and selects the original item" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+    trail = described_class.new(items: [read, bytes])
+
+    expect(screen_text(trail, width: 12, height: 1)).to eq("café › été  \n")
+    expect(trail.handle_mouse(pane_click(1))).to eq(result.selected(read))
+    expect(trail.handle_mouse(pane_click(1)).value).to equal(read)
+    expect(trail.handle_mouse(pane_click(8)).value).to equal(bytes)
+  end
+
   it "mutes ancestors and separators and highlights the current item" do
     expect([cell(crumbs, 0).fg, cell(crumbs, 5).fg, cell(crumbs, 18).modifiers]).to eq([:dark_gray, :dark_gray, [:bold]])
     expect(cell(crumbs, 18).fg).to be_nil

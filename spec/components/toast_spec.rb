@@ -115,6 +115,15 @@ RSpec.describe Ratacharm::Components::Toast do
       ])
     end
 
+    # The old code raised ArgumentError (invalid byte sequence in US-ASCII) measuring the box.
+    it "draws a message read in a C locale or as bytes as UTF-8" do
+      read = described_class.new(message: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+      expect(rows(over_backdrop(read, width: 8, height: 3))).to eq(["╭──────╮", "│ café │", "╰──────╯"])
+
+      bytes = described_class.new(message: -> { "\xC3\xA9t\xC3\xA9".b }) # ENV, File.binread
+      expect(rows(over_backdrop(bytes, width: 7, height: 3))).to eq(["╭─────╮", "│ été │", "╰─────╯"])
+    end
+
     it "colors the border by kind, info for unknown kinds" do
       colors = %i[info success warn error bogus].map { |kind| cell(described_class.new(message: "hi", kind: kind), 14, 0).fg }
 

@@ -113,7 +113,7 @@ module Ratacharm
 
       def paragraph
         if value.empty?
-          RatatuiRuby::Widgets::Paragraph.new(text: @placeholder, style: theme_style(:muted, {fg: :dark_gray}))
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
         else
           visible = @lines[offset, @height].map { |line| from_column(line, @left) }
           RatatuiRuby::Widgets::Paragraph.new(text: visible.join("\n"), **focus_kwargs)
@@ -125,8 +125,9 @@ module Ratacharm
       end
 
       # CRLF and lone CR become newlines, tabs spaces; other control characters go.
+      # Byte reads read as UTF-8 (Ansi.utf8).
       def sanitize(text)
-        text.to_s.gsub(/\r\n?/, "\n").gsub("\t", TAB).gsub(/[^\n[:print:]]/, "")
+        Ansi.utf8(text.to_s).gsub(/\r\n?/, "\n").gsub("\t", TAB).gsub(/[^\n[:print:]]/, "")
       end
 
       # Charming's newline chords: enter (unless enter_newline: false),

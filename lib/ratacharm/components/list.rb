@@ -130,7 +130,7 @@ module Ratacharm
         if filter.to_s.empty?
           @items, @source_indices = @source, nil
         else
-          pairs = Charming::Components::FuzzyMatcher.filter(filter, @source.each_with_index.to_a) { |(item, _)| @label.call(item) }
+          pairs = Charming::Components::FuzzyMatcher.filter(Ansi.utf8(filter), @source.each_with_index.to_a) { |(item, _)| Ansi.utf8(@label.call(item)) }
           @items, @source_indices = pairs.map(&:first), pairs.map(&:last)
         end
         @state.select(items.empty? ? nil : (index || 0).clamp(0, items.length - 1))
@@ -158,7 +158,7 @@ module Ratacharm
         case label
         when *STYLED then label
         else
-          text = label.to_s
+          text = Ansi.utf8(label.to_s)
           text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
         end
       end

@@ -65,7 +65,7 @@ module Ratacharm
         rows = [@bindings.size, 1].max # the "No key bindings" line
         rect = area.centered(RatatuiRuby::Layout::Constraint.length(@width), RatatuiRuby::Layout::Constraint.length(rows + 2))
         block = RatatuiRuby::Widgets::Block.new(
-          title: @title, borders: [:all], border_type: :rounded, padding: [1, 1, 0, 0],
+          title: Ansi.utf8(@title), borders: [:all], border_type: :rounded, padding: [1, 1, 0, 0],
           style: theme_style(:modal), title_style: theme_style(:title),
           border_style: focused ? focus_style : theme_style(:border)
         )
@@ -83,8 +83,8 @@ module Ratacharm
 
         key_style = theme_style(:info, {fg: :cyan})
         RatatuiRuby::Widgets::Table.new(
-          rows: @bindings.map { |key, description| [RatatuiRuby::Widgets::Cell.new(content: key.to_s, style: key_style), description.to_s] },
-          widths: [@bindings.keys.map { |key| RatatuiRuby::Text.width(key.to_s) }.max, RatatuiRuby::Layout::Constraint.fill(1)],
+          rows: @bindings.map { |key, description| [RatatuiRuby::Widgets::Cell.new(content: Ansi.utf8(key.to_s), style: key_style), Ansi.utf8(description.to_s)] },
+          widths: [@bindings.keys.map { |key| RatatuiRuby::Text.width(Ansi.utf8(key.to_s)) }.max, RatatuiRuby::Layout::Constraint.fill(1)],
           column_spacing: COLUMN_SPACING, style: theme_style(:text)
         )
       end

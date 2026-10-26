@@ -178,6 +178,22 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(area.value).to eq("    x!")
     end
 
+    # The old code raised ArgumentError on the US-ASCII value, and bytes lost their é.
+    it "reads a value, a paste and a placeholder read in a C locale or as bytes as UTF-8" do
+      area = described_class.new(value: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+      expect(area.value).to eq("café")
+      expect(screen_text(area, width: 6, height: 1)).to eq("café  \n")
+
+      area.value = "\xC3\xA9t\xC3\xA9".b # ENV, ARGV, File.binread
+      expect(area.value).to eq("été")
+
+      area.handle_paste(paste_event("\xC3\xA9t\xC3\xA9".b))
+      expect(area.value).to eq("étéété")
+
+      placeholder = described_class.new(placeholder: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII))
+      expect(screen_text(placeholder, width: 6, height: 1)).to eq("café  \n")
+    end
+
     it "coerces nil" do
       expect(described_class.new(value: nil).value).to eq("")
 
