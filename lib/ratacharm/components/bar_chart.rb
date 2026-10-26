@@ -125,7 +125,7 @@ module Ratacharm
         normal = theme_style(:info, {fg: :cyan})
         data.each_with_index.map do |(label, value), index|
           RatatuiRuby::Widgets::BarChart::Bar.new(
-            value: value.finite? ? value.clamp(U64) : 0, label: label,
+            value: value.finite? ? value.clamp(U64) : 0, label: Ansi.utf8(label),
             style: (index == highlighted) ? highlight_style : normal
           )
         end

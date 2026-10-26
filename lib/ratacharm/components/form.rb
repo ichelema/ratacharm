@@ -199,8 +199,8 @@ module Ratacharm
         case (result = field[:validate]&.call(value))
         when nil, true then []
         when false then ["invalid"]
-        when Array then result.map(&:to_s)
-        else [result.to_s]
+        when Array then result.map { |message| Ansi.utf8(message.to_s) }
+        else [Ansi.utf8(result.to_s)]
         end
       end
 
@@ -248,7 +248,7 @@ module Ratacharm
 
       def draw_field(frame, area, field, top, active)
         input = field[:input]
-        return paint(frame, field[:note].to_s, clip(area, area.x, top, area.width, field_height(field) - 1)) unless input
+        return paint(frame, Ansi.utf8(field[:note].to_s), clip(area, area.x, top, area.width, field_height(field) - 1)) unless input
 
         paint(frame, label_line(field, active), clip(area, area.x, top, area.width, 1))
         rows = input_rows(field)
@@ -257,7 +257,7 @@ module Ratacharm
         return unless field[:help]
 
         help = clip(area, area.x + INPUT_INDENT, top + 1 + rows, area.width - INPUT_INDENT, 1)
-        paint(frame, field[:help], help, theme_style(:muted, {fg: :dark_gray}))
+        paint(frame, Ansi.utf8(field[:help]), help, theme_style(:muted, {fg: :dark_gray}))
       end
 
       def paint(frame, text, rect, style = nil)
@@ -272,7 +272,7 @@ module Ratacharm
       end
 
       def label_line(field, active)
-        label = "#{field[:label] || Charming::Internal::Inflections.humanize(field[:name])}#{" *" if field[:required]}"
+        label = Ansi.utf8("#{field[:label] || Charming::Internal::Inflections.humanize(field[:name])}#{" *" if field[:required]}")
         spans = [RatatuiRuby::Text::Span.new(content: label, style: (focus_style if active))]
         error = errors[field[:name]]
         spans << RatatuiRuby::Text::Span.new(content: "  ✗ #{error}", style: theme_style(:warn, {fg: :yellow})) if error
@@ -364,7 +364,7 @@ module Ratacharm
 
         def draw(frame, area)
           items = options.each_with_index.map do |option, index|
-            "#{@checked.include?(index) ? "[x]" : "[ ]"} #{@label.call(option)}"
+            "#{@checked.include?(index) ? "[x]" : "[ ]"} #{Ansi.utf8(@label.call(option).to_s)}"
           end
           frame.render_stateful_widget(
             RatatuiRuby::Widgets::List.new(items: items, highlight_symbol: "> ", **focus_kwargs(:highlight_style)),

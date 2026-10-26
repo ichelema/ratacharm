@@ -107,6 +107,23 @@ RSpec.describe Ratacharm::Components::ActivityIndicator do
     expect(indicator.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))).to be_nil
   end
 
+  # Charming raised ArgumentError (invalid byte sequence in US-ASCII) measuring the label.
+  it "draws the label and the fallback label read in a C locale or as bytes as UTF-8, the label staying the app's" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+
+    [read, bytes].each do |text|
+      shown = text.b.force_encoding(Encoding::UTF_8)
+      indicator = described_class.new(label: text, chars: %w[#], width: 4)
+      fallback = described_class.new(label: "Loading Very Long Feed Name", fallback_label: text, chars: %w[#], width: 4)
+
+      expect(row(indicator, 20)).to eq("#### #{shown}.".ljust(20))
+      expect(row(fallback, 14)).to eq("#### #{shown}.".ljust(14))
+      expect(indicator.label).to equal(text)
+      expect(fallback.fallback_label).to equal(text)
+    end
+  end
+
   it "draws on tiny areas without raising" do
     indicator = described_class.new(label: "Working", fallback_label: "W", chars: %w[#])
 
