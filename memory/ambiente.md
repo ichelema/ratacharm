@@ -34,6 +34,7 @@ Windows + bundler: `bundle exec exe/app` fallisce ("not executable"), usa
 
 ## Git
 
-- Il repo non ha remote: i commit restano locali, niente push.
+- Remote `origin`: https://github.com/ichelema/ratacharm, privato, creato il 2026-10-26.
+  Branch di default `master`: il workflow `1_create-worktree` parte da `origin/master`.
 - `core.filemode=false`: i bit di esecuzione sul disco non contano. Il modo nell'indice
   si cambia con `git update-index --chmod=+x <file>`.
