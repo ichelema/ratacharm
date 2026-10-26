@@ -253,6 +253,22 @@ RSpec.describe Ratacharm::Components::Form do
       ])
     end
 
+    # The label drew nothing, ratatui raised TypeError on the note and help line, and the error message raised Encoding::CompatibilityError.
+    it "draws notes, labels, help lines and error messages read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+
+      [[read, bytes, "café", "été"], [bytes, read, "été", "café"]].each do |first, second, first_text, second_text|
+        [second, [second]].each do |message|
+          input = FormSpec::RC::TextInput.new
+          form = described_class.new(fields: [{note: first}, {name: :a, label: second, help: first, input: input, validate: ->(_) { message }}])
+          press(form, "ctrl+s")
+
+          expect(rows(screen_text(form, width: 24, height: 7))).to eq([first_text, "", "#{second_text}  ✗ #{second_text}", "", "  #{first_text}", "", ""])
+        end
+      end
+    end
+
     it "humanizes missing labels, marks required fields, and draws notes, help lines and errors" do
       press(form, "ctrl+s")
 
@@ -392,6 +408,19 @@ RSpec.describe Ratacharm::Components::Form do
       screen_text(multi, width: 10, height: 2) # rows c, d visible
       multi.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))
       expect(multi.value).to eq(%w[c d])
+    end
+
+    # ratatui raised TypeError on the row of such an option.
+    it "draws options read in a C locale or as bytes as UTF-8, the value staying the options" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+      options = described_class.new(options: [read, bytes], selected_indices: [1])
+
+      expect(rows(screen_text(options, width: 10, height: 2))).to eq(["> [ ] café", "  [x] été"])
+      expect(options.value.first).to equal(bytes)
+      press(options, "space")
+      expect(options.value[0]).to equal(read)
+      expect(options.value[1]).to equal(bytes)
     end
 
     it "is safe without options" do

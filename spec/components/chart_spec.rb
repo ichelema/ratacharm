@@ -189,6 +189,26 @@ RSpec.describe Ratacharm::Components::Chart do
         .to eq(["          0, 0.5", "2.25│     ⢀⣀⠤⠔⠒⠉", "0.5 │⣀⠤⠔⠒⠉⠁     "])
     end
 
+    # ratatui raised EncodingError on such titles, labels and dataset names.
+    it "draws titles, labels and dataset names read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      bytes = "caf\xC3\xA9".b # ENV, File.binread
+
+      [read, bytes].each do |text|
+        chart = described_class.new(datasets: [{name: text, data: [[0, 1], [1, 2]]}], x_bounds: [0, 1], y_bounds: [0, 2],
+          x_title: text, y_title: text, x_labels: [text, text], y_labels: [text, text])
+
+        expect(rows(screen_text(chart, width: 16, height: 6))).to eq([
+          "            0, 1",
+          "café│café⢀⣀⡠⠤⠒⠒⠉",
+          "    │⠤⠒⠒⠉⠁      ",
+          "café│       café",
+          "    └───────────",
+          " café       café"
+        ])
+      end
+    end
+
     # ratatui cuts the end of a line that does not fit: "1700000060, 12" read as y = 12.
     it "cuts a readout wider than the pane at its start, behind an ellipsis" do
       chart = described_class.new(datasets: [{data: [[1700000000, 98.25], [1700000060, 1234.5]]}])

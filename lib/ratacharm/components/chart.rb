@@ -98,8 +98,8 @@ module Ratacharm
       def draw(frame, area)
         x_range = range(@x_bounds, 0)
         y_range = range(@y_bounds, 1)
-        x_labels = @x_labels || x_range.map { |value| format_number(value) }
-        y_labels = @y_labels || y_range.map { |value| format_number(value) }
+        x_labels = @x_labels&.map { |label| Ansi.utf8(label) } || x_range.map { |value| format_number(value) }
+        y_labels = @y_labels&.map { |label| Ansi.utf8(label) } || y_range.map { |value| format_number(value) }
         # ponytail: RatatuiRuby 1.5.2's ratatui divides by zero (a fatal) on one
         # y label; an empty top label avoids it until the gem ships the fix.
         y_labels += [""] if y_labels.size == 1
@@ -108,8 +108,8 @@ module Ratacharm
         frame.render_widget(
           RatatuiRuby::Widgets::Chart.new(
             datasets: widget_datasets(y_range),
-            x_axis: RatatuiRuby::Widgets::Axis.new(title: @x_title, bounds: x_range, labels: x_labels, style: theme_style(:border)),
-            y_axis: RatatuiRuby::Widgets::Axis.new(title: @y_title, bounds: y_range, labels: y_labels, style: theme_style(:border)),
+            x_axis: RatatuiRuby::Widgets::Axis.new(title: Ansi.utf8(@x_title), bounds: x_range, labels: x_labels, style: theme_style(:border)),
+            y_axis: RatatuiRuby::Widgets::Axis.new(title: Ansi.utf8(@y_title), bounds: y_range, labels: y_labels, style: theme_style(:border)),
             style: theme_style(:text) # the plot's canvas resets the background to this style's
           ),
           plot
@@ -156,7 +156,7 @@ module Ratacharm
         datasets.map do |set|
           data = (kind(set) == :bar) ? set[:data].flat_map { |x, y| [[x, base], [x, y], [x, base]] } : set[:data]
           RatatuiRuby::Widgets::Dataset.new(
-            name: set[:name], data: data, style: set[:style] || theme_style(:info, {fg: :cyan}),
+            name: Ansi.utf8(set[:name]), data: data, style: set[:style] || theme_style(:info, {fg: :cyan}),
             marker: set[:marker] || @marker, graph_type: (kind(set) == :scatter) ? :scatter : :line
           )
         end
