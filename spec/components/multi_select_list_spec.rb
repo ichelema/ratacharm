@@ -55,6 +55,14 @@ RSpec.describe Ratacharm::Components::MultiSelectList do
       expect(rows(list)).to eq(["> [ ] ruby", "  [ ] rails", "  [ ] rspec"])
     end
 
+    # ratatui raised TypeError on such a row (expected String, Text::Span ..., got "[ ] caf\xC3\xA9").
+    it "draws items read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      checklist = described_class.new(items: [read, "\xC3\xA9t\xC3\xA9".b]) # ENV, File.binread
+
+      expect(rows(checklist, height: 2)).to eq(["> [ ] café", "  [ ] été"])
+    end
+
     it "toggles the highlighted item with space, and back" do
       expect(press_keys(list, "space")).to eq(result.handled)
       expect(rows(list).first).to eq("> [x] ruby")

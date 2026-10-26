@@ -221,10 +221,18 @@ module Ratacharm
         @lines = case source
         when Array
           @source.map! { |line| line.is_a?(String) ? line.dup : line }
-          @source.flat_map { |line| (line.is_a?(String) && line.include?("\n")) ? line.lines(chomp: true) : [line] }
+          @source.flat_map do |line|
+            next [line] unless line.is_a?(String)
+
+            # include? raises on UTF-16, so it is transcoded here; byte reads are left to
+            # shown, which reads only the visible lines (a long log's appends stay fast).
+            line = Ansi.utf8(line) unless line.encoding.ascii_compatible?
+            line.include?("\n") ? line.lines(chomp: true) : [line]
+          end
         when *STYLED then [source]
         else
           text = source.to_s
+          text = Ansi.utf8(text) unless text.encoding.ascii_compatible? # include? raises on UTF-16
           text.include?("\e") ? ansi(Ansi.utf8(text)) : text.lines(chomp: true)
         end
       end

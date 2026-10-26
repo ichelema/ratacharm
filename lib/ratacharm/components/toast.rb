@@ -55,7 +55,7 @@ module Ratacharm
       attr_writer :message
 
       def message
-        (@message.respond_to?(:call) ? @message.call : @message).to_s
+        Ansi.utf8((@message.respond_to?(:call) ? @message.call : @message).to_s)
       end
 
       def kind=(kind)

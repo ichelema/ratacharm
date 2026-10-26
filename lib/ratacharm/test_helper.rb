@@ -145,7 +145,7 @@ module Ratacharm
     # are drawn headless.
     def body_text(body, width: 80, height: 24)
       body = body.body if body.is_a?(Charming::Response)
-      return Ansi.strip(body) if body.is_a?(String)
+      return Ansi.strip(Ansi.utf8(body)) if body.is_a?(String)
 
       screen_text(body, width: width, height: height)
     end

@@ -98,7 +98,7 @@ module Ratacharm
         @area = area
         rewind(area.height - header_lines)
         widget = {
-          rows: rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row) },
+          rows: rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row).map { |cell| Ansi.utf8(cell) } },
           highlight_symbol: HIGHLIGHT_SYMBOL, **selection_kwargs(:row_highlight_style)
         }
         widget[:header] = drawn_header if @header
@@ -173,8 +173,8 @@ module Ratacharm
       def column_index(column)
         return column if column.is_a?(Integer) && column.between?(0, column_count - 1)
 
-        labels = cells(@header).map(&:to_s)
-        labels.index(column.to_s) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
+        labels = cells(@header).map { |label| Ansi.utf8(label.to_s) }
+        labels.index(Ansi.utf8(column.to_s)) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
       end
 
       def sort_rows
@@ -185,7 +185,7 @@ module Ratacharm
       # [0, number] for numeric-looking cells, [1, text] otherwise, so mixed columns still sort.
       # ponytail: styled cells (Span, Line, Cell) sort by their inspect text; read their content if styled tables need sorting.
       def sort_key(row)
-        cell = cells(row)[@sort_column].to_s
+        cell = Ansi.utf8(cells(row)[@sort_column].to_s)
         cell.match?(/\A-?\d+(\.\d+)?\z/) ? [0, cell.to_f] : [1, cell]
       end
 
@@ -194,6 +194,7 @@ module Ratacharm
       def drawn_header
         marker = (@sort_direction == :desc) ? "▼" : "▲"
         labels = cells(@header).each_with_index.map do |label, index|
+          label = Ansi.utf8(label)
           (index == @sort_column && !label.is_a?(Data)) ? "#{label} #{marker}" : label
         end
         @header.is_a?(RatatuiRuby::Widgets::Row) ? @header.with(cells: labels) : labels

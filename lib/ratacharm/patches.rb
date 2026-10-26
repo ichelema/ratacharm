@@ -120,5 +120,17 @@ module Ratacharm
     end
 
     Charming.singleton_class.prepend(PlusKey)
+
+    # charming's Form::Select shows its option as is: one read in a C locale
+    # (US-ASCII with UTF-8 bytes) or as bytes (BINARY) raised while the field
+    # measured its row. The shown text reads as UTF-8; the field's value stays
+    # the option.
+    module Utf8SelectValue
+      private
+
+      def display_value = Ansi.utf8(super.to_s)
+    end
+
+    Charming::Components::Form::Select.prepend(Utf8SelectValue)
   end
 end

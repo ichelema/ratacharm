@@ -125,6 +125,21 @@ RSpec.describe Ratacharm::Components::List do
     expect(rows(columns, width: 20, height: 2)).to eq(["> name    size", "  a.txt   12"])
   end
 
+  # ratatui raised TypeError on such a row (expected String, Text::Span ..., got "caf\xC3\xA9").
+  it "draws items read in a C locale or as bytes as UTF-8, filters them and selects the original item" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+    mixed = described_class.new(items: [read, bytes])
+
+    expect(rows(mixed, height: 2)).to eq(["> café", "  été"])
+    mixed.handle_key(key(:down))
+    expect(mixed.selected_item).to equal(bytes)
+
+    filtered = described_class.new(items: [read, bytes, "tea"], filter: "é")
+    expect(rows(filtered, height: 3)).to eq(["> été", "  café", ""]) # best match first
+    expect(filtered.selected_item).to equal(bytes)
+  end
+
   it "draws styled ListItem, Line and Span items as they are" do
     styled = described_class.new(items: [
       RatatuiRuby::Widgets::ListItem.new(content: "error.log", style: {fg: :red}),

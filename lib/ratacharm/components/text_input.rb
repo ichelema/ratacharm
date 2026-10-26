@@ -144,7 +144,7 @@ module Ratacharm
 
       def paragraph(text)
         if @value.empty?
-          RatatuiRuby::Widgets::Paragraph.new(text: @placeholder, style: theme_style(:muted, {fg: :dark_gray}))
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
         else
           RatatuiRuby::Widgets::Paragraph.new(text: from_column(text, @left), **focus_kwargs)
         end

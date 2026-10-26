@@ -54,7 +54,7 @@ module Ratacharm
       def span(content, style) = RatatuiRuby::Text::Span.new(content: content, style: style)
 
       # An item's (or the separator's) to_s with tabs expanded: ratatui drops "\t", so draw and measure this.
-      def label(item) = Ansi.expand_tabs(item.to_s, 0).first
+      def label(item) = Ansi.expand_tabs(Ansi.utf8(item.to_s), 0).first
 
       # Walks the drawn segments (item, separator, item, …) to the one covering
       # column x: Result.selected for an item, nil for a separator or past the end.

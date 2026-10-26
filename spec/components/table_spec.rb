@@ -187,6 +187,23 @@ RSpec.describe Ratacharm::Components::Table do
     end
   end
 
+  # ratatui raised EncodingError (expected utf-8, got ASCII-8BIT) on such a cell.
+  it "draws a header and cells read in a C locale or as bytes as UTF-8, sorts on them and selects the original row" do
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+    header = ["id", String.new("Caf\xC3\xA9", encoding: Encoding::US_ASCII)]
+    rows = [[1, bytes], [2, read]]
+    drinks = described_class.new(rows: rows, header: header)
+
+    expect(lines(drinks, width: 20, height: 3)).to eq(["  id         Café", "> 1          été", "  2          café"])
+    drinks.sort_by!("Café")
+    expect(lines(drinks, width: 20, height: 3)).to eq(["  id         Café ▲", "> 2          café", "  1          été"])
+    expect(drinks.selected_row).to equal(rows[1])
+    drinks.toggle_sort("Café")
+    expect(lines(drinks, width: 20, height: 3)).to eq(["  id         Café ▼", "> 1          été", "  2          café"])
+    expect(drinks.handle_key(key(:enter)).value).to equal(rows[0])
+  end
+
   describe "sorting" do
     let(:files) { described_class.new(rows: [["b.txt", "10"], ["a.txt", "9"], ["c.txt", "100"]], header: ["name", "size"]) }
 
