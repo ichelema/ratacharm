@@ -76,8 +76,11 @@ Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear
 - Windows: percorsi solo Windows (resize, audio, AltGr) e patch con la PR #26 di Charming,
   perché manca un host Windows;
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
-- app generate con `--database`: la suite controlla solo i file generati; nessun test
-  installa activerecord e sqlite3 (assenti su questa macchina) e avvia l'app.
+- app generate con `--database`: la suite controlla solo i file generati. Provata a mano
+  il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
+  funzionano. Difetto aperto: `generate screen presence` passa il controllo dei nomi
+  (`screen_generator.rb:25`), ma a runtime ActiveSupport aggiunge `Object#presence` e la
+  view generata solleva ArgumentError.
 
 ## Comandi
 
