@@ -62,6 +62,17 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect(row(bar, 24)).to eq("INSERT  i insert       6")
   end
 
+  # Charming raised ArgumentError (invalid byte sequence in US-ASCII) measuring such segments.
+  it "draws segments and hints read in a C locale or as bytes as UTF-8" do
+    bar = described_class.new(
+      left: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII), # File.read in a C locale
+      right: "\xC3\xA9t\xC3\xA9".b, # ENV, File.binread
+      hints: [["\xC3\xA9".b, String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)]]
+    )
+
+    expect(row(bar, 30)).to eq("café        é café         été")
+  end
+
   it "shows no hints when a hints callable returns nil or false" do
     expect([nil, false].map { |hints| row(described_class.new(left: "L", hints: -> { hints }), 4) }).to all(eq("L   "))
   end

@@ -115,10 +115,10 @@ module Ratacharm
         parent + directories.map { |name| "#{name}/" } + files
       end
 
-      # Tagged like the path: a C locale reads names as BINARY, which File.join
-      # refuses to mix with a non-ASCII UTF-8 root.
+      # Tagged like the path, bytes kept: File.join refuses to mix BINARY names
+      # (a C locale, or Dir.children under a US-ASCII path) with a non-ASCII root.
       def children
-        Dir.children(current_dir, encoding: current_dir.encoding).sort
+        Dir.children(current_dir).map { |name| String.new(name, encoding: current_dir.encoding) }.sort
       rescue SystemCallError # unreadable, vanished, or not a directory
         []
       end

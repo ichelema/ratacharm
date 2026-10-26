@@ -33,9 +33,14 @@ module Ratacharm
 
     # ratatui draws nothing for BINARY text and split raises on stray bytes:
     # byte reads (File.binread and HTTP bodies are BINARY, File.read in a C
-    # locale is US-ASCII) read as UTF-8, U+FFFD where they are not.
+    # locale is US-ASCII) read as UTF-8, U+FFFD where they are not. UTF-16
+    # and UTF-32 text is transcoded. Anything but a String (nil, ratatui
+    # Lines and Spans) comes back as is.
     def utf8(string)
+      return string unless string.is_a?(String)
+
       string = String.new(string, encoding: Encoding::UTF_8) if string.encoding == Encoding::BINARY || string.encoding == Encoding::US_ASCII
+      string = string.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) unless string.encoding.ascii_compatible?
       string.valid_encoding? ? string : string.scrub
     end
 

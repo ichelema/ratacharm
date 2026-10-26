@@ -232,6 +232,14 @@ RSpec.describe Ratacharm::Components::Tree do
       expect(screen_text(described_class.new(nodes: [{label: "a\tb"}]), width: 16, height: 1)).to start_with(">   a     b")
     end
 
+    # Encoding::CompatibilityError (UTF-8 and US-ASCII) joining the arrow and the label.
+    it "draws labels read in a C locale or as bytes as UTF-8" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      tree = described_class.new(nodes: [{label: read, children: [{label: "\xC3\xA9t\xC3\xA9".b}]}]).expand_all! # ENV, File.binread
+
+      expect(screen_text(tree, width: 12, height: 2).lines.map(&:rstrip)).to eq(["> ▾ café", "      été"])
+    end
+
     it "draws styled Line and Span labels with their style" do
       red = RatatuiRuby::Style::Style.new(fg: :red)
       styled = described_class.new(nodes: [

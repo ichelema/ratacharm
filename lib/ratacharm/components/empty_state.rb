@@ -58,11 +58,11 @@ module Ratacharm
         [@error_message, @error].map(&:to_s).find { |text| !blank?(text) }
       end
 
-      def blank?(text) = text.to_s.strip.empty?
+      def blank?(text) = Ansi.utf8(text.to_s).strip.empty?
 
       def styled(text, token)
         style = theme_style(token, FALLBACKS[token])
-        text.to_s.split("\n").map do |line|
+        Ansi.utf8(text.to_s).split("\n").map do |line|
           RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: line, style: style)])
         end
       end

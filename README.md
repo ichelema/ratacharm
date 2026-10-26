@@ -148,10 +148,13 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text that is not valid
-UTF-8 still draws in string bodies, `Paragraph`, `Viewport`, `Markdown`, `Badge`,
-`Select`, `Tabs`, `TextInput`, `Spinner`, `Gauge`, `LineGauge`, `Progressbar`,
-`Stopwatch` and `Timer`: byte reads (`File.binread`, HTTP bodies, `File.read` in
-a C locale) are read as UTF-8, and stray bytes show as U+FFFD.
+UTF-8 still draws in string bodies and in `Autocomplete`, `Badge`, `Block`,
+`Breadcrumbs`, `Button`, `EmptyState`, `Filepicker`, `Gauge`, `HelpOverlay`,
+`LineGauge`, `List`, `Markdown`, `Modal`, `MultiSelectList`, `Paragraph`,
+`Progressbar`, `Select`, `Spinner`, `StatusBar`, `Stopwatch`, `Table`, `Tabs`,
+`TextArea`, `TextInput`, `Timer`, `Toast`, `Tree`, `Viewport` and a Charming
+`Form::Select` inside `Embed`: byte reads (`File.binread`, HTTP bodies,
+`File.read` in a C locale) are read as UTF-8, and stray bytes show as U+FFFD.
 
 ### Panes: mouse and Tab stops
 

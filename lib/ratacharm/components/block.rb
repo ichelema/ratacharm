@@ -86,7 +86,7 @@ module Ratacharm
 
       def widget
         RatatuiRuby::Widgets::Block.new(
-          title: @title.respond_to?(:call) ? @title.call : @title,
+          title: Ansi.utf8(@title.respond_to?(:call) ? @title.call : @title),
           title_alignment: @title_alignment, title_style: theme_style(:title),
           borders: @borders, border_type: @border_type, padding: @padding,
           border_style: focused ? focus_style : theme_style(:border)

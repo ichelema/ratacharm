@@ -39,8 +39,9 @@ module Ratacharm
         # Layered ratatui paragraphs would let a wide character hide the first cell of the
         # segment drawn over it; an empty Style leaves the bar style to ratatui.
         segments = Charming::Components::StatusBar.new(
-          width: row.width, left: resolve(@left), center: resolve(@center), right: resolve(@right),
-          hints: resolve(@hints), style: Charming::UI::Style.new
+          width: row.width, left: segment(@left), center: segment(@center), right: segment(@right),
+          hints: (resolve(@hints) || nil)&.map { |key, description| [Ansi.utf8(key.to_s), Ansi.utf8(description.to_s)] }, # false: no hints, like nil
+          style: Charming::UI::Style.new
         ).render
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(segments), style: theme_style(:footer, FALLBACK)), row)
       end
@@ -48,6 +49,9 @@ module Ratacharm
       private
 
       def resolve(value) = value.respond_to?(:call) ? value.call : value
+
+      # Charming measures the segments and raises on byte reads: they read as UTF-8 first.
+      def segment(value) = Ansi.utf8(resolve(value).to_s)
     end
   end
 end

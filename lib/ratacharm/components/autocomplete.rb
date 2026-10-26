@@ -35,7 +35,7 @@ module Ratacharm
       def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: 0,
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
-        @suggestions = Array(suggestions).map(&:to_s)
+        @suggestions = Array(suggestions).map { |suggestion| Ansi.utf8(suggestion.to_s) }
         @input = TextInput.new(value: value, cursor: cursor, placeholder: placeholder)
         @selected_index = selected_index
         @max_suggestions = max_suggestions
@@ -44,7 +44,7 @@ module Ratacharm
       end
 
       def suggestions=(suggestions)
-        @suggestions = Array(suggestions).map(&:to_s)
+        @suggestions = Array(suggestions).map { |suggestion| Ansi.utf8(suggestion.to_s) }
         clamp_selection
       end
 

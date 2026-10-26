@@ -50,6 +50,13 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("Caf\xE9 au lait")).to eq([[["Caf\u{FFFD} au lait", nil]]]) # a Latin-1 file read as UTF-8
   end
 
+  # split raised Encoding::CompatibilityError on UTF-16 text.
+  it "transcodes UTF-16 text to UTF-8, broken code units as U+FFFD" do
+    expect(spans("café\n\e[1mok".encode("UTF-16LE"))).to eq([[["café", nil]], [["ok", [nil, nil, [:bold]]]]])
+    expect(spans("été".encode("UTF-16"))).to eq([[["été", nil]]]) # with a byte order mark
+    expect(spans(String.new("\x00\xD8a\x00", encoding: Encoding::UTF_16LE))).to eq([[["\u{FFFD}a", nil]]]) # a lone surrogate
+  end
+
   it "drops non-SGR escapes and carriage returns" do
     expect(spans("\e]0;title\aok\e[2K!\r")).to eq([[["ok!", nil]]])
     expect(spans("\e]8;;http://x\e\\link\e]8;;\e\\")).to eq([[["link", nil]]])

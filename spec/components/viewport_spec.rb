@@ -231,6 +231,13 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(wide.handle_key(key(:right))).to eq(result.handled)
   end
 
+  # Looking for "\n" and "\e" raised Encoding::CompatibilityError on UTF-16 text.
+  it "transcodes UTF-16 content, a String or Array Strings, to UTF-8" do
+    expect(shown(described_class.new(content: "café\n\e[1mok\e[0m".encode("UTF-16LE")), height: 2)).to eq(["café", "ok"])
+    expect(shown(described_class.new(content: ["été\nx".encode("UTF-16"), "plain"]), height: 3)).to eq(["été", "x", "plain"])
+    expect(shown(described_class.new(content: "été au café".encode("UTF-16LE"), wrap: true), width: 7, height: 2)).to eq(["été au", "café"])
+  end
+
   it "splits Array Strings at their own newlines" do
     expect(shown(described_class.new(content: ["one\ntwo", "", "three\n"]), height: 4)).to eq(["one", "two", "", "three"])
   end
