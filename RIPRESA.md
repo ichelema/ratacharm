@@ -66,6 +66,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       Viewport, matcher `render_text`/`render_match` (ICH-199, 2026-10-26): suite 1012 esempi,
       0 fallimenti nelle tre configurazioni; esito in [memory/bug.md](memory/bug.md), sezione
       "Review della fase di fix"
+- [x] Testo letto in locale C o come byte in Sidebar, Form (anche Form::Multiselect),
+      ActivityIndicator, BarChart, Chart e Form::Multiselect di Charming dentro Embed (ICH-212,
+      2026-10-26): suite 1019 esempi, 0 fallimenti nelle tre configurazioni; esito in
+      [memory/bug.md](memory/bug.md), sezione "Review della fase di fix"
 
 ## Stato del codice
 

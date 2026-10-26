@@ -132,5 +132,18 @@ module Ratacharm
     end
 
     Charming::Components::Form::Select.prepend(Utf8SelectValue)
+
+    # charming's Form::Multiselect joins its checked options' labels as they
+    # are: one read in a C locale or as bytes raised while the field measured
+    # its row, and checked options of different encodings raised in the join.
+    # Each label reads as UTF-8 before the join; the field's value stays the
+    # options.
+    module Utf8MultiselectValue
+      private
+
+      def display_value = Array(value).map { |item| Ansi.utf8(@option_label.call(item).to_s) }.join(", ")
+    end
+
+    Charming::Components::Form::Multiselect.prepend(Utf8MultiselectValue)
   end
 end

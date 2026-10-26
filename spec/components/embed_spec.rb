@@ -198,6 +198,21 @@ RSpec.describe Ratacharm::Components::Embed do
     end
   end
 
+  # Charming's Multiselect raised ArgumentError measuring the field's row, and Encoding::CompatibilityError joining checked options of different encodings.
+  it "draws checked Form::Multiselect options read in a C locale or as bytes as UTF-8, the options staying the value" do
+    theme = Charming::UI::Theme.default
+    read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+    bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+
+    [[[read], "café"], [[bytes], "été"], [[read, bytes, "été"], "café, été, été"]].each do |options, shown|
+      multiselect = Charming::Components::Form::Multiselect.new(:tags, options: options, selected_indices: options.each_index.to_a, theme: theme)
+      form = Charming::Components::Form.new(fields: [multiselect], state: {}, theme: theme)
+
+      expect(screen_text(described_class.new(form), width: 30, height: 1)).to eq("> Tags: #{shown}".ljust(30) + "\n")
+      expect(form.values[:tags].zip(options)).to all(satisfy { |value, option| value.equal?(option) })
+    end
+  end
+
   it "never raises on tiny areas" do
     embed = described_class.new(Charming::Components::Badge.new("v1"))
 

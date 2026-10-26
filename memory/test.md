@@ -3,7 +3,7 @@
 ## Suite
 
 Prima del lavoro (2026-10-25) la suite aveva 49 esempi: backend, componenti, generatori,
-senza rendering né end-to-end. Dopo il lavoro: 1012 esempi, verdi anche con `NO_COLOR=1` e
+senza rendering né end-to-end. Dopo il lavoro: 1019 esempi, verdi anche con `NO_COLOR=1` e
 con `LANG=C LC_ALL=C`. Struttura nuova:
 
 - `spec/<file>_spec.rb`: unità delle fondamenta (backend, ansi, theme, renderer, view,

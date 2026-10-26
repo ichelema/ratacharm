@@ -239,3 +239,15 @@ Form di Charming. Costo misurato su un log di 70k righe: con contenuto Array il 
 append passa da ~29 a ~31 ms (controllo della codifica di ogni riga, per l'UTF-16); con
 contenuto String e nel ridisegno nessuna differenza oltre il rumore. Il Viewport transcodifica
 subito solo l'UTF-16: i byte letti restano a `shown`, che legge solo le righe visibili.
+
+Corretti con ICH-212 (2026-10-26), stessa causa, componenti che ICH-199 non elencava; ognuno
+con una spec che fallisce sul codice vecchio: Sidebar (`title:` e titolo della route
+corrente, che sollevava Encoding::CompatibilityError unito al marker `"● "`), Form (`note`,
+`help`, `label`, che non disegnava nulla, e i messaggi dei validatori, convertiti prima del
+join), Form::Multiselect di ratacharm, ActivityIndicator (`label:` e `fallback_label:`
+convertiti solo nella copia che Charming misura: `label` resta l'oggetto dell'app), BarChart
+(label delle barre), Chart (`x_title:`, `y_title:`, `x_labels:`, `y_labels:` e `name` dei
+dataset) e Form::Multiselect di Charming dentro Embed (patch `Utf8MultiselectValue`, che
+converte ogni label prima del join: con opzioni di encoding diversi il join di Charming
+sollevava già, quindi `Ansi.utf8(super)` come in `Utf8SelectValue` non basta). Restano fuori
+gli altri campi del Form di Charming (oltre a Select e Multiselect).
