@@ -58,7 +58,7 @@ module Ratacharm
       def fitted(pane_width)
         Charming::Components::ActivityIndicator.new(
           width: [width, pane_width].compact.min, max_width: [max_width, pane_width].compact.min,
-          label: label, index: index, seed: seed, chars: chars, gradient: gradient, fallback_label: fallback_label,
+          label: Ansi.utf8(label), index: index, seed: seed, chars: chars, gradient: gradient, fallback_label: Ansi.utf8(fallback_label),
           label_style: label_style || (theme.style(:muted) if theme_style(:muted))
         )
       end

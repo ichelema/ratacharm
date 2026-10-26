@@ -28,7 +28,7 @@ module Ratacharm
 
       def draw(frame, area)
         frame.render_widget(
-          RatatuiRuby::Widgets::Paragraph.new(text: @title, **focus_kwargs),
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@title), **focus_kwargs),
           RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min)
         )
         super(frame, RatatuiRuby::Layout::Rect.new(
@@ -41,7 +41,7 @@ module Ratacharm
 
       def route_label(route)
         marker = (route.name == @current) ? "● " : "  "
-        "#{marker}#{route.title || route.name}"
+        "#{marker}#{Ansi.utf8(route.title || route.name)}"
       end
     end
   end

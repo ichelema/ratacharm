@@ -127,6 +127,17 @@ RSpec.describe Ratacharm::Components::BarChart do
       ])
     end
 
+    # ratatui raised EncodingError on such a label.
+    it "draws labels read in a C locale or as bytes as UTF-8, and selects the original label" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
+      bytes = "\xC3\xA9t\xC3\xA9".b # ENV, File.binread
+      labelled = described_class.new(data: [[read, 3], [bytes, 5]], bar_width: 4)
+
+      expect(rows(screen_text(labelled, width: 10, height: 3)).last).to eq("café été  ")
+      expect(labelled.handle_key(key(:enter)).value.first).to equal(read)
+      expect(labelled.handle_key(key(:right)) && labelled.handle_key(key(:enter)).value.first).to equal(bytes)
+    end
+
     it "draws only the bars that fit whole" do
       expect(rows(screen_text(chart, width: 10, height: 6)).last).to eq(" a   b    ")
     end
