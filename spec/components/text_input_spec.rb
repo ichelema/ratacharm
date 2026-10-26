@@ -182,6 +182,16 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect([input.value, input.cursor]).to eq(["a bc", 4])
     end
 
+    # Dropping control characters raised on such text, as Charming's TextInput shows it.
+    it "reads a value read in a C locale or as bytes as UTF-8" do
+      input = described_class.new(value: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+      expect([input.value, input.cursor]).to eq(["café", 4])
+      expect(screen_text(input, width: 6, height: 1)).to eq("café  \n")
+
+      input.value = "\xC3\xA9t\xC3\xA9".b # ENV, ARGV, File.binread
+      expect(input.value).to eq("été")
+    end
+
     it "returns a copy, so callers cannot desync the cursor" do
       input = described_class.new(value: "abc  ")
       input.value.clear

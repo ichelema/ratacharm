@@ -57,6 +57,8 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       corretti; suite 986 esempi, 0 fallimenti (anche con `NO_COLOR=1` e con
       `LANG=C LC_ALL=C`); esito in [memory/bug.md](memory/bug.md), sezione "Review della
       fase di fix"
+- [x] Testo letto in locale C o come byte in TextInput, Spinner, Gauge/LineGauge/Progressbar,
+      Stopwatch e Timer (2026-10-26): suite 991 esempi, 0 fallimenti nelle tre configurazioni
 
 ## Stato del codice
 
@@ -74,9 +76,8 @@ Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear
 - Windows: percorsi solo Windows (resize, audio, AltGr) e patch con la PR #26 di Charming,
   perché manca un host Windows;
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
-- testo letto in locale C che arriva a ratatui senza `Ansi.utf8` in TextInput, Spinner,
-  Progressbar, Stopwatch e Timer (Charming lo mostra): elenco in [memory/bug.md](memory/bug.md),
-  sezione "Review della fase di fix".
+- app generate con `--database`: la suite controlla solo i file generati; nessun test
+  installa activerecord e sqlite3 (assenti su questa macchina) e avvia l'app.
 
 ## Comandi
 

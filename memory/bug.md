@@ -9,7 +9,7 @@ documentato). "e2e" = riprodotto con il runtime reale sul terminale di test. I p
 | ID | Bug | File | Stato |
 |---|---|---|---|
 | ENV-1 | `Gemfile` con path Windows assoluto: `bundle install` fallisce su Linux | `Gemfile` | corretto (nel repo) |
-| ENV-2 | `exe/ratacharm` tracciato come `100644`: non eseguibile in un clone Linux | `exe/ratacharm` | aperto |
+| ENV-2 | `exe/ratacharm` tracciato come `100644`: non eseguibile in un clone Linux | `exe/ratacharm` | corretto (bf1967b: modo `100755`) |
 | KEY-1 | i chord ctrl/alt conservano `char`: `ctrl+a` non associato scrive `a` nel TextInput (e2e) | `backend.rb`, `component.rb` | corretto |
 | KEY-2 | lo spazio arriva come `:" "`: `key "space"` e Select con spazio non funzionano (e2e) | `backend.rb` | corretto |
 | KEY-3 | le maiuscole arrivano con `shift: true`: `key "G"` non scatta (e2e) | `backend.rb` | corretto |
@@ -217,11 +217,14 @@ DeferredSuspend/SafeRender, nomi di `keystroke`, Form negli esempi, nomi dei gen
   alti; `ENV`, `Dir.children` e `ARGV` danno BINARY. Su BINARY anche Charming solleva in
   Badge, TabBar e Form::Select.
 
-Aperti, stessa causa di FR-01..03 (testo letto in locale C che arriva a ratatui senza
-`Ansi.utf8`), preesistenti, mentre Charming mostra lo stesso testo: TextInput solleva già
-alla costruzione (`text_input.rb:159-160`), Spinner perde l'etichetta (`spinner.rb:52`),
-Progressbar solleva EncodingError (`line_gauge.rb:34,45`), Stopwatch e Timer sollevano
-TypeError (`stopwatch.rb:45-46`, `timer.rb:43-45`). Parità, anche Charming solleva:
-Breadcrumbs, List, MultiSelectList, Table, Tree, Toast, Modal, EmptyState, TextArea,
-Autocomplete, HelpOverlay, StatusBar, Form::Select, Filepicker. Senza equivalente Charming:
-Gauge, Block, Button.
+Corretti dopo la review (2026-10-26), stessa causa di FR-01..03 (testo letto in locale C o
+come byte che arriva a ratatui senza `Ansi.utf8`), preesistenti, mentre Charming mostra lo
+stesso testo; ognuno con una spec che fallisce sul codice vecchio: TextInput sollevava già
+alla costruzione (`sanitize`), Spinner perdeva l'etichetta, Progressbar sollevava
+EncodingError (fix in `Gauge#label_text`, vale anche per Gauge e LineGauge), Stopwatch e
+Timer sollevavano TypeError (`Ansi.utf8` sul `render` di Charming).
+
+Limite (parità, anche Charming solleva su questo testo): Breadcrumbs, List,
+MultiSelectList, Table, Tree, Toast, Modal, EmptyState, TextArea, Autocomplete,
+HelpOverlay, StatusBar, Form::Select, Filepicker. Stessa causa e nessun equivalente
+Charming: Block, Button.

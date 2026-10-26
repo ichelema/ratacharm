@@ -64,6 +64,14 @@ RSpec.describe Ratacharm::Components::Progressbar do
     expect(screen_text(described_class.new(total: 4).update(2), width: 13, height: 1)).to eq(" 50% ====    \n")
   end
 
+  # ratatui raised EncodingError on such a label; Charming's Progressbar shows it.
+  it "draws a label read in a C locale or as bytes as UTF-8" do
+    read = described_class.new(total: 4, label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)).update(2) # File.read in a C locale
+
+    expect(screen_text(read, width: 13, height: 1)).to eq("café ====    \n")
+    expect(screen_text(described_class.new(total: 4, label: -> { "\xC3\xA9t\xC3\xA9".b }).update(2), width: 12, height: 1)).to eq("été ====    \n") # a task's message
+  end
+
   it "keeps Gauge's progress API" do
     bar = described_class.new(total: 10)
     bar.progress(Charming::Events::TaskProgressEvent.new(name: :copy, current: 3, total: 4))

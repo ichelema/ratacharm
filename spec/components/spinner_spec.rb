@@ -47,6 +47,14 @@ RSpec.describe Ratacharm::Components::Spinner do
     expect(screen_text(described_class.new, width: 3, height: 1)).to eq("-  \n")
   end
 
+  # ratatui dropped the label's span without a word; Charming's Spinner shows it.
+  it "draws a label read in a C locale or as bytes as UTF-8" do
+    read = described_class.new(label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+
+    expect(screen_text(read, width: 8, height: 1)).to eq("- café  \n")
+    expect(screen_text(described_class.new(label: "\xC3\xA9t\xC3\xA9".b), width: 6, height: 1)).to eq("- été \n") # ENV, File.binread
+  end
+
   it "advances one frame per tick, wrapping, and returns itself" do
     spinner = described_class.new(frames: %w[a b c])
 

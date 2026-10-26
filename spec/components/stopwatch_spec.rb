@@ -66,6 +66,14 @@ RSpec.describe Ratacharm::Components::Stopwatch do
     expect(row(described_class.new(label: ""), 6)).to eq("00:00 ")
   end
 
+  # ratatui refused Charming's string with such a label (TypeError); Charming shows it.
+  it "draws a label read in a C locale or as bytes as UTF-8" do
+    read = described_class.new(label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+
+    expect(row(read, 10)).to eq("00:00 café")
+    expect(row(described_class.new(label: "\xC3\xA9t\xC3\xA9".b), 9)).to eq("00:00 été") # ENV, File.binread
+  end
+
   it "paints with the theme's :text token, ratatui's default without a theme" do
     stopwatch = described_class.new
     expect(cell_at(stopwatch, 0, 0).fg).to be_nil

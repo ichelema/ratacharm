@@ -156,8 +156,9 @@ module Ratacharm
       end
 
       # Single line: tabs become spaces, newlines and other control characters go.
+      # Byte reads read as UTF-8 (Ansi.utf8).
       def sanitize(text)
-        text.to_s.tr("\t", " ").gsub(/[[:cntrl:]]/, "")
+        Ansi.utf8(text.to_s).tr("\t", " ").gsub(/[[:cntrl:]]/, "")
       end
 
       def insert(text)
