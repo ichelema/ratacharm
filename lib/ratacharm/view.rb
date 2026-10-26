@@ -15,16 +15,22 @@ module Ratacharm
     # breaks the controller's hit-testing.
     RESERVED = %i[assigns call draw panes].freeze
 
-    # True for a name no assign can take: the View API, and the public methods
-    # every object has (hash, method, display), which would win over the reader.
-    def self.reserved?(name) = RESERVED.include?(name) || Object.public_method_defined?(name)
+    # True for a name no assign can take: the View API, and Ruby's own public
+    # methods of every object (hash, method, display), which the view keeps.
+    def self.reserved?(name) = RESERVED.include?(name) || ruby_method?(name)
+
+    # A public method every object has from Ruby itself (Kernel, BasicObject),
+    # not one a library adds at runtime (ActiveSupport's presence, try).
+    def self.ruby_method?(name)
+      Object.public_method_defined?(name) && [Kernel, BasicObject].include?(Object.public_instance_method(name).owner)
+    end
 
     def initialize(**assigns)
       reserved = assigns.keys.select { |name| View.reserved?(name) }
       raise ArgumentError, "#{self.class}: View methods cannot be assign names (#{reserved.join(", ")})" if reserved.any?
 
       @assigns = assigns
-      assigns.each_key { |name| read_over_kernel(name) }
+      assigns.each_key { |name| read_over_object(name) }
     end
 
     attr_reader :assigns
@@ -57,11 +63,13 @@ module Ratacharm
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), frame.area) if style
     end
 
-    # Kernel's private methods (select, format, test, system...) win over
-    # method_missing, so such an assign read as the Kernel method. Called
-    # without arguments the name now reads the assign; with them, Kernel's.
-    def read_over_kernel(name)
-      return unless name.match?(/\A[a-z_]\w*\z/) && Kernel.private_method_defined?(name) && !name.start_with?("initialize")
+    # Kernel's private methods (select, format, test, system...) and the public
+    # ones a library adds to every object (ActiveSupport's presence, try) win
+    # over method_missing, so such an assign read as the method. Called
+    # without arguments the name now reads the assign; with them, the method.
+    def read_over_object(name)
+      kernel = name.match?(/\A[a-z_]\w*\z/) && Kernel.private_method_defined?(name) && !name.start_with?("initialize")
+      return unless kernel || Object.public_method_defined?(name) # Ruby's own public ones are reserved
 
       define_singleton_method(name) { |*args, &block| (args.empty? && block.nil?) ? @assigns[name] : super(*args, &block) }
     end

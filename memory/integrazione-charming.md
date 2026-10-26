@@ -116,10 +116,13 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     `Patches::ContentFocus` (incluso in `Charming::Controller` solo se manca).
 25. **Assign e Kernel.** Le view leggono gli assign con `method_missing`, quindi i metodi
     privati di Kernel (`select`, `test`, `format`) vincevano. Anche `Charming::View` ha lo
-    stesso limite. `Ratacharm::View` definisce un lettore per questi nomi, e i nomi
-    `assigns`, `call`, `draw`, `panes` e i metodi pubblici di ogni oggetto (`hash`,
-    `method`, `display`) sono vietati: `View.new` solleva ArgumentError (`View.reserved?`,
-    la stessa regola di `generate screen`). Charming lascia vincere i metodi in silenzio.
+    stesso limite. `Ratacharm::View` definisce un lettore per questi nomi e per i metodi
+    pubblici che una libreria aggiunge a ogni oggetto quando l'app gira (ActiveSupport:
+    `presence`, `try`; GEN-10). Sono vietati `assigns`, `call`, `draw`, `panes` e i
+    metodi pubblici di Ruby stesso, cioè con owner `Kernel` o `BasicObject` (`hash`,
+    `method`, `display`): `View.new` solleva ArgumentError (`View.reserved?` e
+    `View.ruby_method?`, la stessa regola di `generate screen`). Charming lascia vincere
+    i metodi in silenzio.
 26. **DSL `layout`.** `render_with_layout` di Charming avvolge solo i body a stringa: `draw`
     lo saltava. `ControllerHelpers#compose` avvolge la view in un `Ratacharm::Layout` con
     gli stessi assign di `layout_assigns` (view + `content`, `screen`, `controller`).

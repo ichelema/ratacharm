@@ -88,22 +88,16 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
-  # A database app loads ActiveRecord, whose ActiveSupport adds public methods to
-  # every object (Object#presence): the generated view raised ArgumentError.
-  it "refuses, in a database app, screen names its ActiveRecord adds to every object" do
-    app = generate_app(database: "sqlite3")
-    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app) }.not_to raise_error # no activerecord in this bundle
+  # A library can add public methods to every object at runtime (ActiveSupport's
+  # presence, once a --database app loads ActiveRecord): the view reads its
+  # assign over them, so the name works whether or not the library is loaded here.
+  it "accepts screen names a library adds to every object" do
+    app = generate_app
+    Object.define_method(:presence) { self } # what ActiveSupport adds
 
-    # A stand-in active_record adds the method, in a child process to keep it out of this one.
-    library = File.join(@tmp, "stand_in")
-    Dir.mkdir(library)
-    File.write(File.join(library, "active_record.rb"), "class Object\n  def presence = self\nend\n")
-    script = %(require "stringio"; require "ratacharm"; require "ratacharm/generators"; ) +
-      %(Ratacharm::Generators::ScreenGenerator.new("presence", [], out: StringIO.new, destination: ARGV[0]))
-    output, status = Open3.capture2e(RbConfig.ruby, "-I", library, "-e", script, app)
-
-    expect(status.success?).to be(false)
-    expect(output).to include("Invalid screen name: presence is Object#presence")
+    expect { Ratacharm::Generators::ScreenGenerator.new("presence", [], out: out, destination: app) }.not_to raise_error
+  ensure
+    Object.remove_method(:presence)
   end
 
   # app/views/ratacharm/ defines Demo::Ratacharm, and inside `module Demo` the

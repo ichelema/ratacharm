@@ -21,6 +21,19 @@ RSpec.describe Ratacharm::View do
     expect(screen_text(view, width: 20, height: 1)).to eq("picked unit iso 04  \n")
   end
 
+  # A library can add public methods to every object at runtime (ActiveSupport's
+  # presence, once an app loads ActiveRecord): View.new refused such assigns.
+  it "reads assigns named like methods a library adds to every object, keeping the method with arguments" do
+    Object.define_method(:presence) { |fallback = nil| fallback || :library } # what ActiveSupport adds
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{presence} #{presence(:kept)}"), area)
+    end.new(presence: "online")
+
+    expect(screen_text(view, width: 12, height: 1)).to eq("online kept \n")
+  ensure
+    Object.remove_method(:presence)
+  end
+
   it "refuses View method names and the methods every object has as assigns" do
     expect { described_class.new(panes: {}, title: "x") }.to raise_error(ArgumentError, /panes/)
     expect { described_class.new(hash: "a1b2c3d", method: "GET", display: "compact", title: "x") }

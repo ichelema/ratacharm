@@ -126,9 +126,11 @@ style without any code in the view.
 `Ratacharm::View` is immediate-mode: implement `draw(frame, area)` with
 RatatuiRuby widgets. The keywords given to `new` become readers (`greeting`
 above). `theme_style(:muted)` returns the app theme's style for a token, or nil
-without a theme. `assigns`, `call`, `draw`, `panes` and the methods every object
-has (`hash`, `method`, `display`, …) cannot be assign names: `new` raises
-ArgumentError.
+without a theme. `assigns`, `call`, `draw`, `panes` and Ruby's own methods of
+every object (`hash`, `method`, `display`, …) cannot be assign names: `new`
+raises ArgumentError. Methods a library adds to every object (ActiveSupport's
+`presence` and `try` in a `--database` app) can: the view reads the assign over
+them, and called with arguments they keep working.
 
 `ControllerHelpers#draw` responds with the view itself. Do not pass Ratacharm
 views to Charming's `render`: `render` turns every body into a String.
@@ -408,11 +410,10 @@ themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
 view module would hide a constant the generated code uses (`ratacharm`,
 `ratatui_ruby`, `charming`, `file`) or clash with the app's `VERSION`
 (`version`). `generate screen` also refuses names its view cannot read as an
-assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), methods every
-object has (`display`, `hash`; in a `--database` app also those ActiveSupport
-adds, like `presence` and `try`), the `frame` and `area` parameters of `draw`,
-and Ruby keywords (`case`, `self`). The generated controller spec checks the
-screen's own view, without the layout's sidebar.
+assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own
+methods of every object (`display`, `hash`), the `frame` and `area` parameters
+of `draw`, and Ruby keywords (`case`, `self`). The generated controller spec
+checks the screen's own view, without the layout's sidebar.
 
 ## Testing
 

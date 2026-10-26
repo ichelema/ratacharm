@@ -59,7 +59,8 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       fase di fix"
 - [x] Testo letto in locale C o come byte in TextInput, Spinner, Gauge/LineGauge/Progressbar,
       Stopwatch e Timer (2026-10-26): suite 991 esempi, 0 fallimenti nelle tre configurazioni
-- [x] App `--database` provata a mano e GEN-10 corretto (2026-10-26): suite 992 esempi,
+- [x] App `--database` provata a mano e GEN-10 corretto (2026-10-26): la View legge gli
+      assign sopra i metodi che le librerie aggiungono a `Object`; suite 993 esempi,
       0 fallimenti nelle tre configurazioni
 
 ## Stato del codice
@@ -80,8 +81,8 @@ Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
 - app generate con `--database`: la suite controlla solo i file generati. Provata a mano
   il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
-  funzionano; corretto il controllo dei nomi di `generate screen` (`presence`, vedi
-  [memory/bug.md](memory/bug.md), GEN-10).
+  funzionano; corretti gli assign con il nome di un metodo che una libreria aggiunge a
+  `Object` (`presence`, vedi [memory/bug.md](memory/bug.md), GEN-10).
 
 ## Comandi
 

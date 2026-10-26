@@ -3,7 +3,7 @@
 ## Suite
 
 Prima del lavoro (2026-10-25) la suite aveva 49 esempi: backend, componenti, generatori,
-senza rendering né end-to-end. Dopo il lavoro: 992 esempi, verdi anche con `NO_COLOR=1` e
+senza rendering né end-to-end. Dopo il lavoro: 993 esempi, verdi anche con `NO_COLOR=1` e
 con `LANG=C LC_ALL=C`. Struttura nuova:
 
 - `spec/<file>_spec.rb`: unità delle fondamenta (backend, ansi, theme, renderer, view,
@@ -20,8 +20,9 @@ con `LANG=C LC_ALL=C`. Struttura nuova:
 - `spec/generators_spec.rb` e `spec/cli_spec.rb`: generatori e CLI. Un test genera un'app,
   esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete). Le app
   `--database` non si installano in suite (activerecord non è nel bundle né installato):
-  il test di GEN-10 usa un `active_record.rb` finto in un sottoprocesso. Prova a mano di
-  un'app `--database`: `db_app_check.sh` nello scratchpad della sessione `d953ac91`.
+  le spec di GEN-10 definiscono per un esempio un metodo su `Object`, come fa
+  ActiveSupport, e lo tolgono in `ensure`. Prova a mano di un'app `--database`:
+  `db_app_check.sh` nello scratchpad della sessione `d953ac91`.
 - `COVERAGE=1 bundle exec rspec`: copertura con la stdlib (`spec/support/coverage.rb`).
   Il report elenca anche i file di `lib/` mai caricati.
 
