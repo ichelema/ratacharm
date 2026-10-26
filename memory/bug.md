@@ -47,6 +47,7 @@ documentato). "e2e" = riprodotto con il runtime reale sul terminale di test. I p
 | VIEW-1 | un assign con il nome di un metodo privato di Kernel (`select`, `test`) non si legge; un assign `panes` fa crashare il draw (INT-21) | `view.rb` | corretto |
 | VIEW-2 | `draw` accetta solo `Ratacharm::View`: una lambda solleva `NoMethodError` (INT-26) | `controller_helpers.rb` | corretto |
 | GEN-08 | uno screen chiamato come un metodo di ogni oggetto (`display`, `test`) genera codice che va in crash (VINT-02) | `generators/screen_generator.rb` | corretto (nome rifiutato) |
+| GEN-10 | app `--database`: `generate screen presence` accettato, ma a runtime ActiveSupport aggiunge `Object#presence` (anche `try`, `to_param`…): ArgumentError al draw e nelle spec generate (trovato provando a mano un'app `--database`, 2026-10-26) | `generators/screen_generator.rb` | corretto (con `config/database.rb` il generatore carica `active_record` prima del controllo; spec con un `active_record` finto in un sottoprocesso) |
 | KEY-4 | ctrl+\ e ctrl+] arrivano come ctrl+4 e ctrl+5 (INT-24) | `backend.rb` | corretto |
 | RESIZE-1 | Windows: il payload del resize differisce dalla dimensione disegnata, il hit-testing dei pane sbaglia (INT-16) | `backend.rb` | corretto (dimensione da `size`) |
 | DRAW-5 | un componente o una view passati a `frame.render_widget` non disegnano nulla (COV-04) | `renderer.rb` | corretto (`ClippedFrame`) |
