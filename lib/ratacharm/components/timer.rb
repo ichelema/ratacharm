@@ -40,7 +40,7 @@ module Ratacharm
       def focusable? = false
 
       def draw(frame, area)
-        text = @timer.render # Charming's own string: the time, then the label
+        text = Ansi.utf8(@timer.render) # Charming's own string: the time, then the label
         style = expired? ? theme_style(:warn, {fg: :yellow}) : theme_style(:text)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text, style: style), area)
       end

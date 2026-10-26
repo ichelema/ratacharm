@@ -49,7 +49,7 @@ module Ratacharm
 
       def line
         spans = [RatatuiRuby::Text::Span.new(content: frame, style: theme_style(:info, {fg: :cyan}))]
-        spans << RatatuiRuby::Text::Span.new(content: " #{label}") if label
+        spans << RatatuiRuby::Text::Span.new(content: " #{Ansi.utf8(label.to_s)}") if label # ratatui drops a non-UTF-8 span
         RatatuiRuby::Text::Line.new(spans: spans)
       end
     end

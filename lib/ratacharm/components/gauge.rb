@@ -93,8 +93,10 @@ module Ratacharm
 
       private
 
+      # A String label reads as UTF-8 (Ansi.utf8): ratatui raises on byte reads.
       def label_text
-        label.respond_to?(:call) ? label.call : label
+        text = label.respond_to?(:call) ? label.call : label
+        text.is_a?(String) ? Ansi.utf8(text) : text
       end
 
       def filled_style

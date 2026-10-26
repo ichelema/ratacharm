@@ -24,6 +24,14 @@ RSpec.describe Ratacharm::Components::Timer do
     expect(row(described_class.new(duration: 5, label: ""), 6)).to eq("00:05 ")
   end
 
+  # ratatui refused Charming's string with such a label (TypeError); Charming shows it.
+  it "draws a label read in a C locale or as bytes as UTF-8" do
+    read = described_class.new(duration: 5, label: String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII)) # File.read in a C locale
+
+    expect(row(read, 10)).to eq("00:05 café")
+    expect(row(described_class.new(duration: 5, label: "\xC3\xA9t\xC3\xA9".b), 9)).to eq("00:05 été") # ENV, File.binread
+  end
+
   it "counts down one second per tick by default, clamped at zero, returning itself" do
     timer = described_class.new(duration: 2)
 

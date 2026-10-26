@@ -42,7 +42,7 @@ module Ratacharm
       def focusable? = false
 
       def draw(frame, area)
-        text = @stopwatch.render # Charming's own string: the time, then the label
+        text = Ansi.utf8(@stopwatch.render) # Charming's own string: the time, then the label
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text, style: theme_style(:text)), area)
       end
     end
