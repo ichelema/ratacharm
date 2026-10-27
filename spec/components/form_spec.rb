@@ -269,6 +269,18 @@ RSpec.describe Ratacharm::Components::Form do
       end
     end
 
+    # Charming's humanize ran its regexps on the raw name: a US-ASCII name raised ArgumentError.
+    it "humanizes a field name read in a C locale or as bytes as UTF-8 and keeps the name as the key" do
+      [String.new("caf\xC3\xA9_x", encoding: Encoding::US_ASCII), "caf\xC3\xA9_x".b].each do |name|
+        form = described_class.new(fields: [{name: name, input: FormSpec::RC::TextInput.new, validate: ->(_) { "bad" }}])
+        press(form, "ctrl+s")
+
+        expect(rows(screen_text(form, width: 20, height: 3)).first).to eq("Café x  ✗ bad")
+        expect(form.values.keys).to eq([name])
+        expect(form.errors.keys).to eq([name])
+      end
+    end
+
     it "humanizes missing labels, marks required fields, and draws notes, help lines and errors" do
       press(form, "ctrl+s")
 
