@@ -529,8 +529,8 @@ bundle exec standardrb
 COVERAGE=1 bundle exec rspec
 ```
 
-The Gemfile uses the charming checkout at `../../Vendor/charming` when it
-exists, and the charming gem otherwise. `spec/integration/examples_spec.rb`
+The Gemfile uses the charming checkout at `../../Vendor/charming` or
+`../../../Vendor/charming` when one exists, and the charming gem otherwise. `spec/integration/examples_spec.rb`
 boots every example headless, and `spec/generators_spec.rb` generates an app,
 bundles it and runs its own specs.
 
