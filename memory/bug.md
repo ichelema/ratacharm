@@ -251,3 +251,130 @@ dataset) e Form::Multiselect di Charming dentro Embed (patch `Utf8MultiselectVal
 converte ogni label prima del join: con opzioni di encoding diversi il join di Charming
 sollevava già, quindi `Ansi.utf8(super)` come in `Utf8SelectValue` non basta). Restano fuori
 gli altri campi del Form di Charming (oltre a Select e Multiselect).
+
+## Revisione completa (workflow `ratacharm-full-review`, 2026-11-06)
+
+Revisione di tutto il codice: 7 revisori per area e 3 verificatori che hanno provato a
+smentire ogni finding. Poi 3 revisioni avversarie delle parti critiche (runtime, generatori,
+`test_helper.rb`, `viewport.rb`, `select.rb`), una per domanda: terminale reale (RC-ENV),
+dipendenze (RC-DEP), input ostile (RC-HOS). La revisione ha dato 93 finding: 3 smentiti,
+INP-1 unito a CORE-1, NAV-3 unito a CORE-3. Le revisioni avversarie ne hanno dati 17, con
+HOS-2 unito a CORE-4. Ho rieseguito le prove di tutti i finding critical e high e di 13
+finding avversari su 17: RC-ENV-4, RC-ENV-5 e RC-ENV-6 hanno solo la prova dell'agente.
+Gravità cambiate da me: RC-ENV-2 e RC-HOS-1 da high a medium (condizioni rare), RC-DEP-5 da
+medium a low (rischio futuro). Scenari, prove e correzioni proposte: `review/REPORT.md` e
+`review/result.json` nello scratchpad della sessione `3d0dfa1f`.
+
+Nessun difetto in: escape presi dai dati che arrivano al terminale (ratatui toglie C0 e C1
+dalle celle, Ansi toglie gli OSC); ripristino del terminale all'uscita, con i segnali e dopo
+SIGTSTP/SIGCONT; terminali da 1x1 a 300x100; CPU a riposo; fuzz con i seed da 1 a 5; path
+traversal nei NAME di `new` e `generate` (l'ACTION di `generate view` invece no: RC-GEN-1).
+La suite passa contro la PR #26 di Charming, contro charming 0.4.0 di rubygems e contro
+ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
+
+| ID | Gravità | Bug | File | Stato |
+|---|---|---|---|---|
+| RC-ENV-1 | critical | Quando il terminale si chiude (finestra, SSH, pane tmux) l'app resta viva al 100% di CPU, ignora SIGHUP e SIGTERM e non salva la sessione | `backend.rb:35` | aperto |
+| RC-CORE-1 | high | AltGr su Windows: i caratteri arrivano come ctrl+alt senza char e non si possono digitare; unito a INP-1 | `backend.rb:115` | aperto (plausibile, non riproducibile qui) |
+| RC-MVC-1 | high | Shell#screen_exited costruisce il focus all'uscita: uno slot che solleva rompe quit e navigazione | `shell.rb:118` | aperto |
+| RC-MVC-2 | high | run_app scrive sul terminale reale le sequenze OSC dell'app (appunti, notifiche, titolo, immagini) | `test_helper.rb:86` | aperto |
+| RC-VIS-1 | high | BarChart passa a ratatui tutte le barre dopo l'offset: con migliaia di barre la larghezza u16 va in overflow e ratatui va in panic | `components/bar_chart.rb:89` | aperto |
+| RC-CORE-2 | medium | Gauge o LineGauge annidato in Block, Layout, Overlay o Center con ratio fuori da 0..1: panic di ratatui, l'app muore | `renderer.rb:71` | aperto |
+| RC-CORE-3 | medium | Pane con origine negativa: il click colpisce la riga sbagliata; unito a NAV-3 | `component.rb:33` | aperto |
+| RC-CORE-4 | medium | SGR truecolor con componenti omessi: ArgumentError al disegno; unito a HOS-2 | `ansi.rb:126` | aperto |
+| RC-CORE-5 | medium | Gli escape registrati durante il draw vanno persi: un Image di Charming dentro Embed non compare mai | `renderer.rb:14` | aperto |
+| RC-CORE-6 | medium | Escape non CSI restano nel testo: «(B» di tput sgr0, «7» e «8» di ESC 7/ESC 8, payload DCS e APC | `ansi.rb:12` | aperto |
+| RC-DEP-1 | medium | In modalità errore Charming scarta i resize: dopo la chiusura dell'ErrorScreen i pane hanno la dimensione vecchia e il click va al componente sbagliato | `controller_helpers.rb:177` | aperto |
+| RC-DEP-2 | medium | Modal passa a ratatui uno scroll senza limite u16: con un messaggio oltre ~65535 righe RangeError a ogni draw e l'app resta nell'ErrorScreen | `components/modal.rb:91` | aperto |
+| RC-DEP-3 | medium | run_app esce con ctrl+c, ma nell'ErrorScreen di Charming ctrl+c chiude solo l'errore: il test resta appeso e solleva Timeout::Error al posto dell'errore dell'app | `test_helper.rb:82` | aperto |
+| RC-DEP-4 | medium | press e key_event di Charming::TestHelper non producono gli eventi del Backend: con press("space") un test unitario dice il contrario dell'app | `test_helper.rb:53` | aperto |
+| RC-ENV-2 | medium | Se init_terminal fallisce a metà (stdout non scrivibile), Ratacharm.run lascia la shell in raw mode, senza eco | `lib/ratacharm.rb:71` | aperto |
+| RC-ENV-3 | medium | crossterm accende sempre ?1003h (ogni movimento del mouse): coalesce_input smette di scartare le ripetizioni e all'uscita restano report del mouse nella shell (MOUSE-2 incompleto) | `backend.rb:119` | aperto |
+| RC-ENV-4 | medium | run_app con ctrl+z e poi fg in un terminale vero: l'app di test passa al terminale reale e run_app solleva RatatuiRuby::Error::Terminal | `test_helper.rb:86` | aperto (prova solo dell'agente) |
+| RC-ENV-5 | medium | Renderer#invalidate e Backend#clear non fanno nulla: dopo un resize che torna alla stessa dimensione, o un SIGCONT, lo schermo non viene ridisegnato; Charming invece lo pulisce e lo ridipinge | `renderer.rb:23` | aperto (prova solo dell'agente) |
+| RC-GEN-1 | medium | generate view: un'ACTION con ../ scrive fuori dall'app, e con --force sovrascrive file altrui | `generators/view_generator.rb:7` | aperto |
+| RC-GEN-2 | medium | generate controller/view: ACTION non valide (edit-item, 1st, --bogus) producono Ruby con errori di sintassi, ma l'exit è 0 | `generators/controller_generator.rb:13` | aperto |
+| RC-GEN-3 | medium | App --database: uno screen con il nome di un modello (task) dichiara `module Task` sopra la classe del modello: TypeError | `generators/screen_generator.rb:21` | aperto |
+| RC-GEN-4 | medium | ratacharm new accetta nomi d'app che non si installano o non partono (monitor, time, logger, json, file, timeout, ratacharm, charming) | `generators/app_generator.rb:45` | aperto |
+| RC-GEN-5 | medium | generate model file\|version passa dalla CLI di ratacharm senza ModuleNameCheck: l'app non parte o la spec del modello non carica | `cli.rb:15` | aperto |
+| RC-GEN-8 | medium | Il gemspec accetta charming fino a 0.99 (`~> 0.4`), ma ratacharm aggancia interni privati che cambiano tra le minor | `ratacharm.gemspec:23` | aperto (plausibile, non riproducibile qui) |
+| RC-HOS-1 | medium | Canvas con limiti enormi: il draw non torna mai, l'app ignora TERM e INT e il terminale resta rotto | `components/canvas.rb:56` | aperto |
+| RC-HOS-3 | medium | Ansi.utf8 non converte ISO-8859-1, Windows-1252 né Shift_JIS: Select, Sidebar, Tree e StatusBar sollevano, TextInput e TextArea perdono caratteri | `ansi.rb:43` | aperto |
+| RC-HOS-4 | medium | Tendina aperta sopra un altro pane: il click su un'opzione visibile va al componente nascosto sotto | `controller_helpers.rb:128` | aperto |
+| RC-HOS-5 | medium | Un errore con un messaggio non UTF-8 fa uscire l'app: l'ErrorScreen di Charming solleva e nessuna patch lo copre | `/Dati/Sviluppo/Vendor/charming/lib/charming/presentation/ui/width.rb:33` | aperto |
+| RC-INP-2 | medium | Autocomplete e Select sull'ultima riga: la lista non si vede, e invio sceglie un suggerimento mai mostrato | `components/autocomplete.rb:111` | aperto |
+| RC-INP-3 | medium | Select e Form::Multiselect tengono un offset di scroll vecchio: le opzioni restano nascoste sopra righe vuote | `components/select.rb:100` | aperto |
+| RC-INP-4 | medium | Autocomplete invia una copia convertita del suggerimento: i byte non UTF-8 diventano U+FFFD | `components/autocomplete.rb:38` | aperto |
+| RC-INP-5 | medium | TextInput con masked: un click porta il cursore dentro un grafema e la password cambia senza che si veda | `components/text_input.rb:124` | aperto |
+| RC-MVC-3 | medium | Uno slot chiamato compose rompe ogni draw | `controller_helpers.rb:32` | aperto |
+| RC-MVC-4 | medium | La palette di Shell non si vede sulle schermate che usano render, ma cattura i tasti | `shell.rb:42` | aperto |
+| RC-MVC-5 | medium | Un def al top level nasconde l'assign omonimo della View (GEN-10 e VIEW-1 incompleti) | `view.rb:71` | aperto |
+| RC-MVC-6 | medium | Gli slot che il layout legge con controller.component_for, come consiglia il README, restano senza tema né focus | `README.md:247` | aperto |
+| RC-MVC-7 | medium | Un content_area negativo arriva alla view del contenuto e Layout.split solleva RangeError | `layout.rb:30` | aperto |
+| RC-NAV-1 | medium | Viewport: con content Array le stringhe ANSI mostrano i codici di escape come testo | `components/viewport.rb:224` | aperto |
+| RC-NAV-2 | medium | Pane che esce dallo schermo: Viewport, List, Table e Tree misurano l'area intera, non quella disegnata | `components/viewport.rb:90` | aperto |
+| RC-OVL-1 | medium | Palette: con una label letta in locale C o come byte il draw e il filtro sollevano; con Shell l'app resta bloccata nella schermata d'errore | `components/palette.rb:148` | aperto |
+| RC-OVL-2 | medium | Toast chiuso con un click: il focus salta al primo pane e i tasti successivi agiscono sul componente sbagliato | `components/toast.rb:18` | aperto |
+| RC-VIS-2 | medium | Audio: un'etichetta letta come byte o in locale C solleva Encoding::CompatibilityError al draw | `components/audio.rb:45` | aperto |
+| RC-VIS-3 | medium | Image: il fallback arriva a ratatui senza conversione: con i byte solleva TypeError, con l'ANSI mostra frammenti di escape | `components/image.rb:54` | aperto |
+| RC-CORE-7 | low | Una view senza draw fa uscire l'app invece di mostrare l'ErrorScreen | `patches.rb:77` | aperto |
+| RC-CORE-8 | low | SGR 58/59 (colore della sottolineatura) non riconosciuto: i parametri diventano blink, dim, reset o colori | `ansi.rb:113` | aperto |
+| RC-CORE-9 | low | La cache di Theme cresce senza limiti e non si invalida mai | `theme.rb:15` | aperto |
+| RC-CORE-10 | low | renderer_spec non verifica che i body con solo draw e i componenti annidati ricevano il ClippedFrame | `spec/renderer_spec.rb:12` | aperto |
+| RC-CORE-11 | low | ansi_spec non fissa né il colore 37 né il reset con SGR vuoto | `spec/ansi_spec.rb:21` | aperto |
+| RC-CORE-12 | low | backend_spec accetta un hover tradotto come drag del tasto sinistro | `spec/backend_spec.rb:104` | aperto |
+| RC-CORE-13 | low | Backend::Size: i rami Hash e passthrough sono codice morto | `backend.rb:180` | aperto |
+| RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (plausibile, non riproducibile qui) |
+| RC-ENV-6 | low | examples/animation: se il terminale ha 0 colonne all'avvio, la view solleva ArgumentError e lo schermo resta vuoto anche dopo il resize, finché non si preme un tasto | `examples/animation/app.rb:19` | aperto (prova solo dell'agente) |
+| RC-GEN-6 | low | I generatori scrivono in qualsiasi cartella con un *.gemspec: nel checkout di ratacharm, generate screen lascia 6 file e rompe la suite | `generators/screen_generator.rb:11` | aperto |
+| RC-GEN-7 | low | L'app generata, impacchettata come gem, va in crash all'avvio: il gemspec esclude i .keep e Zeitwerk rifiuta app/components (fix di GEN-01 incompleto) | `generators/templates/app/root_file.template:15` | aperto |
+| RC-GEN-9 | low | Test: togliere `**super` dai pane del layout generato passa la suite dell'area, ma i componenti degli screen non ricevono più i click | `generators/templates/layout/sidebar/application_layout.rb.template:10` | aperto |
+| RC-GEN-10 | low | Seguendo il Quick start (root "home#show") e poi generate layout, la sidebar mostra "Home" due volte | `README.md:54` | aperto |
+| RC-GEN-11 | low | Test: togliere `Ratacharm::View::RESERVED` dal controllo di generate screen passa la suite; `generate screen panes` torna accettato e lo screen solleva ArgumentError | `spec/generators_spec.rb:79` | aperto |
+| RC-GEN-12 | low | Test: togliere il binding ctrl+t dal chrome di generate layout passa la suite dell'area | `spec/cli_spec.rb:82` | aperto |
+| RC-GEN-13 | low | Gli errori della CLI indicano ancora comandi `charming` ("Run `charming db:install sqlite3` first"): correzione di CLI-1 parziale | `cli.rb:26` | aperto |
+| RC-GEN-14 | low | examples/audio scrive /tmp/ratacharm-chime.wav con un nome fisso al caricamento: un secondo utente riceve Errno::EACCES | `examples/audio/app.rb:19` | aperto |
+| RC-GEN-15 | low | Test: `ratacharm new NAME --force` non ha test; se Ratacharm::CLI#new_app ignora --force, la suite passa | `spec/cli_spec.rb:22` | aperto |
+| RC-HOS-6 | low | Viewport conta i caratteri di controllo come colonne: righe vuote fantasma con wrap e scroll orizzontale oltre il testo | `components/viewport.rb:185` | aperto |
+| RC-INP-6 | low | Form: un help: che non è una String fa sollevare TypeError al draw | `components/form.rb:260` | aperto |
+| RC-INP-7 | low | Form: con un Select senza opzioni, invio non avanza né invia | `components/select.rb:133` | aperto |
+| RC-INP-8 | low | Select chiuso perde lo stile di un'etichetta ListItem, contro il commento della classe | `components/select.rb:156` | aperto |
+| RC-INP-9 | low | TextInput senza focus: un valore largo quanto il pane si vede senza il primo carattere | `components/text_input.rb:138` | aperto |
+| RC-INP-10 | low | Nell'esempio del commento di Select il pane si chiama color ma il componente è color_select | `components/select.rb:26` | aperto |
+| RC-INP-11 | low | Spec di Select: nessun test per il click oltre l'ultima opzione e per il Clear sotto la tendina | `components/select.rb:80` | aperto |
+| RC-INP-12 | low | Spec del Form: nessun test per il primo campo dopo una nota, per il paste su un campo senza testo e per il click oltre le opzioni di Form::Multiselect | `components/form.rb:56` | aperto |
+| RC-INP-13 | low | Spec di MultiSelectList: le etichette ListItem (riga 63) non vengono mai eseguite | `components/multi_select_list.rb:63` | aperto |
+| RC-INP-14 | low | Codice morto in Editing#follow: la guardia su size non scatta mai | `components/text_input.rb:70` | aperto |
+| RC-MVC-8 | low | Il layout di prova salta gli slot che hanno il nome di un metodo aggiunto a Object da una libreria (GEN-10) | `controller_helpers.rb:54` | aperto |
+| RC-MVC-9 | low | Il lettore degli assign passa le keyword al metodo nascosto come Hash posizionale | `view.rb:74` | aperto |
+| RC-MVC-10 | low | Uno slot :palette dell'app sostituisce quello di Shell e ctrl+p solleva NoMethodError | `shell.rb:32` | aperto |
+| RC-MVC-11 | low | type con "\n" inietta il carattere invece di Invio e l'a capo si perde | `test_helper.rb:104` | aperto |
+| RC-MVC-12 | low | Ogni run_app resta in memoria fino alla fine del processo | `test_helper.rb:86` | aperto |
+| RC-MVC-13 | low | Nessuna spec copre il timeout: di run_app | `test_helper.rb:85` | aperto |
+| RC-MVC-14 | low | La spec di GEN-10 copre solo i metodi definiti su Object, non quelli aggiunti con un modulo (try) | `spec/view_spec.rb:26` | aperto |
+| RC-MVC-15 | low | Nessuna spec disegna sotto un Ratacharm::Layout un body che risponde solo a draw | `controller_helpers.rb:34` | aperto |
+| RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto |
+| RC-NAV-5 | low | Tree.new(nodes: nil) solleva NoMethodError; il Tree di Charming accetta nil | `components/tree.rb:171` | aperto |
+| RC-NAV-7 | low | Test: nessuna spec clicca una riga di Table o Tree scrollati; un click che ignora l'offset passa tutta la suite | `components/table.rb:133` | aperto |
+| RC-NAV-8 | low | Test: viewport.rb:275 (Span in plain) non è mai eseguita; se la si cancella si ottiene TypeError e la suite passa | `components/viewport.rb:275` | aperto |
+| RC-NAV-9 | low | Test: i bordi delle colonne nel click sull'header non sono testati; togliere le colonne di spazio passa la suite | `components/table.rb:160` | aperto |
+| RC-NAV-10 | low | Test: la spec «esaustiva» della Scrollbar copre 3 configurazioni; quattro mutazioni realistiche passano la suite | `components/scrollbar.rb:152` | aperto |
+| RC-NAV-11 | low | Test: l'off-by-one di rewind in List, Table e Tree passa la suite (end + up fa scorrere la finestra) | `components/list.rb:146` | aperto |
+| RC-NAV-12 | low | Test: column: insieme a wrap: true non è testato; senza il clamp le righe a capo perdono le prime colonne | `components/viewport.rb:142` | aperto |
+| RC-NAV-13 | low | Test: lo scorrimento indietro di Tabs quando i titoli stanno esattamente nel pane non è testato (< passa la suite) | `components/tabs.rb:96` | aperto |
+| RC-NAV-14 | low | Test: l'ordinamento della Table con decimali e il terzo toggle sulla stessa colonna non sono testati | `components/table.rb:189` | aperto |
+| RC-NAV-15 | low | Test: un nodo del Tree con children: [] non è testato; trattarlo come ramo passa la suite | `components/tree.rb:181` | aperto |
+| RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto |
+| RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto |
+| RC-OVL-7 | low | Modal: tre mutazioni realistiche passano la suite dell'area (direzione della rotella, clamp dello scroll nel draw, confine del padding) | `components/modal.rb:65` | aperto |
+| RC-OVL-8 | low | Calendar: nessuna spec copre il limite della colonna (weekday > 6) | `components/calendar.rb:129` | aperto |
+| RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto |
+| RC-VIS-4 | low | Progressbar: il gradient ignora Charming::UI::ColorSupport.level e manda sempre colori a 24 bit | `components/progressbar.rb:83` | aperto |
+| RC-VIS-5 | low | Chart: etichette e lettura arrotondate a 2 decimali danno 0 per dati piccoli e '-0' per negativi piccoli | `components/chart.rb:148` | aperto |
+| RC-VIS-6 | low | Spinner: i frame personalizzati letti come byte spariscono, ma il README promette che Spinner disegna testo non UTF-8 | `components/spinner.rb:51` | aperto |
+| RC-VIS-7 | low | Timer, Stopwatch, Spinner, Gauge e Audio mostrano come testo gli escape di un'etichetta con lo stile di Charming | `components/timer.rb:43` | aperto |
+| RC-VIS-8 | low | Chart: un valore solo, o una serie costante, oltre 2**53 non si disegna, perché l'allargamento di ±1 si perde nei Float | `components/chart.rb:189` | aperto |
+| RC-VIS-9 | low | L'esempio nel commento di Paragraph usa Paragraph senza namespace e nel controller dà NameError | `components/paragraph.rb:17` | aperto |
+| RC-VIS-10 | low | chart_spec non intercetta tre mutazioni realistiche di Chart: base delle barre con dataset misti, guardia sui limiti degeneri, '2.0' → '2' | `spec/components/chart_spec.rb:138` | aperto |
+| RC-VIS-11 | low | image_spec non intercetta un'Image che disegna sotto il pane quando questo è più basso di rows (regressione di IMG-2) | `spec/components/image_spec.rb:28` | aperto |
+| RC-VIS-12 | low | progressbar_spec non intercetta un gradient con una cella in più (round invece di floor) | `spec/components/progressbar_spec.rb:83` | aperto |

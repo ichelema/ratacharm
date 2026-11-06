@@ -78,6 +78,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       upstream, `08b97c8`) e `Gemfile` che cerca anche `../../../Vendor/charming` per la
       nuova posizione del progetto (2026-11-06): suite 1019 esempi, 0 fallimenti nelle tre
       configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
+- [x] Revisione completa (workflow `ratacharm-full-review`, 2026-11-06): 10 agenti sul codice
+      e 3 revisioni avversarie (terminale reale in PTY, dipendenze con la PR #26 di Charming,
+      input ostile). 104 finding aperti: 1 critical, 4 high, 38 medium, 61 low; elenco in
+      [memory/bug.md](memory/bug.md), sezione "Revisione completa"
 
 ## Stato del codice
 
@@ -88,12 +92,15 @@ accettati") e nel README ("Known limits").
 
 ## Prossimo passo
 
-Nessun lavoro aperto. Controlli non fatti, candidati a issue nel progetto Linear Ratacharm:
+Correggere i finding aperti della revisione completa ([memory/bug.md](memory/bug.md),
+sezione "Revisione completa"). Prima RC-ENV-1 (critical): quando il terminale si chiude,
+l'app resta attiva al 100% di CPU e ignora SIGTERM. Poi i 4 high (RC-CORE-1, RC-MVC-1,
+RC-MVC-2, RC-VIS-1) e i 38 medium. Controlli ancora non fatti, candidati a issue nel
+progetto Linear Ratacharm:
 
-- terminale reale: la suite usa il terminale di test di RatatuiRuby; i PTY sono stati usati
-  solo per Quick start, sospensione (CORE-05) ed esempi singoli;
-- Windows: percorsi solo Windows (resize, audio, AltGr) e patch con la PR #26 di Charming,
-  perché manca un host Windows;
+- Windows: percorsi solo Windows (resize, audio, AltGr: vedi RC-CORE-1), perché manca un
+  host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
+  fallimenti, 2026-11-06);
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
 - app generate con `--database`: la suite controlla solo i file generati. Provata a mano
   il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
