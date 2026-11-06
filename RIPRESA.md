@@ -74,6 +74,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       `exe/ratacharm` ripristinato, test del Gemfile generato reso indipendente dal checkout
       di charming (su questo host charming 0.4.0 arriva da rubygems): suite 1019 esempi,
       0 fallimenti nelle tre configurazioni
+- [x] Checkout di charming ripristinato in `/Dati/Sviluppo/Vendor/charming` (`main`
+      upstream, `08b97c8`) e `Gemfile` che cerca anche `../../../Vendor/charming` per la
+      nuova posizione del progetto (2026-11-06): suite 1019 esempi, 0 fallimenti nelle tre
+      configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
 
 ## Stato del codice
 

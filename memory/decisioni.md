@@ -11,7 +11,8 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
 3. **2026-10-25 — Bug di charming: patch dentro ratacharm** (scelta dell'utente). Il checkout
    vendor resta intatto. Ogni patch indica il bug upstream in un commento e deve restare
    innocua quando charming contiene già la correzione (per esempio su Windows con la PR #26).
-4. **2026-10-25 — Dipendenze.** charming con path relativo `../../Vendor/charming`;
+4. **2026-10-25 — Dipendenze.** charming con path relativo `../../Vendor/charming`
+   (dal 2026-11-06 anche `../../../Vendor/charming`, vedi [ambiente.md](ambiente.md));
    ratatui_ruby da rubygems (1.5.2 precompilata), non dal checkout locale.
 5. **2026-10-25 — Documenti di sessione.** `RIPRESA.md` e `memory/` sono in git e in
    italiano. Il README resta in inglese come il resto della gem.

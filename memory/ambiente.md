@@ -4,11 +4,15 @@
 
 | Macchina | Progetto | charming | RatatuiRuby |
 |---|---|---|---|
-| Linux (Arch) | `/mnt/data/Sviluppo/Progetti/ratacharm` (alias `/Dati/...`) | `/mnt/data/Sviluppo/Vendor/charming` | `/mnt/data/Sviluppo/Vendor/RatatuiRuby` |
+| Linux (Arch) | `/Dati/Sviluppo/Progetti/Personali/20260827_ratacharm` | `/Dati/Sviluppo/Vendor/charming` | — |
 | Windows 11 (MSYS2 UCRT64) | `D:\Sviluppo\Progetti\ratacharm` | `D:\Sviluppo\Vendor\charming` | — |
 
-Il `Gemfile` usa `gem "charming", path: "../../Vendor/charming"`: il path relativo vale su
-entrambe le macchine. Il vecchio path assoluto `D:/...` rompeva `bundle install` su Linux.
+Il `Gemfile` usa il primo checkout che esiste tra `../../Vendor/charming` (Windows) e
+`../../../Vendor/charming` (Linux, dal 2026-11-06). Senza checkout usa la gem di rubygems.
+Il vecchio path assoluto `D:/...` rompeva `bundle install` su Linux.
+Il 2026-11-06 il progetto su Linux si è spostato da `/mnt/data/Sviluppo/Progetti/ratacharm`
+a `/Dati/...` (dataset ZFS `zpdati/dati`); `/mnt/data` non esiste più, e con lui i checkout
+locali di charming e RatatuiRuby. charming è stato clonato di nuovo; RatatuiRuby no.
 
 ## Dipendenze
 
