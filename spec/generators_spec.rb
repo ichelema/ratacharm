@@ -37,6 +37,7 @@ RSpec.describe "ratacharm generators" do
   end
 
   it "points the Gemfile at the checkouts ratacharm and charming run from" do
+    allow(Gem).to receive(:path).and_return([]) # charming may be an installed gem on this host
     gemfile = read(generate_app, "Gemfile")
 
     expect(gemfile).to include(%(gem "ratacharm", path: #{Ratacharm::Generators::AppGenerator::ROOT.inspect}))

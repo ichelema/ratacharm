@@ -70,6 +70,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       ActivityIndicator, BarChart, Chart e Form::Multiselect di Charming dentro Embed (ICH-212,
       2026-10-26): suite 1019 esempi, 0 fallimenti nelle tre configurazioni; esito in
       [memory/bug.md](memory/bug.md), sezione "Review della fase di fix"
+- [x] Ruby 4.0.7 di mise (2026-11-06): `bundle install`, permesso di esecuzione di
+      `exe/ratacharm` ripristinato, test del Gemfile generato reso indipendente dal checkout
+      di charming (su questo host charming 0.4.0 arriva da rubygems): suite 1019 esempi,
+      0 fallimenti nelle tre configurazioni
 
 ## Stato del codice
 
