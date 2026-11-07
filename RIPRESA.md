@@ -156,8 +156,7 @@ stima in taglie (XS…XL). L'ordine è il numero nel titolo (`[001]`…`[104]`) 
 milestone (F1…F9). I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417
 l'ultima. Le relazioni "blocks" di Linear indicano le dipendenze. Ogni issue rimanda alla sua
 riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
-[REPORT_REVIEW.md](REPORT_REVIEW.md), con scenario, prova e correzione proposta. Le
-descrizioni delle issue in Linear citano ancora `REPORT.md`: è lo stesso file, rinominato.
+[REPORT_REVIEW.md](REPORT_REVIEW.md), con scenario, prova e correzione proposta.
 
 1. Leggi questo file e [memory/indice.md](memory/indice.md), poi l'issue in Linear e la sua
    sezione in `REPORT_REVIEW.md`. Porta `master` in pari con
