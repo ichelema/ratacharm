@@ -11,6 +11,223 @@
 
 Revisione: 93 finding, 3 smentiti, 2 duplicati uniti. Revisioni avversarie: 17 finding, 1 unito (HOS-2 in CORE-4).
 
+## Perché 104 finding (analisi del 2026-11-07)
+
+104 conta i sintomi, non i problemi gravi. Nell'uso normale di un'app solo 3 finding la fanno
+uscire o la bloccano: ENV-1 (ICH-314, terminale chiuso), MVC-1 (ICH-315, uscita da Shell) e
+CORE-2 (ICH-334, Gauge annidato). 31 finding non sono difetti visibili oggi.
+
+```text
+110 ████████████████████████████████████████████ finding grezzi
+104 ██████████████████████████████████████████   aperti
+ 73 █████████████████████████████                visibili oggi
+ 42 █████████████████                            toccano chi usa l'app
+ 16 ██████                                       ...nell'uso normale
+  3 █                                            escono o si bloccano
+```
+
+Ogni livello è contenuto nel precedente:
+
+- 110: i finding grezzi, 93 della revisione e 17 delle revisioni avversarie.
+- 104: i finding aperti, dopo 3 smentiti (NAV-6, OVL-3, OVL-6) e 3 uniti (INP-1 in CORE-1,
+  NAV-3 in CORE-3, HOS-2 in CORE-4).
+- 73: i difetti visibili oggi. Restano fuori 27 spec mancanti, 2 codici morti (CORE-13,
+  INP-14) e 2 rischi legati a una versione futura di Charming (GEN-8, DEP-5).
+- 42: i difetti che toccano chi usa un'app costruita con ratacharm. Gli altri 31 visibili
+  toccano chi sviluppa con ratacharm: generatori, TestHelper, README.
+- 16: i difetti che capitano nell'uso normale (probabilità comune o plausibile). Gli altri 26
+  servono condizioni rare: locale C o Latin-1, migliaia di elementi, terminali minuscoli,
+  valori oltre 1e306.
+- 3: i difetti che fanno uscire o bloccare l'app nell'uso normale.
+
+### Perché sono così tanti
+
+1. **Ampiezza e strumenti nuovi.** 13 agenti hanno guardato tutto: codice, template, esempi,
+   README e spec. Le tre revisioni avversarie hanno usato strumenti mai provati prima su
+   questo progetto: PTY reali, la PR #26 di Charming, fuzz e testo Latin-1. Le revisioni
+   precedenti avevano un ambito più stretto: 38 finding (solo componenti di input), 71
+   (revisione finale), 5 (solo il patch dei fix).
+2. **Conteggio per sintomo, non per causa.** Ogni area ha riportato i suoi casi, quindi 15
+   gruppi sono quasi duplicati. Per esempio OVL-1, VIS-2 e VIS-6 sono lo stesso `Ansi.utf8`
+   mancante in tre componenti. Unendo questi gruppi, i difetti distinti sono 84.
+3. **Test forti sulle righe, deboli sui confini.** La suite esegue il 99,84% delle righe, ma
+   27 mutazioni realistiche la passano lo stesso. Sono 27 finding low di sole spec, e nessuno
+   è un bug oggi. La regola del progetto, «una spec che fallisce sul codice vecchio», fissa
+   il caso del bug ma non il confine accanto.
+4. **Lo stesso confine si ripete in 44 componenti.** ratacharm traduce a mano Charming
+   (stringhe ANSI in qualsiasi codifica, TTY in Ruby) verso RatatuiRuby (UTF-8, span, limiti
+   u16, crossterm), un componente alla volta. 14 classi di causa coprono 95 finding, e il
+   solo testo (UTF-8, ANSI, larghezze) ne conta 18. Spesso la regola giusta esiste già in un
+   altro componente: Chart scarta i limiti enormi e Canvas no (HOS-1), List riporta indietro
+   l'offset e Select no (INP-3), Theme segue il livello di colore e Progressbar no (VIS-4).
+5. **Le correzioni precedenti hanno chiuso casi, non classi.** Il testo non UTF-8 ha avuto
+   tre ondate di correzione: ICH-199, intitolata «in the remaining components», poi ICH-212
+   e ICH-228. Questa revisione ne trova altri 9 casi. Almeno 10 finding citano una
+   correzione precedente rimasta incompleta o una regressione, e 35 estendono issue già
+   aperte (ICH-200…211) ad altri componenti. Dove una spec prova tutti i componenti insieme,
+   la classe si ferma: dopo `spec/components/contract_spec.rb` nessun componente solleva più
+   su aree vuote o negative.
+
+### Le classi di causa
+
+Una correzione nel punto comune chiude più finding con una sola modifica. Dove il punto comune
+manca, ogni finding chiede la sua correzione. Alcuni finding stanno in due classi.
+
+| Classe di causa | Finding | ID | Correzione in un punto solo |
+|---|---|---|---|
+| Spec che passano con il codice mutato | 27 | MVC-13, GEN-11, GEN-15, CORE-10, OVL-7, NAV-7, NAV-11, CORE-11, MVC-15, MVC-14, INP-11, INP-12, CORE-12, GEN-9, GEN-12, NAV-15, NAV-12, NAV-8, VIS-12, VIS-10, NAV-9, NAV-14, NAV-13, INP-13, OVL-8, VIS-11, NAV-10 | no: ogni lacuna chiede la sua spec |
+| Testo non UTF-8 o non String convertito campo per campo | 9 | VIS-3, VIS-2, VIS-6, OVL-1, HOS-5, HOS-3, INP-4, INP-6, OVL-9 | in parte: `Ansi.utf8` (`lib/ratacharm/ansi.rb:39`) |
+| Generatori ereditati da Charming senza validazione comune | 9 | GEN-1, GEN-2, GEN-11, GEN-3, GEN-5, GEN-4, GEN-7, GEN-6, GEN-13 | sì: `ModuleNameCheck` (`lib/ratacharm/generators.rb:26`) per ogni comando e argomento |
+| Modalità errore e interni di Charming dati per scontati | 8 | DEP-3, GEN-8, DEP-1, HOS-5, CORE-5, CORE-7, ENV-6, DEP-5 | in parte: il percorso d'errore di Charming in `lib/ratacharm/patches.rb` |
+| Escape ANSI: parser parziale e conversione scelta dal componente | 7 | CORE-11, CORE-4, CORE-8, CORE-6, VIS-3, NAV-1, VIS-7 | in parte: parser SGR e altri escape in `lib/ratacharm/ansi.rb` |
+| Harness di test diverso dal percorso reale | 7 | MVC-2, ENV-4, MVC-12, DEP-3, MVC-13, DEP-4, MVC-11 | sì: un Backend e un Runtime di test in `lib/ratacharm/test_helper.rb:86` |
+| Area disegnata diversa dall'area usata per mouse e scroll | 6 | DEP-1, CORE-3, MVC-7, NAV-2, HOS-4, INP-2 | in parte: un helper unico per l'area visibile |
+| Nomi dell'app che collidono con i metodi di Ruby e di ratacharm | 6 | MVC-3, MVC-10, MVC-14, MVC-5, MVC-8, MVC-9 | sì: `read_over_object` (`lib/ratacharm/view.rb:70`) |
+| Documentazione ed esempi mai eseguiti | 6 | MVC-6, GEN-13, GEN-10, INP-8, INP-10, VIS-9 | no: ogni testo va corretto a mano |
+| Numeri fuori dal dominio di ratatui | 5 | VIS-1, CORE-2, HOS-1, DEP-2, VIS-8 | in parte: `ClippedFrame#safe` (`lib/ratacharm/renderer.rb:70`) |
+| Terminale reale: ciò che il TTY di Charming faceva e crossterm no | 5 | ENV-1, CORE-1, ENV-2, ENV-3, ENV-5 | no: quasi tutto in `lib/ratacharm/backend.rb`, una modifica per difetto |
+| Focus, tema e palette copiati a mano sui componenti | 5 | MVC-1, MVC-6, MVC-4, OVL-2, OVL-5 | no: regole sparse tra `shell.rb`, `controller_helpers.rb` e `block.rb` |
+| Stato di scroll ricopiato in ogni componente a lista | 5 | NAV-7, NAV-11, INP-3, NAV-12, NAV-4 | in parte: `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico |
+| Larghezza del testo diversa tra misura e disegno | 3 | INP-5, HOS-6, OVL-4 | no: servirebbe un helper unico per il testo mostrato |
+
+### Quanto pesano davvero
+
+- 61 finding su 104 sono low, e 87 hanno effort XS o S.
+- Le 31 voci non visibili oggi sono 27 spec mancanti, 2 codici morti e 2 rischi futuri.
+- Dei 42 finding che toccano l'utente, 26 servono condizioni rare. 10 di questi 26 fanno
+  uscire o bloccare l'app, ma solo con input estremi o insoliti: per esempio 16.390 barre
+  (VIS-1), più di 65.535 righe (DEP-2), limiti oltre 1e306 (HOS-1).
+- 6 finding hanno una prova più debole. CORE-1, GEN-8 e DEP-5 sono plausibili ma non
+  riproducibili su questo host. ENV-4, ENV-5 ed ENV-6 hanno solo la prova dell'agente.
+
+Ne segue un modo di lavorare: correggere ogni classe nel suo punto comune. L'ordine di
+[RIPRESA.md](RIPRESA.md) segue già queste classi: F1 tocca `run_app`, F2 i generatori, F3
+numeri e aree, F4 il testo.
+
+### Metodo
+
+- I conteggi vengono da uno script su `final.json`, `cards.json` e `why.json` (scratchpad
+  della sessione `3d0dfa1f`).
+- La classificazione dell'impatto e le classi di causa vengono dal workflow
+  `ratacharm-findings-why` (2 agenti in sola lettura, 2026-11-07). L'impatto è un giudizio
+  prudente dell'agente, non una misura.
+- Due numeri degli agenti erano imprecisi, e qui compaiono quelli controllati con lo script:
+  le issue già aperte estese sono 35 (non 31), e i finding che citano una correzione
+  incompleta sono almeno 10 (non 16).
+
+### Impatto di ogni finding
+
+Chi lo subisce: utente = chi usa un'app; sviluppatore = chi scrive un'app con ratacharm;
+manutentore = solo chi lavora su ratacharm. Probabilità: comune, plausibile, rara, artificiale.
+Le righe seguono l'ordine di lavoro (numero ICH).
+
+| ICH | ID | Gravità | Chi lo subisce | Probabilità | Conseguenza |
+|---|---|---|---|---|---|
+| ICH-314 | ENV-1 | critical | utente | comune | esce o si blocca |
+| ICH-315 | MVC-1 | high | utente | plausibile | esce o si blocca |
+| ICH-316 | VIS-1 | high | utente | rara | esce o si blocca |
+| ICH-317 | MVC-2 | high | sviluppatore | plausibile | fastidio |
+| ICH-318 | ENV-4 | medium | sviluppatore | rara | risultato sbagliato |
+| ICH-319 | MVC-12 | low | sviluppatore | plausibile | fastidio |
+| ICH-320 | DEP-3 | medium | sviluppatore | comune | risultato sbagliato |
+| ICH-321 | MVC-13 | low | manutentore | rara | nessuna per l'utente |
+| ICH-322 | DEP-4 | medium | sviluppatore | plausibile | risultato sbagliato |
+| ICH-323 | MVC-11 | low | sviluppatore | plausibile | risultato sbagliato |
+| ICH-324 | CORE-1 | high | utente | plausibile | risultato sbagliato |
+| ICH-325 | GEN-8 | medium | sviluppatore | rara | esce o si blocca |
+| ICH-326 | GEN-1 | medium | sviluppatore | artificiale | risultato sbagliato |
+| ICH-327 | GEN-2 | medium | sviluppatore | plausibile | risultato sbagliato |
+| ICH-328 | GEN-11 | low | manutentore | rara | nessuna per l'utente |
+| ICH-329 | GEN-3 | medium | sviluppatore | plausibile | risultato sbagliato |
+| ICH-330 | GEN-5 | medium | sviluppatore | rara | risultato sbagliato |
+| ICH-331 | GEN-15 | low | manutentore | rara | nessuna per l'utente |
+| ICH-332 | GEN-4 | medium | sviluppatore | plausibile | risultato sbagliato |
+| ICH-333 | CORE-10 | low | manutentore | rara | nessuna per l'utente |
+| ICH-334 | CORE-2 | medium | utente | plausibile | esce o si blocca |
+| ICH-335 | HOS-1 | medium | utente | rara | esce o si blocca |
+| ICH-336 | OVL-7 | low | manutentore | rara | nessuna per l'utente |
+| ICH-337 | DEP-2 | medium | utente | rara | esce o si blocca |
+| ICH-338 | DEP-1 | medium | utente | rara | risultato sbagliato |
+| ICH-339 | NAV-7 | low | manutentore | rara | nessuna per l'utente |
+| ICH-340 | NAV-11 | low | manutentore | rara | nessuna per l'utente |
+| ICH-341 | CORE-3 | medium | utente | rara | risultato sbagliato |
+| ICH-342 | MVC-7 | medium | utente | rara | risultato sbagliato |
+| ICH-343 | NAV-2 | medium | utente | rara | risultato sbagliato |
+| ICH-344 | CORE-11 | low | manutentore | rara | nessuna per l'utente |
+| ICH-345 | CORE-4 | medium | utente | rara | esce o si blocca |
+| ICH-346 | CORE-8 | low | utente | rara | fastidio |
+| ICH-347 | CORE-6 | medium | utente | plausibile | fastidio |
+| ICH-348 | VIS-3 | medium | utente | rara | esce o si blocca |
+| ICH-349 | VIS-2 | medium | utente | rara | esce o si blocca |
+| ICH-350 | VIS-6 | low | utente | rara | fastidio |
+| ICH-351 | OVL-1 | medium | utente | rara | esce o si blocca |
+| ICH-352 | HOS-5 | medium | utente | rara | esce o si blocca |
+| ICH-353 | HOS-3 | medium | utente | rara | esce o si blocca |
+| ICH-354 | INP-4 | medium | utente | rara | risultato sbagliato |
+| ICH-355 | NAV-1 | medium | utente | plausibile | risultato sbagliato |
+| ICH-356 | MVC-15 | low | manutentore | rara | nessuna per l'utente |
+| ICH-357 | MVC-3 | medium | sviluppatore | plausibile | risultato sbagliato |
+| ICH-358 | MVC-10 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-359 | MVC-14 | low | manutentore | rara | nessuna per l'utente |
+| ICH-360 | MVC-5 | medium | sviluppatore | rara | risultato sbagliato |
+| ICH-361 | MVC-8 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-362 | MVC-9 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-363 | MVC-6 | medium | sviluppatore | plausibile | fastidio |
+| ICH-364 | INP-3 | medium | utente | plausibile | risultato sbagliato |
+| ICH-365 | INP-5 | medium | utente | rara | risultato sbagliato |
+| ICH-366 | MVC-4 | medium | utente | rara | risultato sbagliato |
+| ICH-367 | INP-11 | low | manutentore | rara | nessuna per l'utente |
+| ICH-368 | INP-12 | low | manutentore | rara | nessuna per l'utente |
+| ICH-369 | HOS-4 | medium | utente | plausibile | risultato sbagliato |
+| ICH-370 | INP-2 | medium | utente | plausibile | risultato sbagliato |
+| ICH-371 | OVL-2 | medium | utente | plausibile | risultato sbagliato |
+| ICH-372 | CORE-5 | medium | utente | rara | risultato sbagliato |
+| ICH-373 | ENV-2 | medium | utente | rara | esce o si blocca |
+| ICH-374 | CORE-12 | low | manutentore | rara | nessuna per l'utente |
+| ICH-375 | ENV-3 | medium | utente | plausibile | fastidio |
+| ICH-376 | ENV-5 | medium | utente | rara | fastidio |
+| ICH-377 | CORE-7 | low | sviluppatore | plausibile | fastidio |
+| ICH-378 | CORE-13 | low | manutentore | artificiale | nessuna per l'utente |
+| ICH-379 | CORE-9 | low | utente | rara | fastidio |
+| ICH-380 | GEN-7 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-381 | GEN-6 | low | sviluppatore | plausibile | risultato sbagliato |
+| ICH-382 | GEN-13 | low | sviluppatore | plausibile | fastidio |
+| ICH-383 | GEN-9 | low | manutentore | rara | nessuna per l'utente |
+| ICH-384 | GEN-12 | low | manutentore | rara | nessuna per l'utente |
+| ICH-385 | GEN-10 | low | sviluppatore | plausibile | fastidio |
+| ICH-386 | GEN-14 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-387 | ENV-6 | low | sviluppatore | rara | fastidio |
+| ICH-388 | INP-6 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-389 | OVL-9 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-390 | NAV-15 | low | manutentore | rara | nessuna per l'utente |
+| ICH-391 | NAV-5 | low | sviluppatore | rara | risultato sbagliato |
+| ICH-392 | INP-7 | low | utente | plausibile | risultato sbagliato |
+| ICH-393 | INP-8 | low | sviluppatore | rara | fastidio |
+| ICH-394 | INP-10 | low | sviluppatore | plausibile | fastidio |
+| ICH-395 | VIS-9 | low | sviluppatore | plausibile | fastidio |
+| ICH-396 | INP-9 | low | utente | rara | fastidio |
+| ICH-397 | INP-14 | low | manutentore | artificiale | nessuna per l'utente |
+| ICH-398 | NAV-12 | low | manutentore | rara | nessuna per l'utente |
+| ICH-399 | NAV-4 | low | utente | plausibile | fastidio |
+| ICH-400 | NAV-8 | low | manutentore | rara | nessuna per l'utente |
+| ICH-401 | HOS-6 | low | utente | rara | fastidio |
+| ICH-402 | VIS-12 | low | manutentore | rara | nessuna per l'utente |
+| ICH-403 | VIS-4 | low | utente | plausibile | fastidio |
+| ICH-404 | VIS-10 | low | manutentore | rara | nessuna per l'utente |
+| ICH-405 | VIS-8 | low | utente | rara | fastidio |
+| ICH-406 | VIS-5 | low | utente | plausibile | risultato sbagliato |
+| ICH-407 | VIS-7 | low | sviluppatore | rara | fastidio |
+| ICH-408 | OVL-5 | low | utente | plausibile | fastidio |
+| ICH-409 | OVL-4 | low | utente | rara | fastidio |
+| ICH-410 | NAV-9 | low | manutentore | rara | nessuna per l'utente |
+| ICH-411 | NAV-14 | low | manutentore | rara | nessuna per l'utente |
+| ICH-412 | NAV-13 | low | manutentore | rara | nessuna per l'utente |
+| ICH-413 | INP-13 | low | manutentore | rara | nessuna per l'utente |
+| ICH-414 | OVL-8 | low | manutentore | rara | nessuna per l'utente |
+| ICH-415 | VIS-11 | low | manutentore | rara | nessuna per l'utente |
+| ICH-416 | NAV-10 | low | manutentore | rara | nessuna per l'utente |
+| ICH-417 | DEP-5 | low | sviluppatore | rara | risultato sbagliato |
+
 ## Cosa regge
 
 ### Domanda env: Perché ratacharm non dovrebbe funzionare su un terminale e su un sistema reali, fuori dal terminale di test di RatatuiRuby?
