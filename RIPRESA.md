@@ -83,15 +83,14 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       input ostile). 104 finding aperti: 1 critical, 4 high, 38 medium, 61 low; elenco in
       [memory/bug.md](memory/bug.md), sezione "Revisione completa"
 - [x] Issue Linear per i 104 finding (2026-11-07): ICH-314…ICH-417 nel progetto Ratacharm,
-      con gravità, effort, ordine e fase (milestone F1…F9); il report spostato nella radice
-      del repo come `REPORT.md`
+      con gravità, effort, ordine e fase (milestone F1…F9); report completo in
+      [REPORT_REVIEW.md](REPORT_REVIEW.md) nella radice del repo
 - [x] PR #3 (ICH-228) unita il 2026-11-07 (`ac2b7a6`), ICH-228 chiusa in Linear: sul nuovo
       `master` la suite ha 1020 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
       pulito
 - [x] Analisi del perché dei 104 finding (workflow `ratacharm-findings-why`, 2026-11-07):
-      sezione "Perché 104 finding" del report, sintesi in "Cosa dice l'analisi dei 104
-      finding". L'utente ha rinominato il report da `REPORT.md` a
-      [REPORT_REVIEW.md](REPORT_REVIEW.md)
+      sezione "Perché 104 finding" di [REPORT_REVIEW.md](REPORT_REVIEW.md), sintesi in "Cosa
+      dice l'analisi dei 104 finding"
 
 ## Stato del codice
 
