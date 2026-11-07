@@ -272,7 +272,7 @@ module Ratacharm
       end
 
       def label_line(field, active)
-        label = Ansi.utf8("#{field[:label] || Charming::Internal::Inflections.humanize(field[:name])}#{" *" if field[:required]}")
+        label = Ansi.utf8("#{field[:label] || Charming::Internal::Inflections.humanize(Ansi.utf8(field[:name]))}#{" *" if field[:required]}")
         spans = [RatatuiRuby::Text::Span.new(content: label, style: (focus_style if active))]
         error = errors[field[:name]]
         spans << RatatuiRuby::Text::Span.new(content: "  ✗ #{error}", style: theme_style(:warn, {fg: :yellow})) if error
