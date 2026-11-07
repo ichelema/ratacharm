@@ -85,6 +85,9 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
 - [x] Issue Linear per i 104 finding (2026-11-07): ICH-314…ICH-417 nel progetto Ratacharm,
       con gravità, effort, ordine e fase (milestone F1…F9); `REPORT.md` spostato nella radice
       del repo
+- [x] PR #3 (ICH-228) unita il 2026-11-07 (`ac2b7a6`), ICH-228 chiusa in Linear: sul nuovo
+      `master` la suite ha 1020 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
+      pulito
 
 ## Stato del codice
 
@@ -96,9 +99,9 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Far unire la PR #3 (ICH-228), poi correggere le issue ICH-314…ICH-417 nell'ordine della
-sezione "Come riprendere il lavoro". La prima è ICH-314 (RC-ENV-1, critical, effort L).
-Controlli ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
+Correggere le issue ICH-314…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prima è ICH-314 (RC-ENV-1, critical, effort L): nessuna issue la blocca. Controlli ancora
+non fatti, candidati a issue nel progetto Linear Ratacharm:
 
 - Windows: percorsi solo Windows (resize, audio, AltGr: vedi ICH-324), perché manca un
   host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
@@ -120,30 +123,27 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di [REPORT.md](REP
 scenario, prova e correzione proposta.
 
 1. Leggi questo file e [memory/indice.md](memory/indice.md), poi l'issue in Linear e la sua
-   sezione in `REPORT.md`.
-2. Fai unire per prima la PR #3 (ICH-228): tocca solo `form.rb` e `form_spec.rb` ed è senza
-   conflitti con `master` (stato dei check CI non controllato). Il merge lo fa l'utente. Poi
-   esegui `git fetch origin`.
-3. Prendi la prima issue aperta nell'ordine del titolo. Controlla che le issue che la
+   sezione in `REPORT.md`. Porta `master` in pari con `git pull --ff-only origin master`.
+2. Prendi la prima issue aperta nell'ordine del titolo. Controlla che le issue che la
    bloccano siano già in `master`.
-4. Crea branch e worktree da `origin/master` con
+3. Crea branch e worktree da `origin/master` con
    `/trinity:workflow:1_create-worktree master ICH-<numero> <modello>` (branch
    `bug/ICH-<numero>-<modello>`). Il comando ricava il prefisso dalla label: `Bug` → `bug`,
    `Improvement` e `Refactor` → `improvments`; con `Documentation` o `Performance` chiede il
    prefisso. Metti più issue nello stesso branch ("Nella stessa PR" nella descrizione) solo
    se hanno la stessa label.
-5. Nel worktree (`/trinity:workflow:2_work-issue`) scrivi prima una spec che fallisce sul
+4. Nel worktree (`/trinity:workflow:2_work-issue`) scrivi prima una spec che fallisce sul
    codice vecchio per il motivo giusto. Per le issue di sola spec, la spec deve fallire sul
    mutante descritto nell'issue. Sul codice vecchio le spec di ICH-316 (RC-VIS-1) e ICH-334
    (RC-CORE-2) mandano ratatui in panic e fermano tutto rspec, e il draw di ICH-335
    (RC-HOS-1) non torna: usa un sottoprocesso con timeout.
-6. Applica la correzione più piccola che soddisfa i criteri di accettazione. Se la causa è
+5. Applica la correzione più piccola che soddisfa i criteri di accettazione. Se la causa è
    comune a un gruppo di issue, correggila nel codice condiviso.
-7. Esegui la suite nelle tre configurazioni (normale, `NO_COLOR=1`, `LANG=C LC_ALL=C`) e
+6. Esegui la suite nelle tre configurazioni (normale, `NO_COLOR=1`, `LANG=C LC_ALL=C`) e
    `bundle exec standardrb`: tutto verde.
-8. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
+7. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
    lo fa l'utente.
-9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
+8. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
    rimuovi il worktree con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna
    questo file.
 
@@ -163,7 +163,6 @@ scenario, prova e correzione proposta.
 
 ### Issue già aperte dentro l'ordine
 
-- ICH-228: prima di F1 (PR #3).
 - ICH-209: in F2, tra ICH-330 e ICH-331: stesso controllo dei nomi di `screen_generator.rb`.
 - ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
