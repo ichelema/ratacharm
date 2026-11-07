@@ -83,11 +83,15 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       input ostile). 104 finding aperti: 1 critical, 4 high, 38 medium, 61 low; elenco in
       [memory/bug.md](memory/bug.md), sezione "Revisione completa"
 - [x] Issue Linear per i 104 finding (2026-11-07): ICH-314…ICH-417 nel progetto Ratacharm,
-      con gravità, effort, ordine e fase (milestone F1…F9); `REPORT.md` spostato nella radice
-      del repo
+      con gravità, effort, ordine e fase (milestone F1…F9); il report spostato nella radice
+      del repo come `REPORT.md`
 - [x] PR #3 (ICH-228) unita il 2026-11-07 (`ac2b7a6`), ICH-228 chiusa in Linear: sul nuovo
       `master` la suite ha 1020 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
       pulito
+- [x] Analisi del perché dei 104 finding (workflow `ratacharm-findings-why`, 2026-11-07):
+      sezione "Perché 104 finding" del report, sintesi in "Cosa dice l'analisi dei 104
+      finding". L'utente ha rinominato il report da `REPORT.md` a
+      [REPORT_REVIEW.md](REPORT_REVIEW.md)
 
 ## Stato del codice
 
@@ -112,6 +116,38 @@ non fatti, candidati a issue nel progetto Linear Ratacharm:
   funzionano; corretti gli assign con il nome di un metodo che una libreria aggiunge a
   `Object` (`presence`, vedi [memory/bug.md](memory/bug.md), GEN-10).
 
+## Cosa dice l'analisi dei 104 finding
+
+L'analisi completa è in [REPORT_REVIEW.md](REPORT_REVIEW.md), sezione "Perché 104 finding".
+In breve:
+
+- 104 conta i sintomi, non i problemi gravi. Nell'uso normale solo 3 finding fanno uscire o
+  bloccare l'app: ICH-314 (terminale chiuso), ICH-315 (uscita da Shell) e ICH-334 (Gauge
+  annidato). 16 finding toccano l'utente nell'uso normale.
+- 31 finding non sono difetti visibili oggi: 27 spec mancanti, 2 codici morti e 2 rischi
+  futuri. Unendo i quasi duplicati, i difetti distinti sono 84. 87 finding hanno effort XS o
+  S.
+- 14 classi di causa coprono 95 finding. ratacharm traduce a mano lo stesso confine tra
+  Charming e RatatuiRuby in 44 componenti. Le correzioni precedenti hanno chiuso casi, non
+  classi: il testo non UTF-8 ha avuto tre ondate (ICH-199, ICH-212, ICH-228), e qui tornano
+  altri 9 casi.
+- La suite esegue il 99,84% delle righe, ma 27 mutazioni realistiche la passano: la spec che
+  fallisce sul codice vecchio fissa il caso del bug, non il confine accanto.
+
+Classi con un punto comune di correzione: una modifica in quel punto chiude più issue.
+
+| Classe | Punto comune | Chiude | A parte |
+|---|---|---|---|
+| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb:26`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
+| `run_app` diverso dal percorso reale | Backend e Runtime di test in `lib/ratacharm/test_helper.rb:86` | ICH-317, ICH-318, ICH-319, ICH-320 | ICH-322, ICH-323 (riuso di `Backend#key_event`); ICH-321 (spec) |
+| Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:70`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
+| Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:39`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
+| Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
+| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
+| Area disegnata ≠ area del mouse | un helper unico, dalla regola di `Component::NonNegativeArea` (`lib/ratacharm/component.rb:27`) | ICH-341, ICH-342, ICH-343 | ICH-369, ICH-370 (tendina aperta) |
+| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb:70`), esteso ai figli e ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337 | ICH-405 (Chart) |
+| Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
+
 ## Come riprendere il lavoro
 
 Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm. La gravità
@@ -119,13 +155,16 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 stima in taglie (XS…XL). L'ordine è il numero nel titolo (`[001]`…`[104]`) e la fase è la
 milestone (F1…F9). I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417
 l'ultima. Le relazioni "blocks" di Linear indicano le dipendenze. Ogni issue rimanda alla sua
-riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di [REPORT.md](REPORT.md), con
-scenario, prova e correzione proposta.
+riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
+[REPORT_REVIEW.md](REPORT_REVIEW.md), con scenario, prova e correzione proposta. Le
+descrizioni delle issue in Linear citano ancora `REPORT.md`: è lo stesso file, rinominato.
 
 1. Leggi questo file e [memory/indice.md](memory/indice.md), poi l'issue in Linear e la sua
-   sezione in `REPORT.md`. Porta `master` in pari con `git pull --ff-only origin master`.
+   sezione in `REPORT_REVIEW.md`. Porta `master` in pari con
+   `git pull --ff-only origin master`.
 2. Prendi la prima issue aperta nell'ordine del titolo. Controlla che le issue che la
-   bloccano siano già in `master`.
+   bloccano siano già in `master`. Guarda nella tabella sopra se l'issue sta in una classe
+   con un punto comune.
 3. Crea branch e worktree da `origin/master` con
    `/trinity:workflow:1_create-worktree master ICH-<numero> <modello>` (branch
    `bug/ICH-<numero>-<modello>`). Il comando ricava il prefisso dalla label: `Bug` → `bug`,
@@ -137,15 +176,22 @@ scenario, prova e correzione proposta.
    mutante descritto nell'issue. Sul codice vecchio le spec di ICH-316 (RC-VIS-1) e ICH-334
    (RC-CORE-2) mandano ratatui in panic e fermano tutto rspec, e il draw di ICH-335
    (RC-HOS-1) non torna: usa un sottoprocesso con timeout.
-5. Applica la correzione più piccola che soddisfa i criteri di accettazione. Se la causa è
-   comune a un gruppo di issue, correggila nel codice condiviso.
-6. Esegui la suite nelle tre configurazioni (normale, `NO_COLOR=1`, `LANG=C LC_ALL=C`) e
+5. Applica la correzione più piccola che soddisfa i criteri di accettazione. Se l'issue sta
+   in una classe con un punto comune, correggi in quel punto. Nello stesso branch puoi
+   chiudere anche le issue della classe che la stessa modifica corregge, se hanno la stessa
+   label, anche quando vengono più avanti nell'ordine.
+6. Prova anche il confine accanto al bug: una mutazione realistica della correzione deve far
+   fallire almeno una spec. È la lezione dei 27 finding di sole spec.
+7. Esegui la suite nelle tre configurazioni (normale, `NO_COLOR=1`, `LANG=C LC_ALL=C`) e
    `bundle exec standardrb`: tutto verde.
-7. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
+8. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
    lo fa l'utente.
-8. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
+9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
    rimuovi il worktree con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna
    questo file.
+10. Quando una classe resta senza issue aperte, valuta una spec di contratto che la provi su
+    tutti i componenti, come `spec/components/contract_spec.rb` per le aree vuote. Finora è
+    l'unico mezzo che ha fermato una classe intera.
 
 ### Ordine di lavoro
 

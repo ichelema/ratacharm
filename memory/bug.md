@@ -262,8 +262,9 @@ INP-1 unito a CORE-1, NAV-3 unito a CORE-3. Le revisioni avversarie ne hanno dat
 HOS-2 unito a CORE-4. Ho rieseguito le prove di tutti i finding critical e high e di 13
 finding avversari su 17: RC-ENV-4, RC-ENV-5 e RC-ENV-6 hanno solo la prova dell'agente.
 Gravità cambiate da me: RC-ENV-2 e RC-HOS-1 da high a medium (condizioni rare), RC-DEP-5 da
-medium a low (rischio futuro). Scenari, prove e correzioni proposte: [REPORT.md](../REPORT.md)
-nella radice del repo. Gli script di prova citati come `$R/...` e `review/result.json` stanno
+medium a low (rischio futuro). Scenari, prove e correzioni proposte:
+[REPORT_REVIEW.md](../REPORT_REVIEW.md) nella radice del repo (fino al 2026-11-07
+`REPORT.md`). Gli script di prova citati come `$R/...` e `review/result.json` stanno
 nello scratchpad della sessione `3d0dfa1f` e possono non esistere più. Ogni riga ha una issue
 nel progetto Linear Ratacharm (ICH-314…ICH-417), con gravità, effort, ordine e fase: l'ordine
 di lavoro è in [RIPRESA.md](../RIPRESA.md), sezione "Come riprendere il lavoro".
