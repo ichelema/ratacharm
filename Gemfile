@@ -6,9 +6,9 @@ gemspec
 
 # The local charming checkout when there is one: ../../Vendor/charming on Windows
 # (D:\Sviluppo\Vendor\charming, branch fix/windows-support of PR #26) and
-# ../../../Vendor/charming on Linux (/Dati/Sviluppo/Vendor/charming, main).
-# Elsewhere the gemspec's charming comes from rubygems.
-charming = %w[../../Vendor/charming ../../../Vendor/charming]
+# ../../Fork/20261023_charming on Linux (/Dati/Sviluppo/Progetti/Fork/20261023_charming,
+# main of the ichelema/charming fork). Elsewhere the gemspec's charming comes from rubygems.
+charming = %w[../../Vendor/charming ../../Fork/20261023_charming]
   .map { |dir| File.expand_path(dir, __dir__) }.find { |dir| File.directory?(dir) }
 gem "charming", path: charming if charming
 
