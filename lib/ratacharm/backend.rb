@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "io/console"
+
 module Ratacharm
   # Terminal backend for Charming's Runtime, backed by RatatuiRuby (crossterm).
   # Translates RatatuiRuby events into Charming::Events. Terminal ownership maps
@@ -14,6 +16,8 @@ module Ratacharm
     CTRL_NAMES = {"4" => :backslash, "\\" => :backslash, "5" => :square_close, "]" => :square_close}.freeze
     # Printable chars Charming's TTY attaches to named keys (KeyNormalizer#printable_char).
     KEY_CHARS = {"enter" => "\n", "tab" => "\t", " " => " "}.freeze
+    # ioctl that counts the bytes waiting on a tty: macOS/BSD, else Linux.
+    FIONREAD = RUBY_PLATFORM.match?(/darwin|bsd/) ? 0x4004667F : 0x541B
 
     def initialize
       @mouse_motion = :drag
@@ -32,7 +36,7 @@ module Ratacharm
       return size_event if @resized
 
       event, @peeked = @peeked, nil
-      event || translate(RatatuiRuby.poll_event(timeout: timeout || 0.05))
+      event || translate(poll(timeout || 0.05))
     end
 
     # Charming's EventLoop drains a held key's auto-repeat while this is true
@@ -40,7 +44,7 @@ module Ratacharm
     def input_pending?
       return true if @resized
 
-      @peeked ||= translate(RatatuiRuby.poll_event(timeout: 0.0))
+      @peeked ||= translate(poll(0.0))
       !@peeked.nil?
     end
 
@@ -85,6 +89,54 @@ module Ratacharm
     def move_cursor(_row, _column) = nil
 
     private
+
+    # On a hung-up tty crossterm 0.29 spins forever on read() without the GVL, so
+    # no signal trap runs and the session is never saved. The wait happens in
+    # Ruby, where signals interrupt it, and crossterm runs only when it has
+    # something to read: bytes on the tty, or events left from its last read. An
+    # idle app never enters it. A hangup raises EOFError: Runtime#run's ensure
+    # saves the session and restores the terminal.
+    def poll(timeout)
+      return RatatuiRuby.poll_event(timeout: timeout) if Gem.win_platform? # IO.select can't wait on the console
+      return poll_now if @buffered || tty.wait_readable(timeout)
+
+      @resized = true if winsize_changed?
+      RatatuiRuby::Event::None.new
+    end
+
+    # ponytail: a hangup between this check and poll_event still spins crossterm
+    # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream.
+    def poll_now
+      raise EOFError, "terminal hung up" if hung_up?
+
+      RatatuiRuby.poll_event(timeout: 0.0).tap { @buffered = !it.none? }
+    end
+
+    # A tty that reads as ready with no bytes (or EIO, after a hangup) is closed.
+    def hung_up?
+      return false unless tty.wait_readable(0)
+
+      count = [0].pack("i")
+      tty.ioctl(FIONREAD, count)
+      count.unpack1("i").zero?
+    rescue Errno::EIO
+      true
+    end
+
+    # crossterm learns of SIGWINCH only inside poll_event, which an idle backend
+    # doesn't call: the size comes from the tty instead.
+    def winsize_changed?
+      previous, @winsize = @winsize, tty.winsize
+      !previous.nil? && previous != @winsize
+    rescue SystemCallError # not a tty, or hung up: the next wait reports it
+      false
+    end
+
+    # What crossterm reads: fd 0 when it is a tty, /dev/tty otherwise. A fresh IO
+    # has no Ruby read buffer that would make it look ready.
+    def tty
+      @tty ||= IO.for_fd(0, autoclose: false).then { |stdin| stdin.tty? ? stdin : File.open("/dev/tty") }
+    end
 
     def translate(event)
       return key_event(event) if event.key?

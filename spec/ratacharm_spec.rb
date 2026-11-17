@@ -21,6 +21,8 @@ RSpec.describe Ratacharm do
     RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
     RatatuiRuby.clear_events
     allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+    headless = Ratacharm::TestHelper::HeadlessBackend.new # no tty to wait on
+    allow(Ratacharm::Backend).to receive(:new).and_return(headless)
   end
 
   after { RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active? }
