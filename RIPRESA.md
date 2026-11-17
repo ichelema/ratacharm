@@ -91,6 +91,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
 - [x] Analisi del perché dei 104 finding (workflow `ratacharm-findings-why`, 2026-11-07):
       sezione "Perché 104 finding" di [REPORT_REVIEW.md](REPORT_REVIEW.md), sintesi in "Cosa
       dice l'analisi dei 104 finding"
+- [x] Checkout spostati (2026-11-17): il `Gemfile` cerca charming anche in
+      `../../Fork/20261023_charming`; RatatuiRuby di riferimento in
+      `/Dati/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby`. Suite 1020 esempi, 0 fallimenti
+      nelle tre configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
 
 ## Stato del codice
 

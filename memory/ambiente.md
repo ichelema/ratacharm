@@ -4,25 +4,25 @@
 
 | Macchina | Progetto | charming | RatatuiRuby |
 |---|---|---|---|
-| Linux (Arch) | `/Dati/Sviluppo/Progetti/Personali/20260827_ratacharm` | `/Dati/Sviluppo/Vendor/charming` | — |
+| Linux (Arch) | `/Dati/Sviluppo/Progetti/Personali/20260827_ratacharm` | `/Dati/Sviluppo/Progetti/Fork/20261023_charming` | `/Dati/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby` |
 | Windows 11 (MSYS2 UCRT64) | `D:\Sviluppo\Progetti\ratacharm` | `D:\Sviluppo\Vendor\charming` | — |
 
 Il `Gemfile` usa il primo checkout che esiste tra `../../Vendor/charming` (Windows) e
-`../../../Vendor/charming` (Linux, dal 2026-11-06). Senza checkout usa la gem di rubygems.
+`../../Fork/20261023_charming` (Linux, dal 2026-11-17). Senza checkout usa la gem di rubygems.
 Il vecchio path assoluto `D:/...` rompeva `bundle install` su Linux.
-Il 2026-11-06 il progetto su Linux si è spostato da `/mnt/data/Sviluppo/Progetti/ratacharm`
-a `/Dati/...` (dataset ZFS `zpdati/dati`); `/mnt/data` non esiste più, e con lui i checkout
-locali di charming e RatatuiRuby. charming è stato clonato di nuovo; RatatuiRuby no.
+Su Linux `/Dati` è un link a `/mnt/data` (2026-11-17). Il 2026-11-17 `/Dati/Sviluppo/Vendor`
+non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming) e
+`/Dati/Sviluppo/Progetti/Vendor` (RatatuiRuby).
 
 ## Dipendenze
 
 - Ruby 4.0.7 gestito da mise (`required_ruby_version >= 4.0`).
-- charming su Linux: `main` upstream (`lbpdevcodes/charming`), versione 0.4.0, commit
-  `08b97c8` (2026-08-20). Non contiene la PR #26 del fork `ichelema/charming`
+- charming su Linux: `main` del fork `ichelema/charming`, uguale a `main` upstream
+  (`lbpdevcodes/charming`), versione 0.4.0, commit `08b97c8` (2026-08-20). Non contiene la PR #26 del fork `ichelema/charming`
   (branch `fix/windows-support`). Su Windows il checkout dovrebbe essere su quel branch.
 - ratatui_ruby 1.5.2 da rubygems: esiste precompilata per `x86_64-linux` e
-  `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby è il tag `v1.5.2`
-  pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
+  `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby (`setdef/RatatuiRuby`) è il
+  tag `v1.5.2` pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
 - `Gemfile.lock` è ignorato da git (gem, non app).
 
 ## Comandi
