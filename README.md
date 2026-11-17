@@ -461,7 +461,8 @@ chords carry no character, a character never carries shift (`"G"`), space is
 `:space`, and ctrl+\ and ctrl+] keep their names. Drags and releases are never
 clicks; hover moves arrive only with `mouse_motion :all`. Resize, bracketed
 paste, focus events, `coalesce_input true` and suspension (SIGTSTP/SIGCONT)
-work.
+work. When the terminal closes (window, SSH, tmux pane) the app stops and saves
+its session, as on Charming's TTY.
 
 `Ratacharm::Patches` compensates for Charming bugs. Each patch is a no-op where
 Charming already has the fix:
@@ -497,6 +498,9 @@ Charming already has the fix:
   `Charming::UI::Background.assume = :light` for light terminals.
 - On Windows, bundler cannot run `exe/` files directly: use
   `bundle exec ruby exe/NAME`.
+- If the terminal closes in the instant crossterm reads a key, the app can
+  still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
+  terminal. An idle app never enters that read.
 
 ## Examples
 

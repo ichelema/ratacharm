@@ -44,5 +44,14 @@ Il runtime reale gira senza TTY sul terminale di test di RatatuiRuby:
 5. `RatatuiRuby.restore_terminal` chiude la sessione di test.
 
 Un renderer che registra `get_buffer_content` dopo ogni `render` cattura ogni frame.
+`run_app` usa `TestHelper::HeadlessBackend`, che chiama `poll_event(timeout:)` come prima
+di ICH-314: il terminale di test non ha un tty su cui aspettare. Una spec che chiama
+`Ratacharm.run` sul terminale di test deve sostituire `Backend.new` con `HeadlessBackend`
+(vedi `spec/ratacharm_spec.rb`), e una spec del Backend vero deve stubbare il metodo
+privato `tty` (vedi `spec/backend_spec.rb`).
+
+`spec/integration/hangup_spec.rb` avvia app vere su un PTY (`PTY.spawn`, `stty rows 24 cols
+80`) e chiude il master o manda segnali. Sul codice vecchio la spec uccide il gruppo di
+processi con SIGKILL nell'`ensure`.
 Il test helper di RatatuiRuby dipende da minitest (`stub`): con RSpec si chiamano
 direttamente le funzioni sopra.

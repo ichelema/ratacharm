@@ -50,6 +50,17 @@ Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKIL
   Usa `flatten(1)`.
 - `Canvas` ignora `Shape::Point`: per un punto usa una `Shape::Line` di lunghezza zero.
 - `poll_event(timeout: 0.0)` non blocca: è la base di `Backend#input_pending?`.
+- Terminale chiuso (finestra, SSH, pane tmux): `poll_event` entra in crossterm 0.29
+  (`src/event/source/unix/mio.rs:95`), dove il loop di `read()` non esce né con `Ok(0)` né
+  con un errore diverso da `WouldBlock`. Gira in `rb_thread_call_without_gvl` senza funzione
+  di sblocco (`ext/ratatui_ruby/src/events.rs:391`): CPU al 100%, nessun trap Ruby, serve
+  SIGKILL. Protezione (ICH-314): `Backend#poll` aspetta in Ruby sul tty (fd 0 se è un tty,
+  altrimenti `/dev/tty`, come crossterm) e chiama `poll_event(timeout: 0.0)` solo se il tty
+  ha byte o se l'ultima chiamata ha dato un evento. Un tty leggibile con 0 byte, o `EIO`
+  dall'ioctl `FIONREAD`, è un hangup: `EOFError`. Mentre è inattivo crossterm non vede
+  SIGWINCH, quindi il resize arriva da `IO#winsize` (crossterm consegna poi un secondo
+  Resize al primo input). Resta la race tra il controllo e `poll_event`, solo durante
+  l'input. `IO#nread` non esiste più in Ruby 4.0.
 - crossterm 0.29 non scrive nessun colore se `NO_COLOR` non è vuoto. L'`Image` di Kitty
   codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`.
 

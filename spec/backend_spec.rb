@@ -3,7 +3,17 @@
 require "spec_helper"
 
 RSpec.describe Ratacharm::Backend do
-  let(:backend) { described_class.new }
+  # The tty read_event waits on: a pipe holding a byte, so every read polls the
+  # stubbed crossterm, and an idle one for the waiting specs.
+  let(:tty) { IO.pipe.tap { |_, writer| writer.write("x") } }
+  let(:idle) { IO.pipe }
+  let(:backend) { on_tty(described_class.new) }
+
+  after { [*tty, *idle].each { |io| io.close unless io.closed? } }
+
+  def on_tty(backend, io = tty.first)
+    backend.tap { allow(it).to receive(:tty).and_return(io) }
+  end
 
   def translate(event, backend: self.backend)
     allow(RatatuiRuby).to receive(:poll_event).and_return(event)
@@ -104,7 +114,7 @@ RSpec.describe Ratacharm::Backend do
     it "drops hover moves unless the app opted into mouse_motion :all" do
       expect(mouse("moved", button: "none")).to be_nil
 
-      hover = described_class.new.tap { |b| b.enable_mouse_tracking(motion: :all) }
+      hover = on_tty(described_class.new.tap { |b| b.enable_mouse_tracking(motion: :all) })
       moved = translate(RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none"), backend: hover)
       expect(moved).to have_attributes(motion?: true, click?: false, release?: false)
     end
@@ -163,10 +173,96 @@ RSpec.describe Ratacharm::Backend do
     it "returns nil on Event::None so the runtime treats it as a timeout" do
       expect(translate(RatatuiRuby::Event::None.new)).to be_nil
     end
+  end
 
-    it "polls with the runtime's timeout, defaulting to 50ms" do
-      expect(RatatuiRuby).to receive(:poll_event).with(timeout: 0.05).and_return(RatatuiRuby::Event::None.new)
-      backend.read_event
+  # ENV-1: crossterm spun forever, without the GVL, on a hung-up tty, so no
+  # signal trap ran. The wait happens in Ruby; crossterm only reads what is there.
+  describe "waiting for input" do
+    let(:none) { RatatuiRuby::Event::None.new }
+    let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
+    let(:k) { RatatuiRuby::Event::Key.new(code: "k", modifiers: []) }
+    let(:waiting) { on_tty(described_class.new, idle.first) }
+
+    before { allow(idle.first).to receive(:wait_readable).and_call_original }
+
+    it "never enters crossterm while the tty is idle, and waits the runtime's timeout, 50ms by default" do
+      expect(RatatuiRuby).not_to receive(:poll_event)
+
+      expect(waiting.read_event).to be_nil
+      expect(waiting.read_event(timeout: 0.1)).to be_nil
+      expect(waiting.input_pending?).to be false
+      expect(idle.first).to have_received(:wait_readable).with(0.05).once
+      expect(idle.first).to have_received(:wait_readable).with(0.1).once
+    end
+
+    it "reads crossterm's leftover events without waiting on the tty, until it has none" do
+      allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, k, none)
+      idle.last.write("jk")
+
+      expect(waiting.read_event(timeout: 1).key).to eq(:j)
+      idle.first.read_nonblock(2) # crossterm read both keys at once
+      expect(waiting.read_event(timeout: 1).key).to eq(:k)
+      expect(waiting.read_event(timeout: 1)).to be_nil
+      expect(waiting.read_event(timeout: 0.05)).to be_nil
+
+      expect(RatatuiRuby).to have_received(:poll_event).exactly(3).times
+      expect(idle.first).to have_received(:wait_readable).with(1).once
+    end
+
+    it "raises EOFError without polling crossterm when the tty is readable with no bytes" do
+      expect(RatatuiRuby).not_to receive(:poll_event)
+      idle.last.close
+
+      expect { waiting.read_event }.to raise_error(EOFError)
+      expect { waiting.input_pending? }.to raise_error(EOFError)
+    end
+
+    it "checks for a hangup after the wait, before polling crossterm" do
+      expect(RatatuiRuby).not_to receive(:poll_event)
+      closer = Thread.new { sleep(0.05) && idle.last.close }
+
+      expect { waiting.read_event(timeout: 1) }.to raise_error(EOFError)
+    ensure
+      closer.join
+    end
+
+    context "on a real PTY", skip: Gem.win_platform? && "needs a POSIX PTY" do
+      before { require "pty" }
+
+      it "raises EOFError once the terminal closed (the byte count fails with EIO)" do
+        master, slave = PTY.open
+        master.close
+        expect(RatatuiRuby).not_to receive(:poll_event)
+
+        expect { on_tty(described_class.new, slave).read_event }.to raise_error(EOFError)
+      ensure
+        slave&.close
+      end
+
+      # crossterm sees SIGWINCH only inside poll_event, which an idle backend doesn't call.
+      it "reports a resize the idle tty saw, once" do
+        master, slave = PTY.open
+        master.winsize = [24, 80]
+        backend = on_tty(described_class.new, slave)
+        allow(backend).to receive(:size).and_return([100, 30])
+        expect(RatatuiRuby).not_to receive(:poll_event)
+
+        expect(backend.read_event(timeout: 0)).to be_nil
+        master.winsize = [30, 100]
+        expect(backend.read_event(timeout: 0)).to be_nil
+        expect(backend.read_event(timeout: 0)).to eq(Charming::Events::ResizeEvent.new(width: 100, height: 30))
+        expect(backend.read_event(timeout: 0)).to be_nil
+      ensure
+        [master, slave].each { it&.close }
+      end
+    end
+
+    it "waits inside crossterm on Windows, where IO.select cannot wait on the console" do
+      allow(Gem).to receive(:win_platform?).and_return(true)
+      expect(waiting).not_to receive(:tty)
+      expect(RatatuiRuby).to receive(:poll_event).with(timeout: 0.05).and_return(j)
+
+      expect(waiting.read_event.key).to eq(:j)
     end
   end
 
