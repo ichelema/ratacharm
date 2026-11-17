@@ -95,6 +95,10 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       `../../Fork/20261023_charming`; RatatuiRuby di riferimento in
       `/Dati/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby`. Suite 1020 esempi, 0 fallimenti
       nelle tre configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
+- [x] ICH-314 (RC-ENV-1, terminale chiuso) nella PR #4, da unire (2026-11-17): `Backend#poll`
+      aspetta in Ruby sul tty, `run_app` usa `TestHelper::HeadlessBackend`, prove su PTY in
+      `spec/integration/hangup_spec.rb`. Suite 1034 esempi, 0 fallimenti nelle tre
+      configurazioni; dettagli in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
 
 ## Stato del codice
 
@@ -106,9 +110,13 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-314…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prima è ICH-314 (RC-ENV-1, critical, effort L): nessuna issue la blocca. Controlli ancora
-non fatti, candidati a issue nel progetto Linear Ratacharm:
+Correggere le issue ICH-315…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+ICH-314 è nella PR #4, da unire. La prossima è ICH-315 (RC-MVC-1, high): nessuna issue la
+blocca. Controlli ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
+
+- segnalazioni upstream di ICH-314: il loop di `read()` di crossterm 0.29 su un tty chiuso e
+  la funzione di sblocco mancante in `poll_event` di ratatui_ruby. Finché mancano, resta la
+  race tra il controllo dell'hangup e `poll_event` mentre arriva input;
 
 - Windows: percorsi solo Windows (resize, audio, AltGr: vedi ICH-324), perché manca un
   host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
