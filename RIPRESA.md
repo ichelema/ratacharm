@@ -103,6 +103,11 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       e F5 (segnalazione upstream: ICH-534 e ICH-535) aperti. Sul nuovo `master` la suite
       ha 1039 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito; dettagli
       in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
+- [x] ICH-315 (RC-MVC-1, uscita da Shell), PR #5 (2026-11-18): `Shell#screen_exited` chiude
+      la palette solo se il focus esiste già, quindi l'uscita non costruisce gli slot. Due spec
+      in `spec/shell_spec.rb` (uscita con q dall'ErrorScreen, guardia che naviga prima del
+      draw) fermano anche il mutante `if focus`. Suite 1041 esempi, 0 fallimenti nelle tre
+      configurazioni, standardrb pulito
 
 ## Stato del codice
 
@@ -114,8 +119,10 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-315…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-315 (RC-MVC-1, high): nessuna issue la blocca. Restano aperte da ICH-314
+Correggere le issue ICH-316…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-316 (RC-VIS-1, high, panic di BarChart con migliaia di barre): sul codice
+vecchio la sua spec manda ratatui in panic, quindi serve un sottoprocesso con timeout (passo
+4). Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
