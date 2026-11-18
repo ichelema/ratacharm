@@ -82,6 +82,20 @@ RSpec.describe Ratacharm::TestHelper do
     expect(run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1).last).to eq("marks=1   \n")
   end
 
+  # Ratacharm::Backend waits on a tty crossterm holds in raw mode; a shell left
+  # raw by a killed app would hide the injected events from it.
+  it "never waits on a terminal, even one left in raw mode", skip: Gem.win_platform? && "needs a POSIX PTY" do
+    require "pty"
+    master, slave = PTY.open
+    slave.raw!
+    allow(IO).to receive(:for_fd).and_call_original
+    allow(IO).to receive(:for_fd).with(0, autoclose: false).and_return(slave)
+
+    expect(run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1, timeout: 2).last).to eq("marks=1   \n")
+  ensure
+    [master, slave].each { it&.close }
+  end
+
   it "restores the terminal even when the block raises" do
     expect { draw_text { raise "boom" } }.to raise_error("boom")
     expect(RatatuiRuby.terminal_active?).to be_falsy
