@@ -280,7 +280,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 |---|---|---|---|---|
 | RC-ENV-1 | critical | Quando il terminale si chiude (finestra, SSH, pane tmux) l'app resta viva al 100% di CPU, ignora SIGHUP e SIGTERM e non salva la sessione | `backend.rb:35` | corretto (ICH-314, PR #4, `0fcdc37`: attesa in Ruby sul tty, crossterm solo con byte o eventi residui) |
 | RC-CORE-1 | high | AltGr su Windows: i caratteri arrivano come ctrl+alt senza char e non si possono digitare; unito a INP-1 | `backend.rb:115` | aperto (ICH-324; plausibile, non riproducibile qui) |
-| RC-MVC-1 | high | Shell#screen_exited costruisce il focus all'uscita: uno slot che solleva rompe quit e navigazione | `shell.rb:118` | aperto (ICH-315) |
+| RC-MVC-1 | high | Shell#screen_exited costruisce il focus all'uscita: uno slot che solleva rompe quit e navigazione | `shell.rb:118` | corretto (ICH-315, PR #5: `screen_exited` chiude la palette solo se il focus esiste già, senza costruire il ring) |
 | RC-MVC-2 | high | run_app scrive sul terminale reale le sequenze OSC dell'app (appunti, notifiche, titolo, immagini) | `test_helper.rb:86` | aperto (ICH-317) |
 | RC-VIS-1 | high | BarChart passa a ratatui tutte le barre dopo l'offset: con migliaia di barre la larghezza u16 va in overflow e ratatui va in panic | `components/bar_chart.rb:89` | aperto (ICH-316) |
 | RC-CORE-2 | medium | Gauge o LineGauge annidato in Block, Layout, Overlay o Center con ratio fuori da 0..1: panic di ratatui, l'app muore | `renderer.rb:71` | aperto (ICH-334) |

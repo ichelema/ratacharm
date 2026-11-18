@@ -115,8 +115,11 @@ module Ratacharm
       value.respond_to?(:call) ? instance_exec(&value) : send(value)
     end
 
+    # Only a built focus can hold the palette scope (opening goes through #focus,
+    # and the controller lives for the whole screen). Building it here would run
+    # every slot factory on exit: one that raises breaks quit and navigation.
     def screen_exited
-      close_palette_scope
+      close_palette_scope if @focus
       super
     end
 
