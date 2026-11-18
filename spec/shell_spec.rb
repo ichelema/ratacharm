@@ -64,11 +64,14 @@ module ShellSpec
   end
 
   # A slot that cannot be built, as in an --database app before db:migrate.
+  # BUILDS records each attempt: exiting must not build it again.
+  BUILDS = []
+
   class BrokenController < Charming::Controller
     include Ratacharm::ControllerHelpers
     include Ratacharm::Shell
 
-    slot(:items) { raise "no such table: items" }
+    slot(:items) { (BUILDS << :items) && raise("no such table: items") }
 
     def show = draw(items)
   end
@@ -184,6 +187,8 @@ RSpec.describe Ratacharm::Shell do
   end
 
   describe "exiting the screen" do
+    before { ShellSpec::BUILDS.clear }
+
     it "quits from the ErrorScreen without building the slots again, and saves the session" do
       app = ShellSpec::BrokenApplication.new
       allow(app).to receive(:save_session).and_call_original
@@ -191,6 +196,7 @@ RSpec.describe Ratacharm::Shell do
       frames = run_app(app, keystroke("q"), quit: false, width: 70, height: 14) # q: ctrl+c only dismisses the ErrorScreen
 
       expect(frames.first).to include("no such table: items")
+      expect(ShellSpec::BUILDS).to eq([:items]) # the first draw only
       expect(app).to have_received(:save_session)
     end
 
@@ -198,6 +204,7 @@ RSpec.describe Ratacharm::Shell do
       frames = run_app(ShellSpec::GuardApplication.new, width: 70, height: 14)
 
       expect(frames.last).to include("Home log:  focus=:sidebar")
+      expect(ShellSpec::BUILDS).to be_empty
     end
   end
 
