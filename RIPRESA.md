@@ -100,7 +100,7 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       `spec/integration/hangup_spec.rb`. La review indipendente (Sonnet) ha trovato F1-F5:
       F1 (busy-loop con oltre 1 KB di input arretrato), F2 (spec POSIX su Windows) e F3
       (`Ratacharm.run` sul terminale di test) corretti nella stessa PR; F4 (Resize doppio)
-      e F5 (segnalazione upstream) aperti. Suite 1038 esempi, 0 fallimenti nelle tre
+      e F5 (segnalazione upstream) aperti. Suite 1039 esempi, 0 fallimenti nelle tre
       configurazioni; dettagli in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
 
 ## Stato del codice

@@ -205,10 +205,11 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     end
   end
 
-  it "reads keys from stdin when it is a terminal other than the controlling one, like crossterm" do
+  # No SIGHUP comes when a terminal other than the controlling one closes.
+  it "reads keys from stdin when it is a terminal other than the controlling one, like crossterm, and stops when it closes" do
     keyboard, other = PTY.open
     with_persist_app(stdin: other.path, keyboard: keyboard) do |app, session|
-      app.hang_up
+      keyboard.close
 
       expect(app.gone_within?(2)).to be true
       expect(JSON.parse(File.read(session))).to eq("presses" => 3)
