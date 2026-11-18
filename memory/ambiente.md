@@ -24,6 +24,10 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby (`setdef/RatatuiRuby`) è il
   tag `v1.5.2` pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
 - `Gemfile.lock` è ignorato da git (gem, non app).
+- Nei worktree in `.claude/worktrees/<nome>` il `Gemfile` non trova il fork di charming
+  (`../../Fork/...` punta dentro `.claude`) e usa charming 0.4.0 di rubygems: serve
+  `bundle install` nel worktree. La gem differisce dal fork (`08b97c8`) solo in
+  `lib/charming/welcome/show_view.rb` (2026-11-17).
 
 ## Comandi
 

@@ -278,7 +278,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 
 | ID | Gravità | Bug | File | Stato |
 |---|---|---|---|---|
-| RC-ENV-1 | critical | Quando il terminale si chiude (finestra, SSH, pane tmux) l'app resta viva al 100% di CPU, ignora SIGHUP e SIGTERM e non salva la sessione | `backend.rb:35` | aperto (ICH-314) |
+| RC-ENV-1 | critical | Quando il terminale si chiude (finestra, SSH, pane tmux) l'app resta viva al 100% di CPU, ignora SIGHUP e SIGTERM e non salva la sessione | `backend.rb:35` | corretto (ICH-314, PR #4: attesa in Ruby sul tty, crossterm solo con byte o eventi residui) |
 | RC-CORE-1 | high | AltGr su Windows: i caratteri arrivano come ctrl+alt senza char e non si possono digitare; unito a INP-1 | `backend.rb:115` | aperto (ICH-324; plausibile, non riproducibile qui) |
 | RC-MVC-1 | high | Shell#screen_exited costruisce il focus all'uscita: uno slot che solleva rompe quit e navigazione | `shell.rb:118` | aperto (ICH-315) |
 | RC-MVC-2 | high | run_app scrive sul terminale reale le sequenze OSC dell'app (appunti, notifiche, titolo, immagini) | `test_helper.rb:86` | aperto (ICH-317) |
