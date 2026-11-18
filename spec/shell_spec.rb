@@ -62,6 +62,32 @@ module ShellSpec
       screen :about, "about#show", title: "About"
     end
   end
+
+  # A slot that cannot be built, as in an --database app before db:migrate.
+  class BrokenController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+    include Ratacharm::Shell
+
+    slot(:items) { raise "no such table: items" }
+
+    def show = draw(items)
+  end
+
+  # A guard that redirects before the first draw.
+  class GuardController < BrokenController
+    def show = navigate(:home)
+  end
+
+  class BrokenApplication < Charming::Application
+    routes { root "broken#show" }
+  end
+
+  class GuardApplication < Charming::Application
+    routes do
+      root "guard#show"
+      screen :home, "home#show"
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Shell do
@@ -154,6 +180,24 @@ RSpec.describe Ratacharm::Shell do
       end
 
       expect(build_controller(controller_class).focus.ring).to eq([:list])
+    end
+  end
+
+  describe "exiting the screen" do
+    it "quits from the ErrorScreen without building the slots again, and saves the session" do
+      app = ShellSpec::BrokenApplication.new
+      allow(app).to receive(:save_session).and_call_original
+
+      frames = run_app(app, keystroke("q"), quit: false, width: 70, height: 14) # q: ctrl+c only dismisses the ErrorScreen
+
+      expect(frames.first).to include("no such table: items")
+      expect(app).to have_received(:save_session)
+    end
+
+    it "navigates away before the first draw without building the screen's slots" do
+      frames = run_app(ShellSpec::GuardApplication.new, width: 70, height: 14)
+
+      expect(frames.last).to include("Home log:  focus=:sidebar")
     end
   end
 
