@@ -93,12 +93,12 @@ module Ratacharm
     # On a hung-up tty crossterm 0.29 spins forever on read() without the GVL, so
     # no signal trap runs and the session is never saved. The wait happens in
     # Ruby, where signals interrupt it, and crossterm runs only when it has
-    # something to read: bytes on the tty, or events left from its last read. An
-    # idle app never enters it. A hangup raises EOFError: Runtime#run's ensure
-    # saves the session and restores the terminal.
+    # something to read: bytes on the tty, or events left from its last read. A
+    # hangup raises EOFError: Runtime#run's ensure saves the session and
+    # restores the terminal.
     def poll(timeout)
-      return RatatuiRuby.poll_event(timeout: timeout) if Gem.win_platform? # IO.select can't wait on the console
-      return poll_now if @buffered || tty.wait_readable(timeout)
+      return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
+      return poll_now(timeout) if @buffered || tty.wait_readable(timeout)
 
       @resized = true if winsize_changed?
       RatatuiRuby::Event::None.new
@@ -106,10 +106,24 @@ module Ratacharm
 
     # ponytail: a hangup between this check and poll_event still spins crossterm
     # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream.
-    def poll_now
+    def poll_now(timeout)
       raise EOFError, "terminal hung up" if hung_up?
 
-      RatatuiRuby.poll_event(timeout: 0.0).tap { @buffered = !it.none? }
+      RatatuiRuby.poll_event(timeout: 0.0).tap do |event|
+        @buffered = !event.none?
+        # crossterm reads 1 KB at a time and the rest only once more bytes come:
+        # the tty stays ready meanwhile, so wait instead of spinning.
+        sleep(timeout) if event.none? && tty.wait_readable(0)
+      end
+    end
+
+    # Whether crossterm reads the tty: it holds it in raw mode (no echo). Not on
+    # Windows, where IO.select can't wait on the console, nor on RatatuiRuby's
+    # test terminal, whose inject_test_event queue lives inside poll_event.
+    def crossterm_tty?
+      !Gem.win_platform? && !tty.nil? && !tty.echo?
+    rescue SystemCallError # hung up (EIO): the tty path reports it
+      true
     end
 
     # A tty that reads as ready with no bytes (or EIO, after a hangup) is closed.
@@ -132,10 +146,15 @@ module Ratacharm
       false
     end
 
-    # What crossterm reads: fd 0 when it is a tty, /dev/tty otherwise. A fresh IO
-    # has no Ruby read buffer that would make it look ready.
+    # What crossterm reads: fd 0 when it is a tty, /dev/tty otherwise; nil with
+    # no controlling terminal. A fresh IO has no Ruby read buffer that would make
+    # it look ready.
     def tty
-      @tty ||= IO.for_fd(0, autoclose: false).then { |stdin| stdin.tty? ? stdin : File.open("/dev/tty") }
+      return @tty if defined?(@tty)
+
+      @tty = IO.for_fd(0, autoclose: false).then { |stdin| stdin.tty? ? stdin : File.open("/dev/tty") }
+    rescue Errno::ENXIO
+      @tty = nil
     end
 
     def translate(event)

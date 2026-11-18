@@ -61,6 +61,13 @@ Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKIL
   SIGWINCH, quindi il resize arriva da `IO#winsize` (crossterm consegna poi un secondo
   Resize al primo input). Resta la race tra il controllo e `poll_event`, solo durante
   l'input. `IO#nread` non esiste più in Ruby 4.0.
+- crossterm legge al massimo 1 KB per `read()` e il resto solo quando arrivano byte nuovi
+  (epoll edge-triggered): oltre 1 KB arretrato, `poll_event` dà `None` con il tty ancora
+  leggibile. `Backend#poll_now` allora aspetta il timeout invece di girare al 100% (review
+  di ICH-314, F1). L'input rimasto arriva con il byte successivo, come prima di ICH-314.
+- Il percorso con l'attesa sul tty vale solo se crossterm tiene il tty in raw mode (`echo?`
+  falso). Senza tty (`ENXIO` su `/dev/tty`) o con un tty con echo, cioè sul terminale di
+  test di RatatuiRuby, `Backend#poll` chiama `poll_event(timeout:)` come prima.
 - crossterm 0.29 non scrive nessun colore se `NO_COLOR` non è vuoto. L'`Image` di Kitty
   codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`.
 
