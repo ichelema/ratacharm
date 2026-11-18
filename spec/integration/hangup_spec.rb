@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "etc"
 require "json"
 require "pty"
 require "shellwords"
@@ -62,6 +63,12 @@ module HangupSpec
     def write(text) = @writer.write(text)
 
     def signal(name) = Process.kill(name, @pid)
+
+    # CPU time the app has used so far (Linux /proc).
+    def cpu_seconds
+      fields = File.read("/proc/#{@pid}/stat").split(") ").last.split
+      fields.values_at(11, 12).sum(&:to_i) / Etc.sysconf(Etc::SC_CLK_TCK).to_f
+    end
 
     def hang_up
       [@reader, @writer].each(&:close)
@@ -158,6 +165,23 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
       expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
       app.hang_up
 
+      expect(app.gone_within?(2)).to be true
+    end
+  end
+
+  # crossterm reads 1 KB at a time and the rest only once more bytes come: a
+  # backlog (a paste, mouse moves while the app is busy) must not spin.
+  it "idles with more input than crossterm reads at once, and still stops when the terminal closes" do
+    skip "needs /proc" unless File.exist?("/proc/self/stat")
+    with_app(hello) do |app|
+      expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
+      app.write("j" * 1500)
+      sleep(0.3)
+      used = app.cpu_seconds
+      sleep(1)
+
+      expect(app.cpu_seconds - used).to be < 0.3
+      app.hang_up
       expect(app.gone_within?(2)).to be true
     end
   end

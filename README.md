@@ -498,9 +498,10 @@ Charming already has the fix:
   `Charming::UI::Background.assume = :light` for light terminals.
 - On Windows, bundler cannot run `exe/` files directly: use
   `bundle exec ruby exe/NAME`.
-- If the terminal closes in the instant crossterm reads a key, the app can
+- If the terminal closes in the instant crossterm reads input, the app can
   still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
-  terminal. An idle app never enters that read.
+  terminal. The app enters that read only when input arrives, or every 50 ms
+  while crossterm leaves input unread (it reads 1 KB at a time).
 
 ## Examples
 
