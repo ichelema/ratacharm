@@ -1,0 +1,232 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "etc"
+require "json"
+require "pty"
+require "shellwords"
+require "tmpdir"
+
+module HangupSpec
+  ROOT = File.expand_path("../..", __dir__)
+
+  # Counts presses in a persisted session; the third press shows a marker that
+  # ratatui's diff writes in one run, so the spec knows every key was handled.
+  PERSIST_APP = <<~RUBY
+    require "ratacharm"
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "space", :count
+
+      def show
+        text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
+        draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), frame.area) })
+      end
+
+      def count
+        session[:presses] = session[:presses].to_i + 1
+        show
+      end
+    end
+
+    class PersistApp < Charming::Application
+      persist_session to: ENV.fetch("SESSION_PATH")
+      routes { root "home#show" }
+    end
+
+    Ratacharm.run(PersistApp.new)
+  RUBY
+
+  # A Ruby script on its own PTY at 80x24. The child leads the session, so
+  # closing the master hangs up its controlling terminal like closing a window.
+  class PtyApp
+    attr_reader :output
+
+    def initialize(script, env: {}, wrapper: false, stdin: nil)
+      command = Shellwords.join([RbConfig.ruby, "-I", File.join(ROOT, "lib"), script])
+      command += " < #{Shellwords.escape(stdin)}" if stdin
+      # A non-interactive sh takes the kernel's SIGHUP and dies without passing it
+      # on: the app learns of the hangup only from its tty.
+      command = wrapper ? "#{command}; :" : "exec #{command}"
+      @reader, @writer, @pid = PTY.spawn(env, "stty rows 24 cols 80 && #{command}")
+      @output = +""
+    end
+
+    def wait_for(text, seconds: 10)
+      deadline = now + seconds
+      drain until @output.include?(text) || now > deadline
+      @output.include?(text)
+    end
+
+    def write(text) = @writer.write(text)
+
+    def signal(name) = Process.kill(name, @pid)
+
+    # CPU time the app has used so far (Linux /proc).
+    def cpu_seconds
+      fields = File.read("/proc/#{@pid}/stat").split(") ").last.split
+      fields.values_at(11, 12).sum(&:to_i) / Etc.sysconf(Etc::SC_CLK_TCK).to_f
+    end
+
+    def hang_up
+      [@reader, @writer].each(&:close)
+    end
+
+    # True when every process of the app's group has exited within *seconds*.
+    def gone_within?(seconds)
+      deadline = now + seconds
+      loop do
+        reap
+        Process.kill(0, -@pid)
+        return false if now > deadline
+
+        @reader.closed? ? sleep(0.05) : drain
+      end
+    rescue Errno::ESRCH
+      nil while !@reader.closed? && drain # the last frame and the terminal restore
+      true
+    end
+
+    def kill
+      Process.kill(:KILL, -@pid)
+    rescue Errno::ESRCH
+      nil
+    ensure
+      reap
+      hang_up unless @reader.closed?
+    end
+
+    private
+
+    # Reads what the app wrote within 50ms; false when nothing came.
+    def drain
+      return false unless @reader.wait_readable(0.05)
+
+      @output << @reader.read_nonblock(65_536)
+    rescue IO::WaitReadable
+      false
+    rescue EOFError, Errno::EIO # every slave fd is closed
+      sleep(0.05)
+      false
+    end
+
+    # A zombie leader still counts as a member of its process group.
+    def reap
+      Process.waitpid(@pid, Process::WNOHANG)
+    rescue Errno::ECHILD
+      nil
+    end
+
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end
+
+# ENV-1: crossterm spun forever, without the GVL, on a hung-up tty: the app
+# stayed at 100% CPU, deaf to every signal but SIGKILL, and never saved its
+# session. A closed terminal must stop the app the way Charming's TTY does.
+RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY" do
+  let(:hello) { File.join(HangupSpec::ROOT, "examples/hello/app.rb") }
+
+  def with_app(script, **options)
+    app = HangupSpec::PtyApp.new(script, **options)
+    yield app
+  ensure
+    app&.kill
+  end
+
+  # *keyboard*: where the presses are typed, the app's terminal by default.
+  def with_persist_app(keyboard: nil, **options)
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "app.rb")
+      File.write(script, HangupSpec::PERSIST_APP)
+      session = File.join(dir, "session.json")
+      with_app(script, env: {"SESSION_PATH" => session}, **options) do |app|
+        expect(app.wait_for("presses=0")).to be(true), "no first frame:\n#{app.output.inspect}"
+        (keyboard || app).write("   ")
+        expect(app.wait_for("HANGUP-NOW")).to be(true), "the presses never landed:\n#{app.output.inspect}"
+        yield app, session
+      end
+    end
+  end
+
+  it "stops the app when its terminal closes" do
+    with_app(hello) do |app|
+      expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
+      app.hang_up
+
+      expect(app.gone_within?(2)).to be true
+    end
+  end
+
+  it "stops the app when its terminal closes and nobody sends it SIGHUP" do
+    with_app(hello, wrapper: true) do |app|
+      expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
+      app.hang_up
+
+      expect(app.gone_within?(2)).to be true
+    end
+  end
+
+  # crossterm reads 1 KB at a time and the rest only once more bytes come: a
+  # backlog (a paste, mouse moves while the app is busy) must not spin.
+  it "idles with more input than crossterm reads at once, and still stops when the terminal closes" do
+    skip "needs /proc" unless File.exist?("/proc/self/stat")
+    with_app(hello) do |app|
+      expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
+      app.write("j" * 1500)
+      sleep(0.3)
+      used = app.cpu_seconds
+      sleep(1)
+
+      expect(app.cpu_seconds - used).to be < 0.3
+      app.hang_up
+      expect(app.gone_within?(2)).to be true
+    end
+  end
+
+  it "saves the session when the terminal closes" do
+    with_persist_app do |app, session|
+      app.hang_up
+
+      expect(app.gone_within?(2)).to be true
+      expect(JSON.parse(File.read(session))).to eq("presses" => 3)
+    end
+  end
+
+  # crossterm reads /dev/tty when stdin is not a terminal: so must the wait.
+  it "reads keys from /dev/tty when stdin is not a terminal, and stops when the terminal closes" do
+    with_persist_app(stdin: File::NULL) do |app, session|
+      app.hang_up
+
+      expect(app.gone_within?(2)).to be true
+      expect(JSON.parse(File.read(session))).to eq("presses" => 3)
+    end
+  end
+
+  # No SIGHUP comes when a terminal other than the controlling one closes.
+  it "reads keys from stdin when it is a terminal other than the controlling one, like crossterm, and stops when it closes" do
+    keyboard, other = PTY.open
+    with_persist_app(stdin: other.path, keyboard: keyboard) do |app, session|
+      keyboard.close
+
+      expect(app.gone_within?(2)).to be true
+      expect(JSON.parse(File.read(session))).to eq("presses" => 3)
+    end
+  ensure
+    [keyboard, other].each { it&.close }
+  end
+
+  %w[TERM HUP INT].each do |name|
+    it "stops through Runtime#run's ensure on SIG#{name} while waiting for input" do
+      with_persist_app do |app, session|
+        app.signal(name)
+
+        expect(app.gone_within?(2)).to be true
+        expect(JSON.parse(File.read(session))).to eq("presses" => 3)
+        expect(app.output).to include("\e[?1049l") # alt screen left: terminal restored
+      end
+    end
+  end
+end

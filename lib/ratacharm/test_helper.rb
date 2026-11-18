@@ -83,7 +83,7 @@ module Ratacharm
           RatatuiRuby.inject_test_event(event.type, event.data)
         end
         Timeout.timeout(timeout) do
-          Charming::Runtime.new(application, backend: Backend.new, renderer: renderer).run
+          Charming::Runtime.new(application, backend: HeadlessBackend.new, renderer: renderer).run
         end
       end
       renderer.frames
@@ -148,6 +148,14 @@ module Ratacharm
       return Ansi.strip(Ansi.utf8(body)) if body.is_a?(String)
 
       screen_text(body, width: width, height: height)
+    end
+
+    # run_app's backend: the headless terminal has no tty to wait on, and
+    # inject_test_event's queue lives inside poll_event.
+    class HeadlessBackend < Backend
+      private
+
+      def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout)
     end
 
     # Renderer that snapshots the buffer after every repaint.
