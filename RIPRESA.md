@@ -95,13 +95,14 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       `../../Fork/20261023_charming`; RatatuiRuby di riferimento in
       `/Dati/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby`. Suite 1020 esempi, 0 fallimenti
       nelle tre configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
-- [x] ICH-314 (RC-ENV-1, terminale chiuso) nella PR #4, da unire (2026-11-17): `Backend#poll`
+- [x] ICH-314 (RC-ENV-1, terminale chiuso), PR #4 unita il 2026-11-18 (`0fcdc37`): `Backend#poll`
       aspetta in Ruby sul tty, `run_app` usa `TestHelper::HeadlessBackend`, prove su PTY in
       `spec/integration/hangup_spec.rb`. La review indipendente (Sonnet) ha trovato F1-F5:
       F1 (busy-loop con oltre 1 KB di input arretrato), F2 (spec POSIX su Windows) e F3
       (`Ratacharm.run` sul terminale di test) corretti nella stessa PR; F4 (Resize doppio)
-      e F5 (segnalazione upstream) aperti. Suite 1039 esempi, 0 fallimenti nelle tre
-      configurazioni; dettagli in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
+      e F5 (segnalazione upstream: ICH-534 e ICH-535) aperti. Sul nuovo `master` la suite
+      ha 1039 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito; dettagli
+      in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
 
 ## Stato del codice
 
@@ -114,12 +115,14 @@ riprendere il lavoro".
 ## Prossimo passo
 
 Correggere le issue ICH-315…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-ICH-314 è nella PR #4, da unire. La prossima è ICH-315 (RC-MVC-1, high): nessuna issue la
-blocca. Controlli ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
+La prossima è ICH-315 (RC-MVC-1, high): nessuna issue la blocca. Restano aperte da ICH-314
+le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
+ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
+resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
+ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
 
-- segnalazioni upstream di ICH-314: il loop di `read()` di crossterm 0.29 su un tty chiuso e
-  la funzione di sblocco mancante in `poll_event` di ratatui_ruby. Finché mancano, resta la
-  race tra il controllo dell'hangup e `poll_event` mentre arriva input;
+- F4 della review di ICH-314: dopo un resize da inattivo arriva un secondo `ResizeEvent` al
+  primo input (un ridisegno in più, low);
 
 - Windows: percorsi solo Windows (resize, audio, AltGr: vedi ICH-324), perché manca un
   host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
@@ -198,7 +201,10 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
 7. Esegui la suite nelle tre configurazioni (normale, `NO_COLOR=1`, `LANG=C LC_ALL=C`) e
    `bundle exec standardrb`: tutto verde.
 8. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
-   lo fa l'utente.
+   lo fa l'utente. Lingua: il progetto Linear Ratacharm ha la label `lang:en`, quindi
+   messaggi di commit, titolo e descrizione della PR vanno in inglese (dal passo 4 in poi).
+   Il testo delle issue resta in italiano, come le issue esistenti, e così `RIPRESA.md` e
+   `memory/`.
 9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
    rimuovi il worktree con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna
    questo file.
