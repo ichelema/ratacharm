@@ -9,7 +9,7 @@ Fatti controllati con test o script headless. Le insidie del contratto con Charm
 |---|---|
 | `Widgets::Clear` su celle fuori dal buffer | `ClippedFrame` ritaglia ogni rettangolo |
 | `Gauge` / `LineGauge` con `ratio` fuori da 0..1 o NaN (ratatui fa `assert`) | `ClippedFrame#safe` porta il ratio in 0..1 (NaN → 0) |
-| `BarChart` verticale con migliaia di barre: ratatui somma la larghezza delle barre in u16, la somma va in overflow (16_390 barre con i default, 1873 con `bar_width: 30` e `bar_gap: 5`), sembra entrare nel pane e ratatui disegna fuori dal buffer | `Components::BarChart` passa a ratatui solo le barre che entrano (`first(fitting)`, ICH-316) |
+| `BarChart` con migliaia di barre, in tutte e due le direzioni: ratatui somma la larghezza delle barre in u16, la somma va in overflow (16_390 barre con i default, 1873 con `bar_width: 30` e `bar_gap: 5`, 32_770 orizzontali con `bar_width: 1`), sembra entrare nel pane e ratatui disegna fuori dal buffer. Il panic dipende dal resto della somma: 16_374 barre non vanno in panic | `Components::BarChart` passa a ratatui solo le barre che entrano (`first(fitting)`, ICH-316) |
 
 Una view che disegna sul frame del Renderer passa sempre da `ClippedFrame`. Chi chiama
 `RatatuiRuby.draw` da solo non ha queste protezioni.
