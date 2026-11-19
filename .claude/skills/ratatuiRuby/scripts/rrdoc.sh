@@ -20,7 +20,9 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || (cd "$SCRIPT_DIR/../../../.." && pwd))
+# The project is the current directory, so the skill also works when it is
+# installed as a user skill outside the project.
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SRC=${RATATUI_RUBY_SRC:-/mnt/data/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby}
 BODY_MAX=60
 
@@ -34,7 +36,12 @@ nobundle() {
 }
 
 GEM=${RATATUI_RUBY_GEM:-$(cd "$ROOT" && nobundle bundle info --path ratatui_ruby 2>/dev/null || true)}
-[[ -d $GEM/lib ]] || die "ratatui_ruby gem not found (bundle info --path ratatui_ruby in $ROOT); set RATATUI_RUBY_GEM"
+if [[ -z $GEM || ! -d $GEM/lib ]]; then
+  # no bundle with ratatui_ruby here: fall back to the newest installed gem
+  GEM=$(nobundle ruby -e 'print Gem::Specification.find_by_name("ratatui_ruby").gem_dir' 2>/dev/null || true)
+  [[ -n $GEM && -d $GEM/lib ]] || die "ratatui_ruby gem not found (no bundle in $ROOT, no installed gem); set RATATUI_RUBY_GEM"
+  echo "!! no Gemfile with ratatui_ruby in $ROOT: using the newest installed gem" >&2
+fi
 VERSION=$(basename "$GEM" | sed -E 's/^ratatui_ruby-([0-9][^-]*).*/\1/')
 RI_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/ratatui-ruby-ri/$(basename "$GEM")
 

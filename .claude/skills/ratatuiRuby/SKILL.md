@@ -1,5 +1,5 @@
 ---
-name: ratatui-ruby-docs
+name: ratatuiRuby
 description: Look up the RatatuiRuby API (the ratatui_ruby gem) in the installed gem — RDoc, Ruby source, RBS signatures and the Rust code behind native methods — plus verified design guidance (immediate mode, gotchas, lifecycle, architecture) and runnable examples. Use this skill whenever a task touches a RatatuiRuby class or method — widgets (Paragraph, Block, List, Table, Tabs, Gauge, Chart, Scrollbar...), Layout/Rect/Constraint, Text/Line/Span, Style, Frame, events from poll_event, terminal lifecycle (init_terminal, restore_terminal, inline viewports), or the test terminal (init_test_terminal, inject_test_event, get_cell_at, get_buffer_content) — while writing or debugging Ratacharm::Backend, Ratacharm::Renderer, a Ratacharm::View, or specs that render to the test terminal, and for symptoms such as a shell left broken after a crash, `puts` corrupting the screen, a list selection that does not update or a click hitting the wrong row — even if the user does not ask for documentation. Not for Charming's routes, controllers and runtime, and not for generic Ruby or gem tooling (that is context7-mcp).
 ---
 
@@ -12,12 +12,15 @@ real behavior — nil returns, errors, test-mode shortcuts — is only in the Ru
 
 ## Look up a class or method
 
-Run the bundled script from the repository root (works under `bundle exec` too):
+Run the bundled script from the repository root (works under `bundle exec` too).
+The paths below are for the project install; if the skill is installed as a user
+skill, the script is `~/.claude/skills/ratatuiRuby/scripts/rrdoc.sh`. Either way,
+run it from the project, because it reads the gem version that the project bundles:
 
 ```sh
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh RatatuiRuby.poll_event
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh Frame#render_widget
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh Paragraph
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh RatatuiRuby.poll_event
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh Frame#render_widget
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh Paragraph
 ```
 
 Accepted names: `RatatuiRuby.method`, `Class#method`, `Class.method`, a full
@@ -38,10 +41,10 @@ the candidates; ask again with the full name. Output sections:
 Other modes:
 
 ```sh
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --guide                  # list the guides
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --guide application_testing
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --search 'viewport'      # guides + RDoc comments
-.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --examples widget_       # upstream examples
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh --guide                  # list the guides
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh --guide application_testing
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh --search 'viewport'      # guides + RDoc comments
+.claude/skills/ratatuiRuby/scripts/rrdoc.sh --examples widget_       # upstream examples
 ```
 
 Guides and examples are not shipped in the gem: they come from the upstream clone

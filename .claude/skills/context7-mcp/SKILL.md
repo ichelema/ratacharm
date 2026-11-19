@@ -1,6 +1,6 @@
 ---
 name: context7-mcp
-description: This skill should be used only when the user asks about Ruby or Rust, their standard libraries, gems, crates, or their tooling (Bundler, RubyGems, RSpec, RuboCop, YARD, Cargo). Do not use it for C or other libraries that are not Ruby or Rust. For the API of the ratatui_ruby gem (RatatuiRuby widgets, layout, events, terminal and test helpers) use the ratatui-ruby-docs skill instead, which reads the installed version.
+description: This skill should be used only when the user asks about Ruby or Rust, their standard libraries, gems, crates, or their tooling (Bundler, RubyGems, RSpec, RuboCop, YARD, Cargo). Do not use it for C or other libraries that are not Ruby or Rust. For the API of the ratatui_ruby gem (RatatuiRuby widgets, layout, events, terminal and test helpers) use the ratatuiRuby skill instead, which reads the installed version.
 ---
 
 When the user asks about Ruby, Rust, a gem, a crate or their tooling, use Context7 to fetch current documentation instead of relying on training data. Do not use Context7 for C or other libraries that are not Ruby or Rust.
