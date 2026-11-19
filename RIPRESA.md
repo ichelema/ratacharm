@@ -125,6 +125,16 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       spec: un tasto con `copy`, `notify`, `set_title` e `bell`, e l'esempio image con
       `FORCE_KITTY=1`; fermano 4 mutanti (anche `super`, ordine invertito). Sul nuovo `master`
       la suite ha 1045 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
+- [x] ICH-318 (RC-ENV-4, ctrl+z durante `run_app`) e ICH-319 (RC-MVC-12, memoria di ogni
+      `run_app`), PR #8 unita il 2026-11-19 (`0a97bc1`). ICH-318 riprodotto prima su PTY:
+      SIGTSTP e SIGCONT aprivano lo schermo alternato e `run_app` sollevava «Terminal is not
+      initialized as TestBackend». `HeadlessBackend` toglie `suspend` e `resume`, quindi il
+      Runtime non installa i trap TSTP e CONT; `run_app` usa `TestHelper::HeadlessRuntime`,
+      con `install_exit_hook` vuoto (Runtime vivi dopo 50 `run_app`: da 50 a 0). Due spec:
+      `Signal.trap` spiato e 20 `run_app` con `GC.start`. La review con Sonnet ha confermato
+      un solo finding LOW, non corretto: il `Timeout.timeout` di `run_app` conta anche il
+      tempo di ctrl+z. Sul nuovo `master` la suite ha 1047 esempi, 0 fallimenti nelle tre
+      configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -136,11 +146,11 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-318…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-318 (RC-ENV-4, medium, ctrl+z durante `run_app` apre il terminale vero):
-ha solo la prova dell'agente, quindi va riprodotta prima (vedi "Vincoli sull'ordine"). La
-correzione va nello stesso `HeadlessBackend` di ICH-317, senza `suspend` e `resume`; l'issue
-di ICH-317 indica ICH-318 e ICH-319 "nella stessa PR". Restano aperte da ICH-314
+Correggere le issue ICH-320…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-320 (RC-DEP-3, medium, effort M): un `run_app` che finisce
+sull'ErrorScreen aspetta `timeout:` e solleva `Timeout::Error` al posto dell'errore
+dell'app. La correzione va nella `HeadlessRuntime` di ICH-319; l'issue indica ICH-321
+(spec del `timeout:`) "nella stessa PR". Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -148,6 +158,10 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
 
 - F4 della review di ICH-314: dopo un resize da inattivo arriva un secondo `ResizeEvent` al
   primo input (un ridisegno in più, low);
+- finding 1 della review di ICH-318: il `Timeout.timeout` di `run_app` conta anche il tempo
+  in cui il processo è fermo con ctrl+z, quindi dopo `fg` una spec lunga può finire con
+  `Timeout::Error`. Basta una nota accanto al timeout o nel README; da valutare con ICH-321,
+  che fissa il `timeout:` (low);
 - flake di `spec/integration/hangup_spec.rb:209` (stdin su un altro terminale): il
   2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
   false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
