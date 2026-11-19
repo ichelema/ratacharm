@@ -195,6 +195,19 @@ RSpec.describe "examples" do
     expect(frames.first).to include("protocol: none").and include("This terminal has no")
   end
 
+  it "image: records the Kitty transmission instead of writing it to the terminal" do
+    saved = ENV.to_h.slice("FORCE_KITTY", "NO_COLOR")
+    ENV["FORCE_KITTY"] = "1"
+    ENV.delete("NO_COLOR")
+    frames = nil
+
+    expect { frames = run_example("image") }.not_to output.to_stdout
+    expect(frames.first).to include("protocol: kitty")
+    expect(frames.escapes.map(&:payload)).to contain_exactly(start_with("\e_G"))
+  ensure
+    %w[FORCE_KITTY NO_COLOR].each { |key| ENV[key] = saved[key] }
+  end
+
   it "audio: boots and renders the player indicator" do
     frames = run_example("audio")
 

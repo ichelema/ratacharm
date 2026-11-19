@@ -30,7 +30,9 @@ module Ratacharm
   # - `draw_text(width:, height:) { |frame, area| ... }` — draws anything
   # - `run_app(app, *events, width:, height:)` — the real Charming::Runtime with
   #   Ratacharm's backend and renderer, fed terminal events; returns every
-  #   repainted frame as text and quits with ctrl+c (unless the app binds it)
+  #   repainted frame as text and quits with ctrl+c (unless the app binds it);
+  #   `frames.escapes` holds, in order, the out-of-band escapes (copy, notify,
+  #   set_title, bell, image transmits), which never reach the terminal
   # - terminal events for run_app: `keystroke("ctrl+p")`, `type("hello")`,
   #   `click(x, y)`, `release(x, y)`, `drag(x, y)`, `scroll(x, y, :up)`,
   #   `paste("text")`, `resize(width, height)`
@@ -77,13 +79,15 @@ module Ratacharm
 
     def run_app(application, *events, width: 80, height: 24, quit: true, timeout: 5)
       renderer = RecordingRenderer.new
+      backend = HeadlessBackend.new
+      renderer.frames.escapes = backend.escapes
       headless(width, height) do
         RatatuiRuby.clear_events # the queue is global: a crashed run leaves its events unread
         (events.flatten + (quit ? [keystroke("ctrl+c")] : [])).each do |event|
           RatatuiRuby.inject_test_event(event.type, event.data)
         end
         Timeout.timeout(timeout) do
-          Charming::Runtime.new(application, backend: HeadlessBackend.new, renderer: renderer).run
+          Charming::Runtime.new(application, backend: backend, renderer: renderer).run
         end
       end
       renderer.frames
@@ -151,11 +155,28 @@ module Ratacharm
     end
 
     # run_app's backend: the headless terminal has no tty to wait on, and
-    # inject_test_event's queue lives inside poll_event.
+    # inject_test_event's queue lives inside poll_event. Out-of-band escapes
+    # are recorded, like Charming's MemoryBackend, not written to stdout.
     class HeadlessBackend < Backend
+      attr_reader :escapes
+
+      def initialize
+        super
+        @escapes = []
+      end
+
+      def write_escape(sequence)
+        @escapes << sequence
+      end
+
       private
 
       def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout)
+    end
+
+    # run_app's result: every repainted frame, plus the escapes the app emitted.
+    class Frames < Array
+      attr_accessor :escapes
     end
 
     # Renderer that snapshots the buffer after every repaint.
@@ -164,7 +185,7 @@ module Ratacharm
 
       def initialize
         super
-        @frames = []
+        @frames = Frames.new
       end
 
       def render(body)

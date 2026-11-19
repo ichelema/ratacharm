@@ -446,6 +446,9 @@ end
 - `run_app(app, *events)` runs the real `Charming::Runtime` with Ratacharm's
   backend on RatatuiRuby's test terminal and returns every repainted frame. It
   quits with ctrl+c at the end (`quit: false` when the app quits by itself).
+  Out-of-band escapes (`copy`, `notify`, `set_title`, `bell`, image transmits)
+  never reach the terminal: `frames.escapes` holds them in order (`.payload` is
+  the raw sequence).
 - Events for `run_app`: `keystroke("ctrl+p")` (Charming's key names, also
   `ctrl+backslash` and `ctrl+square_close`), `type("text")`, `click(x, y)`,
   `release(x, y)`, `drag(x, y)`, `scroll(x, y, :up)`, `paste("text")`,
