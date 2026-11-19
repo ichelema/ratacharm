@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "open3"
 require "ratacharm/components/bar_chart"
 
 # A BarChart under a log line; on_select logs the picked bar.
@@ -277,6 +278,40 @@ RSpec.describe Ratacharm::Components::BarChart do
       expect(labels(eight)).to eq(%w[b6 b7 b8])
       eight.data = eight.data.first(4)
       expect(labels(eight)).to eq(%w[b2 b3 b4])
+    end
+
+    # ratatui adds up the width of the bars it gets in a u16: past 65_535 the
+    # sum wraps, seems to fit the pane, and ratatui panics drawing outside the
+    # buffer. A panic is a fatal that kills Ruby, so the bars draw in a child.
+    it "hands ratatui only the bars that fit, so thousands of bars draw without a panic" do
+      script = <<~'RUBY'
+        require "ratacharm"
+        require "ratacharm/test_helper"
+        include Ratacharm::TestHelper
+        def chart(count, **sizes) = Ratacharm::Components::BarChart.new(data: (0...count).map { |n| ["b#{n}", 1] }, **sizes)
+        def labels(component) = puts(screen_text(component, width: 80, height: 6).lines.last.split.join(" "))
+        many = chart(16_390)
+        labels(many)
+        35.times { many.handle_key(Charming::Events::KeyEvent.new(key: :right)) }
+        labels(many)
+        labels(chart(1873, bar_width: 30, bar_gap: 5))
+      RUBY
+      output, status = Open3.popen2e(RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__), "-e", script) do |_, out, child|
+        Process.kill(:KILL, child.pid) unless child.join(30)
+        [out.read, child.value]
+      end
+
+      expect([output, status.exitstatus]).to eq([<<~TEXT, 0])
+        #{(0..19).map { |n| "b#{n}" }.join(" ")}
+        #{(16..35).map { |n| "b#{n}" }.join(" ")}
+        b0 b1
+      TEXT
+    end
+
+    it "sizes the label column of horizontal bars on the drawn bars only" do
+      hidden = described_class.new(data: [["a", 1], ["b", 2], ["long", 3]], direction: :horizontal, bar_width: 1)
+
+      expect(rows(screen_text(hidden, width: 12, height: 3)).values_at(0, 2).map { |row| row[0, 3] }).to eq(["a 1", "b 2"])
     end
 
     it "scrolls horizontal bars down" do

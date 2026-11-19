@@ -86,7 +86,7 @@ module Ratacharm
         all = bars
         frame.render_widget(
           RatatuiRuby::Widgets::BarChart.new(
-            data: [RatatuiRuby::Widgets::BarChart::BarGroup.new(label: nil, bars: all.drop(@offset))],
+            data: [RatatuiRuby::Widgets::BarChart::BarGroup.new(label: nil, bars: all.drop(@offset).first(fitting))], # ratatui sums their width in a u16
             bar_width: @bar_width, bar_gap: @bar_gap, direction: @direction,
             max: (@max || all.map(&:value).max)&.clamp(U64) # the scale of every bar, not just the drawn ones
           ),
