@@ -1,6 +1,6 @@
 ---
 name: ratatui-ruby-docs
-description: Look up the RatatuiRuby API (the ratatui_ruby gem) in the installed gem — RDoc, Ruby source, RBS signatures and the Rust code behind native methods — plus the upstream guides and examples. Use this skill whenever a task touches a RatatuiRuby class or method — widgets (Paragraph, Block, List, Table, Tabs, Gauge, Chart, Scrollbar...), Layout/Rect/Constraint, Text/Line/Span, Style, Frame, events from poll_event, terminal lifecycle (init_terminal, restore_terminal, inline viewports), or the test terminal (init_test_terminal, inject_test_event, get_cell_at, get_buffer_content) — while writing or debugging Ratacharm::Backend, Ratacharm::Renderer, a Ratacharm::View, or specs that render to the test terminal, even if the user does not ask for documentation. Not for Charming's routes, controllers and runtime, and not for generic Ruby or gem tooling (that is context7-mcp).
+description: Look up the RatatuiRuby API (the ratatui_ruby gem) in the installed gem — RDoc, Ruby source, RBS signatures and the Rust code behind native methods — plus verified design guidance (immediate mode, gotchas, lifecycle, architecture) and runnable examples. Use this skill whenever a task touches a RatatuiRuby class or method — widgets (Paragraph, Block, List, Table, Tabs, Gauge, Chart, Scrollbar...), Layout/Rect/Constraint, Text/Line/Span, Style, Frame, events from poll_event, terminal lifecycle (init_terminal, restore_terminal, inline viewports), or the test terminal (init_test_terminal, inject_test_event, get_cell_at, get_buffer_content) — while writing or debugging Ratacharm::Backend, Ratacharm::Renderer, a Ratacharm::View, or specs that render to the test terminal, and for symptoms such as a shell left broken after a crash, `puts` corrupting the screen, a list selection that does not update or a click hitting the wrong row — even if the user does not ask for documentation. Not for Charming's routes, controllers and runtime, and not for generic Ruby or gem tooling (that is context7-mcp).
 ---
 
 # RatatuiRuby docs
@@ -58,7 +58,12 @@ RDoc, RBS and Rust sometimes disagree. Decide by what the question is about:
   (Crossterm) terminal it is always `nil`, only the test terminal reports `[x, y]`,
   and it raises `RatatuiRuby::Error::Terminal` when no terminal is initialized.
   Follow such chains into `ext/ratatui_ruby/src/terminal/query.rs` when the
-  NATIVE function delegates to a backend.
+  NATIVE function delegates to a backend. Two more cases where the docs are wrong
+  for 1.5.2: `ListState.new`, `TableState.new`, `ScrollbarState.new` (and
+  `tui.list_state`) need one argument, although RDoc and RBS say it is optional;
+  a `Cursor` widget inside a tree passed to `RatatuiRuby.draw(tree)` (or inside
+  `Overlay`/`Center`) does nothing: only `frame.render_widget(cursor, area)` moves
+  the cursor.
 - **Test terminal behavior → Rust.** After `init_test_terminal`, `poll_event`
   never waits: it returns the injected events (`inject_test_event`), then
   `Event::None`, whatever the `timeout`. Specs that loop on events rely on this.
@@ -77,6 +82,30 @@ When sources conflict, say so in the answer and name both. Two traps:
   `super`: the real work is the native method in NATIVE.
 - Methods that call `warn_experimental_feature` (e.g. `Paragraph#line_count`) print
   a warning on first use. Mention it when proposing them.
+
+## Design guidance and examples
+
+The script answers "what does this call do". For "how should I structure this",
+read the bundled references (in Italian, checked against 1.5.2 with test-terminal
+runs; claims marked "(non verificato su 1.5.2)" could not be run). They describe
+design, not the full API: check any call you take from them with `rrdoc.sh`.
+
+| Need | File |
+|---|---|
+| How ratatui_ruby thinks: immediate mode, `Data` widgets, Frame vs Tree API, golden rules, common errors | `references/mental-model.md` |
+| High-impact traps: terminal not restored, `puts` during the session, unknown kwargs, state objects, `case/in` without `else`, Ctrl+C | `references/gotchas.md` |
+| Lifecycle and main loop: `run` vs manual init, headless, `poll_event` timeouts, `guard_io`, inline viewport and `insert_before`, cursor | `references/lifecycle-loop.md` |
+| App architecture: MVU, components with hit testing, modals, async with `Process.spawn`, Ractor safety, debugging | `references/architecture.md` |
+
+Runnable examples (each one ran headless on 1.5.2): `examples/hello_tui.rb`
+(minimal loop), `examples/dashboard_layout.rb` (nested layouts, data widgets),
+`examples/mvu_counter.rb` (Model-View-Update), `examples/stateful_browser.rb`
+(List + Table state, click-to-row), `examples/modal_form.rb` (declarative tree
+plus the Frame API for the cursor).
+
+In Ratacharm, views draw through `Ratacharm::View#draw(frame, area)` and Charming
+owns the loop: the references' loop and MVU patterns explain the library, not how
+to structure a Ratacharm app.
 
 ## When the gem does not answer
 
