@@ -1,0 +1,97 @@
+---
+name: ratatui-ruby-docs
+description: Look up the RatatuiRuby API (the ratatui_ruby gem) in the installed gem — RDoc, Ruby source, RBS signatures and the Rust code behind native methods — plus the upstream guides and examples. Use this skill whenever a task touches a RatatuiRuby class or method — widgets (Paragraph, Block, List, Table, Tabs, Gauge, Chart, Scrollbar...), Layout/Rect/Constraint, Text/Line/Span, Style, Frame, events from poll_event, terminal lifecycle (init_terminal, restore_terminal, inline viewports), or the test terminal (init_test_terminal, inject_test_event, get_cell_at, get_buffer_content) — while writing or debugging Ratacharm::Backend, Ratacharm::Renderer, a Ratacharm::View, or specs that render to the test terminal, even if the user does not ask for documentation. Not for Charming's routes, controllers and runtime, and not for generic Ruby or gem tooling (that is context7-mcp).
+---
+
+# RatatuiRuby docs
+
+Ratacharm renders through `ratatui_ruby` (version pinned in `Gemfile.lock`). Read
+the installed gem instead of answering from memory or from generic docs: the API
+moves between minor versions, many methods are native (Rust via magnus), and their
+real behavior — nil returns, errors, test-mode shortcuts — is only in the Rust code.
+
+## Look up a class or method
+
+Run the bundled script from the repository root (works under `bundle exec` too):
+
+```sh
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh RatatuiRuby.poll_event
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh Frame#render_widget
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh Paragraph
+```
+
+Accepted names: `RatatuiRuby.method`, `Class#method`, `Class.method`, a full
+constant (`RatatuiRuby::Layout::Rect`), a bare class name (`Paragraph`) or a bare
+method name (`line_count`). An ambiguous bare class name (`Cell`, `Line`) prints
+the candidates; ask again with the full name. Output sections:
+
+1. **RDOC**: the gem's documentation, rendered by `ri` (data built once from the
+   installed gem into `~/.cache/ratatui-ruby-ri/`). Methods of modules that
+   `RatatuiRuby` extends (`TerminalLifecycle`: `init_terminal`, `restore_terminal`...)
+   are found by their bare name.
+2. **RUBY SOURCE**: the definition in the gem's `lib/`, or a note that the method
+   has no Ruby code because `lib.rs` binds it straight to Rust.
+3. **RBS**: the signatures in the gem's `sig/`.
+4. **NATIVE**: when the Ruby code calls a `_function`, or `lib.rs` binds the name
+   itself, the binding target and the Rust function from `ext/ratatui_ruby/src/`.
+
+Other modes:
+
+```sh
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --guide                  # list the guides
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --guide application_testing
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --search 'viewport'      # guides + RDoc comments
+.claude/skills/ratatui-ruby-docs/scripts/rrdoc.sh --examples widget_       # upstream examples
+```
+
+Guides and examples are not shipped in the gem: they come from the upstream clone
+in `/mnt/data/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby` (override with
+`RATATUI_RUBY_SRC`). The header line warns when the clone is not at the gem's tag.
+
+## Which source wins
+
+RDoc, RBS and Rust sometimes disagree. Decide by what the question is about:
+
+- **What a call returns or raises → the code that runs.** For native methods that
+  is the Rust function in NATIVE, not the RBS. Example: `get_cursor_position` has
+  RBS `() -> [Integer, Integer]`, but the Rust returns `Option`: on a real
+  (Crossterm) terminal it is always `nil`, only the test terminal reports `[x, y]`,
+  and it raises `RatatuiRuby::Error::Terminal` when no terminal is initialized.
+  Follow such chains into `ext/ratatui_ruby/src/terminal/query.rs` when the
+  NATIVE function delegates to a backend.
+- **Test terminal behavior → Rust.** After `init_test_terminal`, `poll_event`
+  never waits: it returns the injected events (`inject_test_event`), then
+  `Event::None`, whatever the `timeout`. Specs that loop on events rely on this.
+- **Intent, parameters and examples → RDoc and guides.** They explain what a
+  widget is for and how its options combine.
+- **Ruby wrappers matter too.** Many public methods add checks or conversions
+  before the native call (`poll_event` validates `timeout` and turns the raw hash
+  into frozen `Event::*` objects). Read RUBY SOURCE before assuming the Rust
+  function is called as is.
+
+When sources conflict, say so in the answer and name both. Two traps:
+
+- `lib/ratatui_ruby/labs/frame_a11y_capture.rb` is always prepended to `Frame`, so
+  RUBY SOURCE shows it for `render_widget` and `render_stateful_widget`. It only
+  records the widgets when the `a11y` lab is on (`RR_LABS=a11y`), then calls
+  `super`: the real work is the native method in NATIVE.
+- Methods that call `warn_experimental_feature` (e.g. `Paragraph#line_count`) print
+  a warning on first use. Mention it when proposing them.
+
+## When the gem does not answer
+
+The Rust code delegates the actual drawing, wrapping and layout solving to the
+`ratatui` crate (version in the gem's `ext/ratatui_ruby/Cargo.toml`), whose source
+is not on disk. For questions about that crate's behavior, use Context7 with
+the version-specific `ratatui` library, as `.claude/rules/context7.md` describes.
+
+## Raw paths
+
+- Installed gem: `bundle info --path ratatui_ruby` (`lib/`, `sig/`, `ext/ratatui_ruby/src/`).
+- `ext/ratatui_ruby/src/lib.rs`: every Ruby name bound to Rust, in one file.
+- Upstream clone: `doc/`, `examples/`, `test/` (upstream tests show intended use).
+
+## Citing
+
+Cite file paths with line numbers as the script prints them (`lib/ratatui_ruby.rb:384`,
+`ext/ratatui_ruby/src/events.rs:407`), relative to the gem, and name the gem version.
