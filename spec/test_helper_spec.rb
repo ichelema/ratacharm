@@ -102,6 +102,28 @@ RSpec.describe Ratacharm::TestHelper do
     expect(frames.escapes.first.payload).to start_with("\e]52;c;")
   end
 
+  # Charming traps them when the backend answers suspend: ctrl+z and fg brought
+  # the app up on the real terminal of whoever runs rspec.
+  it "leaves ctrl+z and fg to the shell, never trapping TSTP or CONT" do
+    allow(Signal).to receive(:trap).and_call_original
+
+    run_app(TestHelperSpec::Application.new, width: 10, height: 1)
+
+    expect(Signal).to have_received(:trap).with("INT", any_args).at_least(:once) # the spy sees Runtime's traps
+    expect(Signal).not_to have_received(:trap).with("TSTP", any_args)
+    expect(Signal).not_to have_received(:trap).with("CONT", any_args)
+  end
+
+  # Charming's at_exit hook held every Runtime, with its app and frames, until the process exited.
+  it "lets each run_app's runtime be collected once it returns" do
+    live = -> { GC.start.then { ObjectSpace.each_object(Charming::Runtime).count } }
+    before = live.call
+
+    20.times { run_app(TestHelperSpec::Application.new, width: 10, height: 1) }
+
+    expect(live.call - before).to be < 5 # conservative GC may keep a few
+  end
+
   it "runs the app on the given events only, not on events a crashed run left queued" do
     RatatuiRuby.inject_test_event("key", {code: "x", modifiers: []})
 
