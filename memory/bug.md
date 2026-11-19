@@ -294,7 +294,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-DEP-4 | medium | press e key_event di Charming::TestHelper non producono gli eventi del Backend: con press("space") un test unitario dice il contrario dell'app | `test_helper.rb:53` | aperto (ICH-322) |
 | RC-ENV-2 | medium | Se init_terminal fallisce a metà (stdout non scrivibile), Ratacharm.run lascia la shell in raw mode, senza eco | `lib/ratacharm.rb:71` | aperto (ICH-373) |
 | RC-ENV-3 | medium | crossterm accende sempre ?1003h (ogni movimento del mouse): coalesce_input smette di scartare le ripetizioni e all'uscita restano report del mouse nella shell (MOUSE-2 incompleto) | `backend.rb:119` | aperto (ICH-375) |
-| RC-ENV-4 | medium | run_app con ctrl+z e poi fg in un terminale vero: l'app di test passa al terminale reale e run_app solleva RatatuiRuby::Error::Terminal | `test_helper.rb:86` | aperto (ICH-318; prova solo dell'agente) |
+| RC-ENV-4 | medium | run_app con ctrl+z e poi fg in un terminale vero: l'app di test passa al terminale reale e run_app solleva RatatuiRuby::Error::Terminal | `test_helper.rb:86` | corretto (ICH-318, PR #8: `HeadlessBackend` toglie `suspend` e `resume`, quindi il Runtime non installa i trap TSTP e CONT; riprodotto prima su PTY) |
 | RC-ENV-5 | medium | Renderer#invalidate e Backend#clear non fanno nulla: dopo un resize che torna alla stessa dimensione, o un SIGCONT, lo schermo non viene ridisegnato; Charming invece lo pulisce e lo ridipinge | `renderer.rb:23` | aperto (ICH-376; prova solo dell'agente) |
 | RC-GEN-1 | medium | generate view: un'ACTION con ../ scrive fuori dall'app, e con --force sovrascrive file altrui | `generators/view_generator.rb:7` | aperto (ICH-326) |
 | RC-GEN-2 | medium | generate controller/view: ACTION non valide (edit-item, 1st, --bogus) producono Ruby con errori di sintassi, ma l'exit è 0 | `generators/controller_generator.rb:13` | aperto (ICH-327) |
@@ -353,7 +353,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-MVC-9 | low | Il lettore degli assign passa le keyword al metodo nascosto come Hash posizionale | `view.rb:74` | aperto (ICH-362) |
 | RC-MVC-10 | low | Uno slot :palette dell'app sostituisce quello di Shell e ctrl+p solleva NoMethodError | `shell.rb:32` | aperto (ICH-358) |
 | RC-MVC-11 | low | type con "\n" inietta il carattere invece di Invio e l'a capo si perde | `test_helper.rb:104` | aperto (ICH-323) |
-| RC-MVC-12 | low | Ogni run_app resta in memoria fino alla fine del processo | `test_helper.rb:86` | aperto (ICH-319) |
+| RC-MVC-12 | low | Ogni run_app resta in memoria fino alla fine del processo | `test_helper.rb:86` | corretto (ICH-319, PR #8: `run_app` usa `HeadlessRuntime`, con `install_exit_hook` vuoto) |
 | RC-MVC-13 | low | Nessuna spec copre il timeout: di run_app | `test_helper.rb:85` | aperto (ICH-321) |
 | RC-MVC-14 | low | La spec di GEN-10 copre solo i metodi definiti su Object, non quelli aggiunti con un modulo (try) | `spec/view_spec.rb:26` | aperto (ICH-359) |
 | RC-MVC-15 | low | Nessuna spec disegna sotto un Ratacharm::Layout un body che risponde solo a draw | `controller_helpers.rb:34` | aperto (ICH-356) |

@@ -87,7 +87,7 @@ module Ratacharm
           RatatuiRuby.inject_test_event(event.type, event.data)
         end
         Timeout.timeout(timeout) do
-          Charming::Runtime.new(application, backend: backend, renderer: renderer).run
+          HeadlessRuntime.new(application, backend: backend, renderer: renderer).run
         end
       end
       renderer.frames
@@ -157,7 +157,12 @@ module Ratacharm
     # run_app's backend: the headless terminal has no tty to wait on, and
     # inject_test_event's queue lives inside poll_event. Out-of-band escapes
     # are recorded, like Charming's MemoryBackend, not written to stdout.
+    # Without suspend/resume the Runtime traps neither SIGTSTP nor SIGCONT:
+    # ctrl+z and fg stop rspec like any process, and resume never opens the
+    # real terminal.
     class HeadlessBackend < Backend
+      undef_method :suspend, :resume
+
       attr_reader :escapes
 
       def initialize
@@ -172,6 +177,13 @@ module Ratacharm
       private
 
       def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout)
+    end
+
+    # run_app's runtime: Charming's at_exit hook would keep every run, with its
+    # app and frames, alive until the process exits; headless already restores
+    # the test terminal.
+    class HeadlessRuntime < Charming::Runtime
+      private def install_exit_hook = nil
     end
 
     # run_app's result: every repainted frame, plus the escapes the app emitted.
