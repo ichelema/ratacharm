@@ -109,6 +109,15 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       draw) contano le costruzioni dello slot e fermano anche i mutanti `if focus` e
       `rescue nil` (F1 della review con Sonnet). Sul nuovo `master` la suite ha 1041 esempi,
       0 fallimenti nelle tre configurazioni, e standardrb è pulito
+- [x] ICH-316 (RC-VIS-1, panic di BarChart con migliaia di barre), PR #6 unita il 2026-11-19
+      (`4eb54fb`): `BarChart#draw` passa a ratatui solo le barre che entrano
+      (`first(fitting)`), quindi la somma u16 delle larghezze non va più in overflow. Una spec
+      disegna in un processo figlio (`Open3`, timeout 30 s) i casi che sul codice vecchio vanno
+      in panic: offset 0 e 1 con 16_390 barre, 1873 barre larghe, 32_770 barre orizzontali.
+      La review con Sonnet ha trovato che il passo con 35 pressioni non va in overflow (16_374
+      barre), quindi la spec ora prova anche l'offset 1 e le barre orizzontali. Sul nuovo
+      `master` la suite ha 1043 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
+      pulito
 
 ## Stato del codice
 
@@ -120,10 +129,10 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-316…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-316 (RC-VIS-1, high, panic di BarChart con migliaia di barre): sul codice
-vecchio la sua spec manda ratatui in panic, quindi serve un sottoprocesso con timeout (passo
-4). Restano aperte da ICH-314
+Correggere le issue ICH-317…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-317 (RC-MVC-2, high, `run_app` scrive sul terminale reale le sequenze OSC
+dell'app): sta nella classe "`run_app` diverso dal percorso reale", con il punto comune nel
+backend di test di `lib/ratacharm/test_helper.rb`. Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -141,6 +150,11 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
   host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
   fallimenti, 2026-11-06);
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
+  `BarChart#bars` costruisce un `Bar` per ogni dato a ogni draw (R1 della review di
+  ICH-316: 19 ms a frame con 16_390 barre, 310 ms con 200_000), basterebbe la finestra
+  visibile più il `max:` letto dai valori (low);
+- un `RatatuiRuby::Widgets::BarChart` grezzo disegnato da una view, con migliaia di barre,
+  va ancora in panic: la protezione andrebbe in `ClippedFrame#safe` (low);
 - app generate con `--database`: la suite controlla solo i file generati. Provata a mano
   il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
   funzionano; corretti gli assign con il nome di un metodo che una libreria aggiunge a

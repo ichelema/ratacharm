@@ -282,7 +282,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-CORE-1 | high | AltGr su Windows: i caratteri arrivano come ctrl+alt senza char e non si possono digitare; unito a INP-1 | `backend.rb:115` | aperto (ICH-324; plausibile, non riproducibile qui) |
 | RC-MVC-1 | high | Shell#screen_exited costruisce il focus all'uscita: uno slot che solleva rompe quit e navigazione | `shell.rb:118` | corretto (ICH-315, PR #5, `51d9415`: `screen_exited` chiude la palette solo se il focus esiste già, senza costruire il ring) |
 | RC-MVC-2 | high | run_app scrive sul terminale reale le sequenze OSC dell'app (appunti, notifiche, titolo, immagini) | `test_helper.rb:86` | aperto (ICH-317) |
-| RC-VIS-1 | high | BarChart passa a ratatui tutte le barre dopo l'offset: con migliaia di barre la larghezza u16 va in overflow e ratatui va in panic | `components/bar_chart.rb:89` | corretto (ICH-316, PR #6: `draw` passa a ratatui solo le barre che entrano, `first(fitting)`) |
+| RC-VIS-1 | high | BarChart passa a ratatui tutte le barre dopo l'offset: con migliaia di barre la larghezza u16 va in overflow e ratatui va in panic | `components/bar_chart.rb:89` | corretto (ICH-316, PR #6, `4eb54fb`: `draw` passa a ratatui solo le barre che entrano, `first(fitting)`) |
 | RC-CORE-2 | medium | Gauge o LineGauge annidato in Block, Layout, Overlay o Center con ratio fuori da 0..1: panic di ratatui, l'app muore | `renderer.rb:71` | aperto (ICH-334) |
 | RC-CORE-3 | medium | Pane con origine negativa: il click colpisce la riga sbagliata; unito a NAV-3 | `component.rb:33` | aperto (ICH-341) |
 | RC-CORE-4 | medium | SGR truecolor con componenti omessi: ArgumentError al disegno; unito a HOS-2 | `ansi.rb:126` | aperto (ICH-345) |
