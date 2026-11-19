@@ -17,11 +17,20 @@ module TestHelperSpec
     key "x", :mark
     key "ctrl+backslash", :mark
     key "ctrl+square_close", :mark
+    key "e", :effects
 
     def show = draw(CountView.new(marks: @marks.to_i))
 
     def mark
       @marks = @marks.to_i + 1
+      show
+    end
+
+    def effects
+      copy("https://example.com/test-fixture")
+      notify("Copied!")
+      set_title("links - test")
+      bell
       show
     end
   end
@@ -74,6 +83,23 @@ RSpec.describe Ratacharm::TestHelper do
     text = draw_text(width: 8, height: 2) { |frame, area| frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "hey"), area) }
 
     expect(text).to eq("hey     \n        \n")
+  end
+
+  # Ratacharm::Backend writes them to stdout: the clipboard, notifications and
+  # title of whoever runs rspec.
+  it "records the app's out-of-band escapes in order, without writing them to the terminal" do
+    frames = nil
+
+    expect { frames = run_app(TestHelperSpec::Application.new, keystroke("e"), width: 10, height: 1) }
+      .not_to output.to_stdout
+    expect(frames.last).to eq("marks=0   \n")
+    expect(frames.escapes.map(&:payload)).to eq([
+      Charming::Escape.clipboard("https://example.com/test-fixture"),
+      Charming::Escape.notification("Copied!"),
+      Charming::Escape.title("links - test"),
+      Charming::Escape.bell
+    ].map(&:payload))
+    expect(frames.escapes.first.payload).to start_with("\e]52;c;")
   end
 
   it "runs the app on the given events only, not on events a crashed run left queued" do
