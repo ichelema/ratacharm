@@ -118,6 +118,13 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       barre), quindi la spec ora prova anche l'offset 1 e le barre orizzontali. Sul nuovo
       `master` la suite ha 1043 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
       pulito
+- [x] ICH-317 (RC-MVC-2, sequenze OSC di `run_app` sul terminale vero), PR #7 unita il
+      2026-11-19 (`66b596c`): `HeadlessBackend#write_escape` registra le sequenze come il
+      `MemoryBackend` di Charming, e `run_app` restituisce `TestHelper::Frames` (un Array con
+      `escapes`, nell'ordine di emissione). `Ratacharm::Backend` scrive ancora su stdout. Due
+      spec: un tasto con `copy`, `notify`, `set_title` e `bell`, e l'esempio image con
+      `FORCE_KITTY=1`; fermano 4 mutanti (anche `super`, ordine invertito). Sul nuovo `master`
+      la suite ha 1045 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -129,10 +136,11 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-317…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-317 (RC-MVC-2, high, `run_app` scrive sul terminale reale le sequenze OSC
-dell'app): sta nella classe "`run_app` diverso dal percorso reale", con il punto comune nel
-backend di test di `lib/ratacharm/test_helper.rb`. Restano aperte da ICH-314
+Correggere le issue ICH-318…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-318 (RC-ENV-4, medium, ctrl+z durante `run_app` apre il terminale vero):
+ha solo la prova dell'agente, quindi va riprodotta prima (vedi "Vincoli sull'ordine"). La
+correzione va nello stesso `HeadlessBackend` di ICH-317, senza `suspend` e `resume`; l'issue
+di ICH-317 indica ICH-318 e ICH-319 "nella stessa PR". Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
