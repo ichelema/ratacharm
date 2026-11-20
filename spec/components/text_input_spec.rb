@@ -345,6 +345,13 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(frames.last).to include("log: abcdefghijklmn")
     end
 
+    it "types AltGr characters on Windows, which crossterm reports with ctrl+alt" do
+      allow(Gem).to receive(:win_platform?).and_return(true)
+      frames = run_app(app, *type("me"), keystroke("ctrl+alt+@"), *type("x.it"), keystroke("enter"), width: 20, height: 3)
+
+      expect(frames.last).to include("log: me@x.it")
+    end
+
     it "places the cursor where a click lands in pasted wide text" do
       frames = run_app(app, paste("日本語"), click(4, 1), release(4, 1), *type("x"), keystroke("enter"), width: 20, height: 3)
 
