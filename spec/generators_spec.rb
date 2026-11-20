@@ -76,7 +76,8 @@ RSpec.describe "ratacharm generators" do
 
     expect { Ratacharm::Generators::ScreenGenerator.new("display", [], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, /Kernel#display/)
-    %w[draw theme theme_style paint_background].each do |name|
+    # panes is reserved (View::RESERVED) without being a View method.
+    %w[draw theme theme_style paint_background panes].each do |name|
       expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
         .to raise_error(Charming::Generators::Error, /#{name} is a Ratacharm::View method/)
     end
@@ -193,10 +194,19 @@ RSpec.describe "ratacharm generators" do
             expect(frames.first).to include("Menu")
             expect(content(frames.last)).to eq("Session")
           end
+
+          it "keeps the screen's panes beside the sidebar, so clicks reach them" do
+            view = Class.new(Ratacharm::View) { def panes(area) = {counter: area} }.new
+            area = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 80, height: 24)
+            layout = Demo::Layouts::ApplicationLayout.new(content: view)
+
+            expect(layout.panes(area).keys).to eq(%i[sidebar counter])
+            expect(layout.panes(area)[:counter]).to eq(layout.content_area(area))
+          end
         end
       RUBY
 
-      expect(sh("bundle exec rspec", app)).to include("14 examples, 0 failures") # 4 per screen + 2 boot
+      expect(sh("bundle exec rspec", app)).to include("15 examples, 0 failures") # 4 per screen + 3 boot
 
       # The layout's sidebar lists every screen title: the controller spec
       # still fails when the screen's own view stops drawing it.
