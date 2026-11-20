@@ -25,6 +25,15 @@ RSpec.describe Ratacharm::CLI do
     expect(read("exe/demo")).to include("Ratacharm.run(Demo::Application.new)")
   end
 
+  # new_app replaces Charming's own new, so Charming's specs do not cover its --force.
+  it "regenerates an existing app with new only with --force" do
+    cli("new", "demo")
+
+    expect(cli("new", "demo")).to eq(1)
+    expect(err.string).to include("File already exists")
+    expect(cli("new", "demo", "--force")).to eq(0)
+  end
+
   it "rejects new without a name or with extra arguments" do
     expect(cli("new")).to eq(1)
     expect(cli("new", "demo", "extra")).to eq(1)
@@ -98,7 +107,8 @@ RSpec.describe Ratacharm::CLI do
     expect(cli("generate", "layout", pwd: app)).to eq(0)
     expect(read("app/views/layouts/application_layout.rb")).to include("class ApplicationLayout < Ratacharm::Layout")
     controller = read("app/controllers/application_controller.rb")
-    expect(controller).to include("layout Layouts::ApplicationLayout", "on_select :sidebar, :go_to")
+    expect(controller).to include("layout Layouts::ApplicationLayout", "on_select :sidebar, :go_to",
+      'key "ctrl+t", :open_theme_palette')
     expect(controller).not_to include("focus_ring", "Charming::Shell")
     expect(read("lib/demo/application.rb")).to include("default_theme :phosphor")
 
