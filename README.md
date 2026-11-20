@@ -425,6 +425,13 @@ checks the screen's own view, without the layout's sidebar.
 (`build_controller`, `key_event`, `press`, `navigate_to`). Generated apps
 include it in `spec/spec_helper.rb`.
 
+`key_event` and `press` produce the key events `Ratacharm::Backend` reads on a
+terminal, not Charming's: `"space"` carries `" "`, enter and tab carry `"\n"` and
+`"\t"`, and ctrl chords carry no character. So a focused input takes the space
+of `press(controller, "space")` as text, as in the app, and a `key "space"`
+binding does not fire. A spec written against Charming's `key_event` may need
+updating. `press` and `press_sequence` pass a ready `KeyEvent` through unchanged.
+
 ```ruby
 RSpec.describe Demo::HomeController do
   it "greets on enter" do
@@ -455,7 +462,8 @@ end
   never reach the terminal: `frames.escapes` holds them in order (`.payload` is
   the raw sequence).
 - Events for `run_app`: `keystroke("ctrl+p")` (Charming's key names, also
-  `ctrl+backslash` and `ctrl+square_close`), `type("text")`, `click(x, y)`,
+  `ctrl+backslash` and `ctrl+square_close`), `type("text")` (a `"\n"` or `"\r"`
+  is an Enter and a `"\t"` a Tab, as a terminal sends them), `click(x, y)`,
   `release(x, y)`, `drag(x, y)`, `scroll(x, y, :up)`, `paste("text")`,
   `resize(width, height)`.
 
