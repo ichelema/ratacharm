@@ -56,10 +56,10 @@ module Ratacharm
 
       # Inflected as the loader does: API_client.rb is ApiClient, version.rb is
       # VERSION. A file name that is not UTF-8 is compared as bytes.
-      def same_constant?(path)
+      def same_constant?(path, constant = name.class_name)
         base = File.basename(path, ".rb")
         base = base.b unless base.valid_encoding?
-        INFLECTOR.camelize(base, nil) == name.class_name
+        INFLECTOR.camelize(base, nil) == constant
       end
     end
 

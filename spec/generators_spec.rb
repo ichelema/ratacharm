@@ -166,19 +166,22 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
-  # The inverse: the model opens as a class the module of a screen's views, and
-  # of two files of one constant the loader reads one. Its own
+  # The inverse: the model opens as a class the module of a screen's views (a
+  # controller draws them), and of two files of one constant the loader reads one. Its own
   # app/models/NAME.rb is no clash, so --force regenerates the model.
   it "refuses a model named after a view module or an app file, and regenerates its own model with --force" do
     app = generate_app(database: "sqlite3")
     Ratacharm::Generators::ScreenGenerator.new("note", [], out: out, destination: app).generate
     Ratacharm::Generators::ScreenGenerator.new("note_2", [], out: out, destination: app).generate
+    Ratacharm::Generators::ControllerGenerator.new("draft", [], out: out, destination: app).generate
     File.write(File.join(app, "app/views/memo.rb"), "")
 
     expect { Ratacharm::Generators::ModelGenerator.new("note", ["body:string"], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, "Invalid name: note would clash with app/views/note/; choose another name")
     expect { Ratacharm::Generators::ModelGenerator.new("note2", ["body:string"], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, "Invalid name: note2 would clash with app/views/note_2/; choose another name")
+    expect { Ratacharm::Generators::ModelGenerator.new("draft", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: draft would clash with app/controllers/draft_controller.rb; choose another name")
     expect { Ratacharm::Generators::ModelGenerator.new("memo", ["body:string"], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, "Invalid name: memo would clash with app/views/memo.rb; choose another name")
     expect { Ratacharm::Generators::ModelGenerator.new("application", ["body:string"], out: out, destination: app) }

@@ -12,12 +12,14 @@ module Ratacharm
       private
 
       # The views of a screen (app/views/note/, or note_2/ for note2) open the
-      # model's class as a module, and of two files of one constant
-      # (app/views/note.rb, lib/demo/application.rb) the loader reads one. The
-      # model's own app/models/NAME.rb is no clash: --force rewrites it.
+      # model's class as a module, a generated NoteController draws
+      # Note::ShowView, and of two files of one constant (app/views/note.rb,
+      # lib/demo/application.rb) the loader reads one. The model's own
+      # app/models/NAME.rb is no clash: --force rewrites it.
       def clashing_path
         Dir.glob("app/views/*/", base: destination).sort.find { |path| same_constant?(path) } ||
-          (constant_files - ["app/models/#{name.snake_name}.rb"]).first
+          (constant_files - ["app/models/#{name.snake_name}.rb"]).first ||
+          Dir.glob("app/controllers/*.rb", base: destination).sort.find { |path| same_constant?(path, "#{name.class_name}Controller") }
       end
     end
   end
