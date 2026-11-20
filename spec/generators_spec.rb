@@ -147,7 +147,7 @@ RSpec.describe "ratacharm generators" do
       .to raise_error(Charming::Generators::Error, %r{application would clash with lib/demo/application\.rb})
     # The loader reads lib/demo/version.rb as VERSION, not Version; a file name
     # that is not UTF-8 names no constant of these.
-    File.write(File.join(app, "app/state", "citt\xE0_state.rb".b), "")
+    File.write(File.join(app.b, "app/state", "citt\xE0_state.rb".b), "")
     %w[home settings version_].product(generators).each do |name, generator|
       expect { generator.new(name, [], out: out, destination: app) }.not_to raise_error
     end
