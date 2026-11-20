@@ -20,6 +20,6 @@ Gem::Specification.new do |spec|
   spec.executables = ["ratacharm"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "charming", "~> 0.4"
+  spec.add_dependency "charming", "~> 0.4.0"
   spec.add_dependency "ratatui_ruby", "~> 1.5"
 end
