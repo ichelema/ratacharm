@@ -27,7 +27,9 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
 - Nei worktree in `.claude/worktrees/<nome>` il `Gemfile` non trova il fork di charming
   (`../../Fork/...` punta dentro `.claude`) e usa charming 0.4.0 di rubygems: serve
   `bundle install` nel worktree. La gem differisce dal fork (`08b97c8`) solo in
-  `lib/charming/welcome/show_view.rb` (2026-11-17).
+  `lib/charming/welcome/show_view.rb` (2026-11-17). Per la suite con il fork da un worktree
+  usa un `Gemfile` temporaneo fuori dal repo, con `gemspec path: "<worktree>"` e
+  `gem "charming", path: "<fork>"`, passato con `BUNDLE_GEMFILE` (ICH-325, 2026-11-20).
 
 ## Comandi
 

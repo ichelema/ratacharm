@@ -169,6 +169,15 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       le spec di `]` e `\`, la riga del README e la spec Windows su `1` invece di `4`; lo
       spazio indivisibile con AltGr è ICH-553 (low). Sul nuovo `master` la suite ha 1056
       esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
+- [x] ICH-325 (RC-GEN-8, gemspec limitato a charming 0.4.x), PR #12 unita il 2026-11-20
+      (`b38bbf4`): apre la fase F2. Il gemspec dichiara `charming ~> 0.4.0` e il README dice
+      «0.4.x». Una spec in `spec/ratacharm_spec.rb` carica il gemspec con
+      `Gem::Specification.load`: il vincolo accetta 0.4.0 e 0.4.9 e rifiuta 0.3.9 e 0.5.0; 4
+      mutanti fermati (`~> 0.4`, `= 0.4.0`, `>= 0.4.0`, `< 0.5`). Il vincolo si alza solo dopo
+      la suite sulla nuova minor e dopo ICH-417. La review con Sonnet non ha trovato finding.
+      La suite ha 1057 esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di
+      charming (nuovo `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è
+      pulito
 
 ## Stato del codice
 
@@ -180,11 +189,12 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-325…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La fase F1 è chiusa. La prossima è ICH-325 (RC-GEN-8, medium, effort XS, label `Bug`), la
-prima della fase F2: il gemspec accetta `charming ~> 0.4`, quindi anche 0.5…0.99, mentre
-ratacharm usa interni privati comparsi con la 0.4.0. Il vincolo va limitato a 0.4.x (vedi
-"Vincoli sull'ordine"). Usa i comandi `/trinity:workflow:1_create-worktree`,
+Correggere le issue ICH-326…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F2 è aperta: ICH-325 è chiusa. La prossima è ICH-326 (RC-GEN-1, medium): `generate
+view` con un'ACTION che contiene `../` scrive fuori dall'app, e con `--force` sovrascrive
+file altrui. ICH-326 sta nella classe "Validazione dei generatori": un validatore unico da
+`ModuleNameCheck` può chiudere anche ICH-327…ICH-330, ICH-332 e ICH-381, se hanno la stessa
+label (vedi "Cosa dice l'analisi dei 104 finding"). Usa i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
 lo spazio indivisibile scritto con AltGr su Windows resta un chord). Restano aperte da ICH-314
@@ -214,8 +224,10 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
 - flake di `spec/integration/hangup_spec.rb:209` (stdin su un altro terminale): il
   2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
   false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
-  fallimento singolo con `LANG=C` non ha l'esempio registrato. Il timeout di 2 s sotto
-  carico o la race di ICH-534/ICH-535 sono le cause candidate (low);
+  fallimento singolo con `LANG=C` non ha l'esempio registrato. Il 2026-11-20, nel worktree
+  di ICH-325, è fallita alla prima suite (seed 63364), poi 0 su 5 suite (2 con lo stesso
+  seed) e 0 su 10 da sola. Il timeout di 2 s sotto carico o la race di ICH-534/ICH-535 sono
+  le cause candidate (low);
 
 - review di ICH-324: su Windows ctrl+alt+4 e ctrl+alt+5 arrivano come `:backslash` e
   `:square_close`, perché `CTRL_NAMES` (codici legacy di Unix) vale su ogni piattaforma.
