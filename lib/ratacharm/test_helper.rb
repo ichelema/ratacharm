@@ -32,7 +32,8 @@ module Ratacharm
   #   Ratacharm's backend and renderer, fed terminal events; returns every
   #   repainted frame as text and quits with ctrl+c (unless the app binds it:
   #   then the run ends with Timeout::Error after `timeout:`). A run that ends
-  #   on Charming's ErrorScreen raises the app's error, with the last frame;
+  #   on Charming's ErrorScreen raises the app's error, with the last frame,
+  #   unless a `q` quits that screen;
   #   `frames.escapes` holds, in order, the out-of-band escapes (copy, notify,
   #   set_title, bell, image transmits), which never reach the terminal
   # - terminal events for run_app: `keystroke("ctrl+p")`, `type("hello")`,
@@ -80,17 +81,17 @@ module Ratacharm
     end
 
     def run_app(application, *events, width: 80, height: 24, quit: true, timeout: 5)
+      events = events.flatten + (quit ? [keystroke("ctrl+c")] : [])
       renderer = RecordingRenderer.new
-      backend = HeadlessBackend.new
+      backend = HeadlessBackend.new(quit_at: quit ? events.size : nil)
       renderer.frames.escapes = backend.escapes
       headless(width, height) do
         RatatuiRuby.clear_events # the queue is global: a crashed run leaves its events unread
-        (events.flatten + (quit ? [keystroke("ctrl+c")] : [])).each do |event|
-          RatatuiRuby.inject_test_event(event.type, event.data)
-        end
+        events.each { |event| RatatuiRuby.inject_test_event(event.type, event.data) }
         error = Timeout.timeout(timeout) do
           HeadlessRuntime.new(application, backend: backend, renderer: renderer).tap(&:run).failure
         end
+        # Same class and backtrace; an error class that overrides message keeps its own.
         raise error.exception("#{error.message}\n\nLast frame:\n#{renderer.frames.last}") if error
       end
       renderer.frames
@@ -162,31 +163,37 @@ module Ratacharm
     # are recorded, like Charming's MemoryBackend, not written to stdout.
     # Without suspend/resume the Runtime traps neither SIGTSTP nor SIGCONT:
     # ctrl+z and fg stop rspec like any process, and resume never opens the
-    # real terminal.
+    # real terminal. *quit_at* is the position of run_app's trailing ctrl+c
+    # in the injected queue (nil with quit: false).
     class HeadlessBackend < Backend
       undef_method :suspend, :resume
 
       attr_reader :escapes
 
-      def initialize
-        super
+      def initialize(quit_at: nil)
+        super()
         @escapes = []
+        @quit_at = quit_at
+        @read = 0
       end
 
       def write_escape(sequence)
         @escapes << sequence
       end
 
+      # True once the last event read is run_app's trailing ctrl+c.
+      def quit_read? = @read == @quit_at
+
       private
 
-      def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout)
+      def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout).tap { |event| @read += 1 unless event.none? }
     end
 
     # run_app's runtime: Charming's at_exit hook would keep every run, with its
     # app and frames, alive until the process exits; headless already restores
     # the test terminal. On the ErrorScreen a ctrl+c only dismisses the error,
-    # so a ctrl+c with no event behind it (run_app's trailing one) quits there
-    # too and keeps the error in failure, for run_app to raise.
+    # so run_app's trailing one quits there too and keeps the error in failure,
+    # for run_app to raise.
     class HeadlessRuntime < Charming::Runtime
       attr_reader :failure
 
@@ -195,7 +202,7 @@ module Ratacharm
       def install_exit_hook = nil
 
       def process_error_event(event)
-        return super unless unbound_interrupt?(event) && !@backend.input_pending?
+        return super unless unbound_interrupt?(event) && @backend.quit_read?
 
         @failure = @error
         :quit
