@@ -42,15 +42,21 @@ module Ratacharm
       # The app's loader reads lib/APP/ and the app/ directories into the app's
       # namespace (templates/app/root_file.template). A file there that names the
       # same constant (app/models/task.rb, or task2.rb for task_2) makes it a
-      # class, which the generated view opens as a module; a file that declares
-      # the module (an explicit namespace) does not. Read as bytes: LANG=C.
-      def clashing_path
-        Dir.glob("{lib/#{app_name.snake_name},app/*}/*.rb", base: destination).sort.find do |path|
-          same_constant?(path) && !File.binread(File.join(destination, path)).match?(/^\s*module\s+(?:\w+::)*#{name.class_name}\b/)
-        end
+      # class, which the generated view opens as a module. A file that declares
+      # the module (an explicit namespace) is refused too: telling it from a
+      # class needs a Ruby parser, and a text match let classes through.
+      def clashing_path = constant_files.first
+
+      def constant_files
+        Dir.glob("{lib/#{app_name.snake_name},app/*}/*.rb", base: destination).sort.select { |path| same_constant?(path) }
       end
 
-      def same_constant?(path) = Charming::Internal::Inflections.camelize(File.basename(path, ".rb")) == name.class_name
+      # The loader reads version.rb as VERSION. The name is compared as bytes:
+      # camelize raises on a file name that is not UTF-8.
+      def same_constant?(path)
+        base = File.basename(path, ".rb").b
+        (base == "version") ? name.class_name == "VERSION" : Charming::Internal::Inflections.camelize(base) == name.class_name
+      end
     end
 
     # An ACTION of `generate view` or `generate controller` becomes a file name
