@@ -35,7 +35,7 @@ module Ratacharm
         reason =
           if name.snake_name == "version" then "would clash with the app's VERSION"
           elsif HIDDEN.include?(name.class_name) then "would hide #{name.class_name} from the generated code"
-          elsif (path = clashing_path) then "would clash with #{path}"
+          elsif (path = clashing_path) then "would clash with #{path.scrub}"
           end
         raise Charming::Generators::Error, "Invalid name: #{name.snake_name} #{reason}; choose another name" if reason
       end
