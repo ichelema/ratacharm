@@ -24,8 +24,9 @@ module Ratacharm
     # generated code (application.rb calls File.expand_path): the app cannot
     # load or draw. The app's loader reads app/views/version/ as its VERSION.
     # A model (app/models/file.rb) defines the same constant, as a class.
+    # ApplicationRecord (--database) inherits ActiveRecord::Base inside the app.
     module ModuleNameCheck
-      HIDDEN = %w[Charming File Ratacharm RatatuiRuby].freeze
+      HIDDEN = %w[ActiveRecord Charming File Ratacharm RatatuiRuby].freeze
       # The app's loader inflection (templates/app/root_file.template).
       INFLECTOR = Zeitwerk::Inflector.new.tap { |inflector| inflector.inflect("version" => "VERSION") }
 
