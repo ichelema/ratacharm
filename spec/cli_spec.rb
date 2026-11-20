@@ -54,6 +54,25 @@ RSpec.describe Ratacharm::CLI do
     expect(cli("g", "component", "counter", "--force", pwd: app)).to eq(0)
   end
 
+  # The ACTION is part of a file name: ../ walked out of the app, and --force
+  # overwrote the file it found there. A mistyped option became an action.
+  it "refuses actions that are not snake_case names, even with --force" do
+    cli("new", "demo")
+
+    expect(cli("g", "view", "home", "../../../../escaped", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid action: ../../../../escaped")
+    expect(Dir.glob("#{@tmp}/**/*escaped*")).to be_empty
+
+    notes = File.join(@tmp, "notes_view.rb")
+    File.write(notes, "precious")
+    expect(cli("g", "view", "home", "../../../../notes", "--force", pwd: app)).to eq(1)
+    expect(File.read(notes)).to eq("precious")
+
+    expect(cli("g", "controller", "prefs", "--bogus", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid action: --bogus")
+    expect(File.exist?(File.join(app, "app/controllers/prefs_controller.rb"))).to be false
+  end
+
   it "delegates models and migrations to Charming" do
     cli("new", "demo", "--database", "sqlite3")
 
