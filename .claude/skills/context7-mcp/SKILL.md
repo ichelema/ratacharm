@@ -14,6 +14,12 @@ Activate this skill when the user:
 - Needs Ruby or Rust API references ("What does `ratatui`'s `Paragraph::wrap` do in Rust?")
 - Mentions specific gems, crates or tools (`ratatui_ruby`, `charming`, `ratatui`, `magnus`, `rb-sys`, RSpec, Cargo, etc.)
 
+## ratatui_ruby
+
+Use the `ratatuiRuby` skill first for the `ratatui_ruby` API: it reads the installed gem, so it matches `Gemfile.lock`. Use Context7 only for what the skill does not answer.
+
+For the documentation site ratatui-ruby.dev, call `query-docs` with the library ID `/websites/ratatui-ruby_dev` directly: `resolve-library-id` does not return it. This ID indexes the v1.3 docs, so check the result against the installed gem version.
+
 ## How to Fetch Documentation
 
 ### Step 1: Resolve the Library ID

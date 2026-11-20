@@ -7,6 +7,8 @@ Use it even when you think you know the answer — your training data may not re
 
 Exception: for the API of `ratatui_ruby` (RatatuiRuby widgets, layout, events, terminal, test helpers) use the `ratatuiRuby` skill first. It reads the installed gem, so it matches the version in `Gemfile.lock`. Use Context7 for what the gem does not answer, such as the internals of the `ratatui` crate.
 
+For the `ratatui_ruby` documentation site (ratatui-ruby.dev), use the library ID `/websites/ratatui-ruby_dev` directly: `resolve-library-id` does not return it. Use it only after the `ratatuiRuby` skill, because it indexes the v1.3 docs and may differ from the installed gem.
+
 Do not use Context7 for C or any other library or tool that is not Ruby or Rust: these libraries are stable and well known. This rule overrides the generic Context7 server instructions.
 
 ## Steps
