@@ -419,7 +419,8 @@ share a name: `generate screen`, `generate view` and `generate controller`
 refuse a name whose constant a file of the app already defines
 (`app/models/task.rb`, `lib/demo/application.rb`, also `task.rb` for `task_`),
 even an explicit namespace module, and `generate model` refuses the name of a
-screen's views (`app/views/task/`) and of another file of the app. `generate screen` also refuses names its view cannot read as an
+screen's views (`app/views/task/`), of a controller that draws them
+(`app/controllers/task_controller.rb`) and of another file of the app. `generate screen` also refuses names its view cannot read as an
 assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own
 methods of every object (`display`, `hash`), the `frame` and `area` parameters
 of `draw`, and Ruby keywords (`case`, `self`). The generated controller spec
