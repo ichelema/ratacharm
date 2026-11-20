@@ -18,8 +18,15 @@ module Ratacharm
       # app/models/NAME.rb is no clash: --force rewrites it.
       def clashing_path
         Dir.glob("app/views/*/", base: destination).sort.find { |path| same_constant?(path) } ||
-          (constant_files - [model_path]).first ||
+          constant_files.reject { |path| own_model?(path) }.first ||
           Dir.glob("app/controllers/*.rb", base: destination).sort.find { |path| same_constant?(path, "#{name.class_name}Controller") }
+      end
+
+      # ApplicationRecord, the base of every model: --force would rewrite it as
+      # `class ApplicationRecord < ApplicationRecord`.
+      def own_model?(path)
+        name.class_name != "ApplicationRecord" &&
+          path == model_path
       end
     end
   end

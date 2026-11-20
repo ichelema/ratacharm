@@ -186,6 +186,8 @@ RSpec.describe "ratacharm generators" do
       .to raise_error(Charming::Generators::Error, "Invalid name: memo would clash with app/views/memo.rb; choose another name")
     expect { Ratacharm::Generators::ModelGenerator.new("application", ["body:string"], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, %r{application would clash with lib/demo/application\.rb})
+    expect { Ratacharm::Generators::ModelGenerator.new("application_record", ["body:string"], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, %r{application_record would clash with app/models/application_record\.rb})
     Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app).generate
     expect { Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app, force: true).generate }
       .not_to raise_error
