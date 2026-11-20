@@ -23,16 +23,30 @@ module Ratacharm
     # Demo::Ratacharm), which hides the top-level constant of that name from the
     # generated code (application.rb calls File.expand_path): the app cannot
     # load or draw. The app's loader reads app/views/version/ as its VERSION.
+    # A model (app/models/file.rb) defines the same constant, as a class.
     module ModuleNameCheck
       HIDDEN = %w[Charming File Ratacharm RatatuiRuby].freeze
+      # The app's loader reads these directories and lib/APP/ into the app's
+      # namespace (templates/app/root_file.template).
+      APP_DIRS = %w[app/models app/state app/components app/views app/controllers].freeze
 
       def initialize(...)
         super
         reason =
           if name.snake_name == "version" then "would clash with the app's VERSION"
           elsif HIDDEN.include?(name.class_name) then "would hide #{name.class_name} from the generated code"
+          elsif (path = clashing_path) then "would clash with #{path}"
           end
         raise Charming::Generators::Error, "Invalid name: #{name.snake_name} #{reason}; choose another name" if reason
+      end
+
+      private
+
+      # A file NAME.rb (app/models/task.rb, lib/demo/application.rb) makes the
+      # constant a class: the generated view opens it as a module.
+      def clashing_path
+        ["lib/#{app_name.snake_name}", *APP_DIRS].map { |dir| File.join(dir, "#{name.snake_name}.rb") }
+          .find { |path| File.exist?(File.join(destination, path)) }
       end
     end
 
@@ -55,4 +69,5 @@ require_relative "generators/screen_generator"
 require_relative "generators/component_generator"
 require_relative "generators/view_generator"
 require_relative "generators/controller_generator"
+require_relative "generators/model_generator"
 require_relative "generators/layout_generator"

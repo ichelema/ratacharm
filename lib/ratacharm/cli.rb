@@ -7,7 +7,8 @@ require_relative "generators"
 module Ratacharm
   # CLI for the `ratacharm` executable: Charming's CLI with Ratacharm generators
   # for everything that touches the view layer (new, screen, component, view,
-  # controller, layout). Models, migrations, `console` and `db:*` are
+  # controller, layout). `model` is Charming's generator that also refuses the
+  # names `generate screen` refuses. Migrations, `console` and `db:*` are
   # view-agnostic and stay Charming's.
   class CLI < Charming::CLI
     NEW_USAGE = "Usage: ratacharm new NAME [--database sqlite3] [--force]"
@@ -17,6 +18,7 @@ module Ratacharm
       "component" => Generators::ComponentGenerator,
       "view" => Generators::ViewGenerator,
       "controller" => Generators::ControllerGenerator,
+      "model" => Generators::ModelGenerator,
       "layout" => Generators::LayoutGenerator
     }.freeze
 

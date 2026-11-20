@@ -82,13 +82,39 @@ RSpec.describe Ratacharm::CLI do
     expect(File.exist?(File.join(app, "app/controllers/prefs_controller.rb"))).to be false
   end
 
-  it "delegates models and migrations to Charming" do
+  it "generates models and delegates migrations to Charming" do
     cli("new", "demo", "--database", "sqlite3")
 
     expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
     expect(cli("generate", "migration", "add_done_to_tasks", pwd: app)).to eq(0)
     expect(Dir[File.join(app, "db/migrate/*_create_tasks.rb")]).not_to be_empty
     expect(Dir[File.join(app, "db/migrate/*_add_done_to_tasks.rb")]).not_to be_empty
+  end
+
+  # Demo::File hides ::File from application.rb, and the app's loader reads
+  # app/models/version.rb as its VERSION.
+  it "refuses model names that break the app" do
+    cli("new", "demo", "--database", "sqlite3")
+
+    expect(cli("generate", "model", "file", "name:string", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: file would hide File")
+    expect(File.exist?(File.join(app, "app/models/file.rb"))).to be false
+    expect(Dir[File.join(app, "db/migrate/*_create_files.rb")]).to be_empty
+  end
+
+  # Demo::Task cannot be both the model's class and the module of the screen's views.
+  it "refuses a screen and a model with the same name, in either order" do
+    cli("new", "demo", "--database", "sqlite3")
+
+    expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
+    expect(cli("generate", "screen", "task", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: task would clash with app/models/task.rb")
+    expect(File.exist?(File.join(app, "app/views/task"))).to be false
+
+    expect(cli("generate", "screen", "note", pwd: app)).to eq(0)
+    expect(cli("generate", "model", "note", "body:string", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: note would clash with app/views/note/")
+    expect(File.exist?(File.join(app, "app/models/note.rb"))).to be false
   end
 
   it "installs the database into an existing Ratacharm app" do
