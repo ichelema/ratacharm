@@ -203,6 +203,18 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       solo `scope: :global` passavano. La suite ha 1060 esempi, 0 fallimenti nelle tre
       configurazioni, sia con il fork locale di charming sia con charming 0.4.0 di rubygems
       (worktree), e standardrb è pulito
+- [x] ICH-329 (RC-GEN-3) e ICH-330 (RC-GEN-5), PR #15 unita il 2026-11-20 (`0638fba`):
+      `ModuleNameCheck` rifiuta un nome se un file in `lib/APP/` o in `app/*/` dà la stessa
+      costante con l'inflessione del loader (`Zeitwerk::Inflector`, `version` → `VERSION`),
+      anche un namespace esplicito; `generate model` passa da
+      `Ratacharm::Generators::ModelGenerator`, che rifiuta anche le directory
+      `app/views/*/` e i controller `NOME_controller.rb`, ma non il proprio file con
+      `--force` (salvo `application_record`). `active_record` è rifiutato come `file`. Il
+      review-fix loop (3 round, Fable e GPT) ha corretto 11 finding; restano ICH-574 e
+      ICH-575 (medium). La suite ha 1066 esempi, 0 fallimenti nelle tre configurazioni, sia
+      con il fork locale di charming sia con charming 0.4.0 di rubygems (worktree), e
+      standardrb è pulito. Con `LANG=C` e un `TMPDIR` non ASCII la prova end-to-end di
+      `generators_spec` solleva `ArgumentError`, anche su `master` (candidato a issue, low)
 
 ## Stato del codice
 
@@ -214,16 +226,16 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-329…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La fase F2 è aperta: ICH-325…ICH-328 e ICH-331 sono chiuse (ICH-383 e ICH-384, della fase
-F7, sono chiuse con la PR #14). La prossima è ICH-329 (RC-GEN-3, medium, label `Bug`),
-nella stessa PR di ICH-330 (RC-GEN-5, medium, label `Bug`): branch da
-`/trinity:workflow:1_create-worktree master ICH-329 ICH-330 opus`. ICH-329: `generate
-screen` e `generate view` accettano il nome di una classe dell'app (in un'app `--database`,
-`generate model task` e poi `generate screen task`), e la view apre come modulo una
-costante che il modello definisce come classe. ICH-330: `generate model` resta il
-generatore di Charming, senza `ModuleNameCheck` (`generate model file` nasconde `::File`).
-Nella classe "Validazione dei generatori" restano poi ICH-332 e ICH-381 (label `Bug`). Usa
+Correggere le issue ICH-332…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F2 è aperta: ICH-325…ICH-331 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
+chiuse con la PR #14). La prossima è ICH-332 (RC-GEN-4, medium, label `Bug`): `ratacharm
+new` accetta nomi d'app che non si installano o non partono (`monitor`, `time`, `file`,
+`logger`, `json`, `timeout`, `ratacharm`, `charming`). Serve prima decidere quali nomi
+rifiutare (stdlib, gem caricate, dipendenze dell'app): vedi `REPORT_REVIEW.md`, sezione
+«GEN-4». Nella classe "Validazione dei generatori" restano poi ICH-381 (label `Bug`) e,
+dalla PR #15, ICH-574 (un namespace esplicito è rifiutato da screen, view e controller) e
+ICH-575 (screen e controller non confrontano `NOMEState` e `NOMEController` con i file
+dell'app), entrambe medium. Usa
 i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
