@@ -47,3 +47,16 @@ RSpec.describe Ratacharm do
     expect(RatatuiRuby.terminal_active?).to be false
   end
 end
+
+# Ratacharm overrides and calls private internals of Charming, which keeps semver
+# only from 1.0: a new 0.x minor needs a run of the suite before the gemspec takes it.
+RSpec.describe "ratacharm.gemspec" do
+  it "takes charming 0.4.x only" do
+    gemspec = Gem::Specification.load(File.expand_path("../ratacharm.gemspec", __dir__))
+    charming = gemspec.dependencies.find { |dependency| dependency.name == "charming" }.requirement
+
+    accepted = %w[0.3.9 0.4.0 0.4.9 0.5.0].select { |version| charming.satisfied_by?(Gem::Version.new(version)) }
+
+    expect(accepted).to eq(%w[0.4.0 0.4.9])
+  end
+end

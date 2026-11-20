@@ -28,7 +28,7 @@ generators stay Charming's.
 ## Requirements
 
 - Ruby 4.0 or later
-- [charming](https://github.com/lbpdevcodes/charming) 0.4
+- [charming](https://github.com/lbpdevcodes/charming) 0.4.x
 - [ratatui_ruby](https://github.com/setdef/RatatuiRuby) 1.5 (precompiled native gems)
 
 ## Installation
