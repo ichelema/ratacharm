@@ -82,13 +82,53 @@ RSpec.describe Ratacharm::CLI do
     expect(File.exist?(File.join(app, "app/controllers/prefs_controller.rb"))).to be false
   end
 
-  it "delegates models and migrations to Charming" do
+  it "generates models and delegates migrations to Charming" do
     cli("new", "demo", "--database", "sqlite3")
 
     expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
     expect(cli("generate", "migration", "add_done_to_tasks", pwd: app)).to eq(0)
     expect(Dir[File.join(app, "db/migrate/*_create_tasks.rb")]).not_to be_empty
     expect(Dir[File.join(app, "db/migrate/*_add_done_to_tasks.rb")]).not_to be_empty
+  end
+
+  # Demo::File hides ::File from application.rb, and the app's loader reads
+  # app/models/version.rb as its VERSION.
+  it "refuses model names that break the app" do
+    cli("new", "demo", "--database", "sqlite3")
+
+    expect(cli("generate", "model", "file", "name:string", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: file would hide File")
+    expect(File.exist?(File.join(app, "app/models/file.rb"))).to be false
+    expect(Dir[File.join(app, "db/migrate/*_create_files.rb")]).to be_empty
+  end
+
+  # Demo::Task cannot be both the model's class and the module of the screen's views.
+  it "refuses a screen and a model with the same name, in either order" do
+    cli("new", "demo", "--database", "sqlite3")
+
+    expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
+    %w[screen view controller].each do |type|
+      expect(cli("generate", type, "task", pwd: app)).to eq(1)
+    end
+    expect(err.string.scan("Invalid name: task would clash with app/models/task.rb").size).to eq(3)
+    expect(Dir.glob("app/{state,views,controllers}/task*", base: app)).to be_empty
+
+    expect(cli("generate", "screen", "note", pwd: app)).to eq(0)
+    expect(cli("generate", "model", "note", "body:string", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: note would clash with app/views/note/")
+    expect(File.exist?(File.join(app, "app/models/note.rb"))).to be false
+  end
+
+  # The message names a path read from the disk, which may not be UTF-8: the
+  # CLI's regexp on it raised ArgumentError instead of exiting with 1.
+  it "refuses a clash in a directory whose name is not UTF-8" do
+    cli("new", "demo")
+    dir = File.join(app.b, "app/serviz\xEC".b)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "task.rb"), "")
+
+    expect(cli("generate", "screen", "task", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: task would clash with app/serviz")
   end
 
   it "installs the database into an existing Ratacharm app" do
