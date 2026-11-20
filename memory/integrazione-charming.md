@@ -142,4 +142,5 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     crash al caricamento della classe. `Patches::PlusKey` (prepend sulla singleton class di
     `Charming`) tratta un "+" finale come tasto. Il Backend manda `:+` (ctrl → `:"ctrl++"`),
     come `Charming.key_signature`. Anche `Charming::TestHelper#key_event` divideva su "+":
-    `Ratacharm::TestHelper#key_event` lo corregge.
+    `Ratacharm::TestHelper#key_event` non lo usa più e passa da `Backend#key_event`
+    (ICH-322).
