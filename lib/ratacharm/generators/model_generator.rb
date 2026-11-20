@@ -18,7 +18,7 @@ module Ratacharm
       # app/models/NAME.rb is no clash: --force rewrites it.
       def clashing_path
         Dir.glob("app/views/*/", base: destination).sort.find { |path| same_constant?(path) } ||
-          (constant_files - ["app/models/#{name.snake_name}.rb"]).first ||
+          (constant_files - [model_path]).first ||
           Dir.glob("app/controllers/*.rb", base: destination).sort.find { |path| same_constant?(path, "#{name.class_name}Controller") }
       end
     end
