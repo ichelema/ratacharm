@@ -146,6 +146,17 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       mostrato che quel conteggio si confonde con `coalesce_input` e con gli eventi che il
       Backend scarta; l'utente ha scelto la forma semplice. Sul nuovo `master` la suite ha
       1049 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
+- [x] ICH-322 (RC-DEP-4, `key_event` e `press` come il Backend) e ICH-323 (RC-MVC-11, `type`
+      con Invio e Tab), PR #10 unita il 2026-11-20 (`8f78d32`). L'utente ha scelto una sola PR
+      sul branch `improvments`, anche se le label sono diverse. `key_event` costruisce
+      l'`Event::Key` di `keystroke` e lo passa a `Backend#key_event`: la normalizzazione sta in
+      un punto solo, pronto per ICH-324. `"\n"`, `"\r"` e `"\t"` stanno in `CODES`, quindi
+      `type`, `keystroke` e `key_event` mandano Invio e Tab. Spec di parità su 18 tasti (la
+      review ha provato 1290 combinazioni senza differenze), TextInput a fuoco con
+      `key "space"`, TextArea con `type("one\ntwo")`. Due review: la prima ha portato la mappa
+      unica in `CODES`, `clear_events` nella spec di parità e il limite nel README sui nomi
+      che `keystroke` non conosce. Sul nuovo `master` la suite ha 1052 esempi, 0 fallimenti
+      nelle tre configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -157,13 +168,13 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-322…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-322 (RC-DEP-4, medium, effort S, label `Improvement`): `key_event` e
-`press` di `Ratacharm::TestHelper` devono produrre gli stessi KeyEvent di
-`Backend#read_event` (space, enter, tab, ctrl+a, ctrl++, " "). L'issue indica ICH-323
-(RC-MVC-11, `type` con Invio e Tab) "nella stessa PR", ma ICH-323 ha la label `Bug`: per
-il passo 3 di "Come riprendere il lavoro" serve la stessa label, quindi chiedi all'utente
-se unirle. Restano aperte da ICH-314
+Correggere le issue ICH-324…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-324 (RC-CORE-1, high, label `Bug`): su Windows i caratteri AltGr
+(@ # [ ] { } €) arrivano come ctrl+alt senza char. È l'ultima issue della fase F1 e si
+chiude con l'evento simulato: la correzione va in `Backend#key_event`, e `key_event` del
+TestHelper la riceve da sola. Usa i comandi `/trinity:workflow:1_create-worktree`,
+`2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
+invocabile, chiedi all'utente di lanciarlo. Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -179,6 +190,14 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
   messaggio di `run_app` (commento in `test_helper.rb`); `HeadlessRuntime` usa interni
   privati di Charming (`process_error_event`, `unbound_interrupt?`, `@error`): con una 0.x
   nuova va ricontrollata la spec dell'ErrorScreen in `test_helper_spec` (low);
+- review di ICH-323: `type("one\r\ntwo")` manda due Invii, perché `"\r"` e `"\n"` sono
+  ognuno un Invio. Un testo letto da un file CRLF dà una riga vuota in più (low);
+- review di ICH-322: un nome che `keystroke` non conosce (`"pageup"` per `"page_up"`)
+  costruisce ancora un tasto con quel nome, che il terminale non manda mai. Il README lo
+  dichiara; un errore sui nomi sconosciuti chiuderebbe il caso (low);
+- flake di `spec/integration/hangup_spec.rb:199` (stdin non terminale, lettura da
+  `/dev/tty`): il 2026-11-20 è fallita 1 volta su 4 suite con `NO_COLOR=1` nella review
+  della PR #10, poi 0 su 10 da sola. Stessa famiglia del flake qui sotto (low);
 - flake di `spec/integration/hangup_spec.rb:209` (stdin su un altro terminale): il
   2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
   false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
