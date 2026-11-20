@@ -111,7 +111,8 @@ RSpec.describe "ratacharm generators" do
     app = generate_app
 
     reasons = {"ratacharm" => "would hide Ratacharm", "ratatui_ruby" => "would hide RatatuiRuby",
-               "charming" => "would hide Charming", "file" => "would hide File", "version" => "would clash with the app's VERSION"}
+               "charming" => "would hide Charming", "file" => "would hide File", "active_record" => "would hide ActiveRecord",
+               "version" => "would clash with the app's VERSION"}
     reasons.each do |name, reason|
       [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator,
         Ratacharm::Generators::ModelGenerator].each do |generator|

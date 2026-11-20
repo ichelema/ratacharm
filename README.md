@@ -412,7 +412,8 @@ themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
 
 `generate screen`, `generate view`, `generate controller` and `generate model`
 refuse a name whose view module or model class would hide a constant the
-generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`) or clash
+generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`,
+`active_record`) or clash
 with the app's `VERSION` (`version`). A view module and a model class cannot
 share a name: `generate screen`, `generate view` and `generate controller`
 refuse a name whose constant a file of the app already defines
