@@ -105,19 +105,100 @@ RSpec.describe "ratacharm generators" do
   # app/views/ratacharm/ defines Demo::Ratacharm, and inside `module Demo` the
   # generated code's Ratacharm::View resolves to it: the app cannot load (the
   # same for File in application.rb). The app's loader reads app/views/version/
-  # as its VERSION string. A controller draws views that cannot exist.
-  it "refuses screen, view and controller names whose view module breaks the app" do
+  # as its VERSION string. A controller draws views that cannot exist. A model
+  # class (app/models/file.rb) defines the same constant.
+  it "refuses screen, view, controller and model names whose constant breaks the app" do
     app = generate_app
 
     reasons = {"ratacharm" => "would hide Ratacharm", "ratatui_ruby" => "would hide RatatuiRuby",
-               "charming" => "would hide Charming", "file" => "would hide File", "version" => "would clash with the app's VERSION"}
+               "charming" => "would hide Charming", "file" => "would hide File", "active_record" => "would hide ActiveRecord",
+               "version" => "would clash with the app's VERSION"}
     reasons.each do |name, reason|
-      [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+      [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator,
+        Ratacharm::Generators::ModelGenerator].each do |generator|
         expect { generator.new(name, [], out: out, destination: app) }
           .to raise_error(Charming::Generators::Error, /#{name} #{reason}/)
       end
     end
     expect { Ratacharm::Generators::ViewGenerator.new("home", ["file"], out: out, destination: app) }.not_to raise_error
+  end
+
+  # The app's loader reads lib/demo/ and every app/ directory into Demo: with
+  # app/models/task.rb, Demo::Task is a class, and the view module of a screen,
+  # view or controller named task fails with "Task is not a module". task_ and
+  # task_2 name the constants of task.rb and task2.rb, api_client the loader's
+  # ApiClient of API_client.rb.
+  it "refuses screen, view and controller names an app class already uses" do
+    app = generate_app
+    generators = [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator]
+
+    clashes = %w[app/models app/state app/components app/views app/controllers app/services lib/demo].map { |dir| ["task", "#{dir}/task.rb"] } +
+      [%w[task_ app/models/task.rb], %w[task_2 app/models/task2.rb], %w[task2 app/models/task_2.rb], %w[api_client app/state/API_client.rb]]
+    clashes.each do |name, path|
+      FileUtils.mkdir_p(File.join(app, File.dirname(path)))
+      File.write(File.join(app, path), "")
+      generators.each do |generator|
+        expect { generator.new(name, [], out: out, destination: app) }
+          .to raise_error(Charming::Generators::Error, "Invalid name: #{name} would clash with #{path}; choose another name")
+      end
+      File.delete(File.join(app, path))
+    end
+    expect { Ratacharm::Generators::ViewGenerator.new("application", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, %r{application would clash with lib/demo/application\.rb})
+    # The loader reads lib/demo/version.rb as VERSION, not Version; a file name
+    # that is not UTF-8 names no constant of these.
+    File.write(File.join(app.b, "app/state", "citt\xE0_state.rb".b), "")
+    %w[home settings version_].product(generators).each do |name, generator|
+      expect { generator.new(name, [], out: out, destination: app) }.not_to raise_error
+    end
+  end
+
+  # Telling an explicit namespace (a file that declares the module) from a
+  # class needs a Ruby parser: a text match let classes through (a `module
+  # Todo` line of an app named todo, a heredoc). Any file of the constant is a
+  # clash.
+  it "refuses screen, view and controller names an app file declares, even as a module" do
+    app = generate_app
+    File.write(File.join(app, "app/views/home.rb"), "module Demo\n  module Home\n  end\nend\n")
+
+    [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+      expect { generator.new("home", [], out: out, destination: app) }.to raise_error(Charming::Generators::Error, %r{home would clash with app/views/home\.rb})
+    end
+  end
+
+  # The inverse: the model opens as a class the module of a screen's views (a
+  # controller draws them), and of two files of one constant the loader reads one. Its own
+  # app/models/NAME.rb is no clash, so --force regenerates the model.
+  it "refuses a model named after a view module or an app file, and regenerates its own model with --force" do
+    app = generate_app(database: "sqlite3")
+    Ratacharm::Generators::ScreenGenerator.new("note", [], out: out, destination: app).generate
+    Ratacharm::Generators::ScreenGenerator.new("note_2", [], out: out, destination: app).generate
+    Ratacharm::Generators::ControllerGenerator.new("draft", [], out: out, destination: app).generate
+    File.write(File.join(app, "app/views/memo.rb"), "")
+
+    expect { Ratacharm::Generators::ModelGenerator.new("note", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: note would clash with app/views/note/; choose another name")
+    expect { Ratacharm::Generators::ModelGenerator.new("note2", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: note2 would clash with app/views/note_2/; choose another name")
+    expect { Ratacharm::Generators::ModelGenerator.new("draft", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: draft would clash with app/controllers/draft_controller.rb; choose another name")
+    expect { Ratacharm::Generators::ModelGenerator.new("memo", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: memo would clash with app/views/memo.rb; choose another name")
+    expect { Ratacharm::Generators::ModelGenerator.new("application", ["body:string"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, %r{application would clash with lib/demo/application\.rb})
+    expect { Ratacharm::Generators::ModelGenerator.new("application_record", ["body:string"], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, %r{application_record would clash with app/models/application_record\.rb})
+    Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app).generate
+    # TASK.rb is task.rb on Windows; here a hard link makes it the same file.
+    task, upper = %w[task TASK].map { |base| File.join(app, "app/models/#{base}.rb") }
+    File.link(task, upper) unless File.exist?(upper)
+    # A link from another directory is another app file, which --force must not rewrite.
+    File.link(task, File.join(app, "lib/demo/task.rb"))
+    expect { Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, %r{task would clash with lib/demo/task\.rb})
+    File.delete(File.join(app, "lib/demo/task.rb"))
+    expect { Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app, force: true).generate }
+      .not_to raise_error
   end
 
   # An ACTION becomes a file name (app/views/NAME/ACTION_view.rb), a method and a

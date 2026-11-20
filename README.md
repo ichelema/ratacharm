@@ -399,7 +399,7 @@ ratacharm generate component NAME         # a Ratacharm::Component in app/compon
 ratacharm generate view NAME [ACTION]     # a Ratacharm::View
 ratacharm generate controller NAME [ACTIONS]
 ratacharm generate layout [--style sidebar]        # app chrome: sidebar layout, themes
-ratacharm generate model|migration NAME [fields]   # Charming's generators
+ratacharm generate model|migration NAME [fields]   # Charming's generators (model with name checks)
 ratacharm console
 ratacharm db:install sqlite3 | db:setup | db:migrate | db:rollback | db:seed | db:status
 ```
@@ -410,10 +410,17 @@ sidebar beside the screen), adds the layout, the `:sidebar` slot and a ctrl+t
 theme picker to `ApplicationController`, and registers Charming's built-in
 themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
 
-`generate screen`, `generate view` and `generate controller` refuse a name whose
-view module would hide a constant the generated code uses (`ratacharm`,
-`ratatui_ruby`, `charming`, `file`) or clash with the app's `VERSION`
-(`version`). `generate screen` also refuses names its view cannot read as an
+`generate screen`, `generate view`, `generate controller` and `generate model`
+refuse a name whose view module or model class would hide a constant the
+generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`,
+`active_record`) or clash
+with the app's `VERSION` (`version`). A view module and a model class cannot
+share a name: `generate screen`, `generate view` and `generate controller`
+refuse a name whose constant a file of the app already defines
+(`app/models/task.rb`, `lib/demo/application.rb`, also `task.rb` for `task_`),
+even an explicit namespace module, and `generate model` refuses the name of a
+screen's views (`app/views/task/`), of a controller that draws them
+(`app/controllers/task_controller.rb`) and of another file of the app. `generate screen` also refuses names its view cannot read as an
 assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own
 methods of every object (`display`, `hash`), the `frame` and `area` parameters
 of `draw`, and Ruby keywords (`case`, `self`). The generated controller spec
