@@ -157,6 +157,18 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       unica in `CODES`, `clear_events` nella spec di parità e il limite nel README sui nomi
       che `keystroke` non conosce. Sul nuovo `master` la suite ha 1052 esempi, 0 fallimenti
       nelle tre configurazioni, e standardrb è pulito
+- [x] ICH-324 (RC-CORE-1, AltGr su Windows), PR #11 unita il 2026-11-20 (`8044b50`): chiude
+      la fase F1. Su Windows `Backend#key_event` toglie ctrl e alt da un tasto ctrl+alt con
+      un carattere visibile che non è una lettera o una cifra ASCII (`altgr_char?`), quindi
+      `@ # [ ] { } €` arrivano come testo. crossterm manda lo stesso evento per AltGr e per un
+      vero ctrl+alt (`get_char_for_key` in `parse.rs`): ctrl+alt+virgola su Windows scrive una
+      virgola. Le cifre restano chord per scelta dell'utente, presa due volte (la seconda dopo
+      il caso del layout lituano, che scrive le cifre con AltGr e così non le digita); il README
+      lo dichiara in "Known limits". Spec con `Gem.win_platform?` simulato e una `run_app` con
+      TextInput («me@x.it»); 7 mutanti fermati. La review (Opus, verify con Sonnet) ha portato
+      le spec di `]` e `\`, la riga del README e la spec Windows su `1` invece di `4`; lo
+      spazio indivisibile con AltGr è ICH-553 (low). Sul nuovo `master` la suite ha 1056
+      esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -168,13 +180,14 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-324…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-324 (RC-CORE-1, high, label `Bug`): su Windows i caratteri AltGr
-(@ # [ ] { } €) arrivano come ctrl+alt senza char. È l'ultima issue della fase F1 e si
-chiude con l'evento simulato: la correzione va in `Backend#key_event`, e `key_event` del
-TestHelper la riceve da sola. Usa i comandi `/trinity:workflow:1_create-worktree`,
+Correggere le issue ICH-325…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F1 è chiusa. La prossima è ICH-325 (RC-GEN-8, medium, effort XS, label `Bug`), la
+prima della fase F2: il gemspec accetta `charming ~> 0.4`, quindi anche 0.5…0.99, mentre
+ratacharm usa interni privati comparsi con la 0.4.0. Il vincolo va limitato a 0.4.x (vedi
+"Vincoli sull'ordine"). Usa i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
-invocabile, chiedi all'utente di lanciarlo. Restano aperte da ICH-314
+invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
+lo spazio indivisibile scritto con AltGr su Windows resta un chord). Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -204,8 +217,12 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
   fallimento singolo con `LANG=C` non ha l'esempio registrato. Il timeout di 2 s sotto
   carico o la race di ICH-534/ICH-535 sono le cause candidate (low);
 
-- Windows: percorsi solo Windows (resize, audio, AltGr: vedi ICH-324), perché manca un
-  host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
+- review di ICH-324: su Windows ctrl+alt+4 e ctrl+alt+5 arrivano come `:backslash` e
+  `:square_close`, perché `CTRL_NAMES` (codici legacy di Unix) vale su ogni piattaforma.
+  Un binding `key "ctrl+alt+4"` non scatta mai su Windows. C'era già prima della PR #11
+  (low);
+- Windows: percorsi solo Windows (resize, audio, AltGr di ICH-324: provato solo con l'evento
+  simulato), perché manca un host Windows. Con la PR #26 di Charming la suite passa su Linux (1019 esempi, 0
   fallimenti, 2026-11-06);
 - performance su log enormi: scroll orizzontale del Viewport (~40 ms a tasto su 70k righe);
   `BarChart#bars` costruisce un `Bar` per ogni dato a ogni draw (R1 della review di
