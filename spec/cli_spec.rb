@@ -108,7 +108,7 @@ RSpec.describe Ratacharm::CLI do
     expect(read("app/views/layouts/application_layout.rb")).to include("class ApplicationLayout < Ratacharm::Layout")
     controller = read("app/controllers/application_controller.rb")
     expect(controller).to include("layout Layouts::ApplicationLayout", "on_select :sidebar, :go_to",
-      'key "ctrl+t", :open_theme_palette')
+      'key "ctrl+t", :open_theme_palette, scope: :global')
     expect(controller).not_to include("focus_ring", "Charming::Shell")
     expect(read("lib/demo/application.rb")).to include("default_theme :phosphor")
 
