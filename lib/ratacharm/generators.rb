@@ -26,6 +26,8 @@ module Ratacharm
     # A model (app/models/file.rb) defines the same constant, as a class.
     module ModuleNameCheck
       HIDDEN = %w[Charming File Ratacharm RatatuiRuby].freeze
+      # The app's loader inflection (templates/app/root_file.template).
+      INFLECTOR = Zeitwerk::Inflector.new.tap { |inflector| inflector.inflect("version" => "VERSION") }
 
       def initialize(...)
         super
@@ -51,11 +53,12 @@ module Ratacharm
         Dir.glob("{lib/#{app_name.snake_name},app/*}/*.rb", base: destination).sort.select { |path| same_constant?(path) }
       end
 
-      # The loader reads version.rb as VERSION. The name is compared as bytes:
-      # camelize raises on a file name that is not UTF-8.
+      # Inflected as the loader does: API_client.rb is ApiClient, version.rb is
+      # VERSION. A file name that is not UTF-8 is compared as bytes.
       def same_constant?(path)
-        base = File.basename(path, ".rb").b
-        (base == "version") ? name.class_name == "VERSION" : Charming::Internal::Inflections.camelize(base) == name.class_name
+        base = File.basename(path, ".rb")
+        base = base.b unless base.valid_encoding?
+        INFLECTOR.camelize(base, nil) == name.class_name
       end
     end
 
