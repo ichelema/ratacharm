@@ -83,18 +83,16 @@ module Ratacharm
       renderer = RecordingRenderer.new
       backend = HeadlessBackend.new
       renderer.frames.escapes = backend.escapes
-      runtime = nil
       headless(width, height) do
         RatatuiRuby.clear_events # the queue is global: a crashed run leaves its events unread
         (events.flatten + (quit ? [keystroke("ctrl+c")] : [])).each do |event|
           RatatuiRuby.inject_test_event(event.type, event.data)
         end
-        Timeout.timeout(timeout) do
-          (runtime = HeadlessRuntime.new(application, backend: backend, renderer: renderer)).run
+        error = Timeout.timeout(timeout) do
+          HeadlessRuntime.new(application, backend: backend, renderer: renderer).tap(&:run).failure
         end
+        raise error.exception("#{error.message}\n\nLast frame:\n#{renderer.frames.last}") if error
       end
-      error = runtime.failure
-      raise error.exception("#{error.message}\n\nLast frame:\n#{renderer.frames.last}") if error
       renderer.frames
     end
 
