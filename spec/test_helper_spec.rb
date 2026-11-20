@@ -18,6 +18,7 @@ module TestHelperSpec
     key "ctrl+backslash", :mark
     key "ctrl+square_close", :mark
     key "e", :effects
+    key "b", :boom
 
     def show = draw(CountView.new(marks: @marks.to_i))
 
@@ -33,10 +34,28 @@ module TestHelperSpec
       bell
       show
     end
+
+    def boom = raise(ArgumentError, "kaboom")
   end
 
   class Application < Charming::Application
     routes { root "home#show" }
+  end
+
+  # An app that never quits: it takes ctrl+c over.
+  module Bound
+    class HomeController < Charming::Controller
+      key "ctrl+c", :show
+      key "b", :boom
+
+      def show = Charming::Response.render("bound")
+
+      def boom = raise(ArgumentError, "kaboom")
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
   end
 end
 
@@ -142,6 +161,39 @@ RSpec.describe Ratacharm::TestHelper do
     expect(run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1, timeout: 2).last).to eq("marks=1   \n")
   ensure
     [master, slave].each { it&.close }
+  end
+
+  describe "a run that ends on Charming's ErrorScreen" do
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    # A thread bounds the run: without run_app's timeout: it would hang rspec.
+    def bounded_run_app(...)
+      runner = Thread.new { run_app(...) }
+      runner.report_on_exception = false
+      runner.join(3) || raise("run_app ignored timeout:") # join raises the run's error
+    ensure
+      runner.kill.join if runner&.alive? # join re-raises a finished thread's error
+    end
+
+    # The trailing ctrl+c only dismissed that screen: run_app hung until
+    # timeout: and raised Timeout::Error, the app's error left in the logger.
+    it "raises the app's error at once, with the last frame in its message" do
+      started = now
+
+      expect { run_app(TestHelperSpec::Application.new, keystroke("b"), width: 50, height: 14) }
+        .to raise_error(ArgumentError, /\Akaboom\n\nLast frame:\n.*kaboom/m) { |error| expect(error.backtrace.first).to include("boom") }
+      expect(now - started).to be < 1
+      expect(RatatuiRuby.terminal_active?).to be_falsy
+    end
+
+    it "stops an app that binds ctrl+c with Timeout::Error after timeout:, also on the ErrorScreen" do
+      started = now
+
+      expect { bounded_run_app(TestHelperSpec::Bound::Application.new, width: 10, height: 1, timeout: 0.2) }.to raise_error(Timeout::Error)
+      expect { bounded_run_app(TestHelperSpec::Bound::Application.new, keystroke("b"), width: 50, height: 14, timeout: 0.2) }.to raise_error(Timeout::Error)
+      expect(now - started).to be < 2
+      expect(RatatuiRuby.terminal_active?).to be_falsy
+    end
   end
 
   it "restores the terminal even when the block raises" do

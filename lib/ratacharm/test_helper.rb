@@ -30,7 +30,10 @@ module Ratacharm
   # - `draw_text(width:, height:) { |frame, area| ... }` — draws anything
   # - `run_app(app, *events, width:, height:)` — the real Charming::Runtime with
   #   Ratacharm's backend and renderer, fed terminal events; returns every
-  #   repainted frame as text and quits with ctrl+c (unless the app binds it);
+  #   repainted frame as text and quits with ctrl+c (unless the app binds it:
+  #   then the run ends with Timeout::Error after `timeout:`). A run that ends
+  #   on Charming's ErrorScreen raises the app's error, with the last frame,
+  #   unless a `q` quits that screen;
   #   `frames.escapes` holds, in order, the out-of-band escapes (copy, notify,
   #   set_title, bell, image transmits), which never reach the terminal
   # - terminal events for run_app: `keystroke("ctrl+p")`, `type("hello")`,
@@ -86,9 +89,11 @@ module Ratacharm
         (events.flatten + (quit ? [keystroke("ctrl+c")] : [])).each do |event|
           RatatuiRuby.inject_test_event(event.type, event.data)
         end
-        Timeout.timeout(timeout) do
-          HeadlessRuntime.new(application, backend: backend, renderer: renderer).run
+        error = Timeout.timeout(timeout) do
+          HeadlessRuntime.new(application, backend: backend, renderer: renderer).tap(&:run).failure
         end
+        # Same class and backtrace; an error class that overrides message keeps its own.
+        raise error.exception("#{error.message}\n\nLast frame:\n#{renderer.frames.last}") if error
       end
       renderer.frames
     end
@@ -181,9 +186,22 @@ module Ratacharm
 
     # run_app's runtime: Charming's at_exit hook would keep every run, with its
     # app and frames, alive until the process exits; headless already restores
-    # the test terminal.
+    # the test terminal. On the ErrorScreen a ctrl+c only dismisses the error;
+    # here an unbound one (run_app's trailing ctrl+c, or the spec's) quits there
+    # too and keeps the error in failure, for run_app to raise.
     class HeadlessRuntime < Charming::Runtime
-      private def install_exit_hook = nil
+      attr_reader :failure
+
+      private
+
+      def install_exit_hook = nil
+
+      def process_error_event(event)
+        return super unless unbound_interrupt?(event)
+
+        @failure = @error
+        :quit
+      end
     end
 
     # run_app's result: every repainted frame, plus the escapes the app emitted.

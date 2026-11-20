@@ -290,7 +290,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-CORE-6 | medium | Escape non CSI restano nel testo: «(B» di tput sgr0, «7» e «8» di ESC 7/ESC 8, payload DCS e APC | `ansi.rb:12` | aperto (ICH-347) |
 | RC-DEP-1 | medium | In modalità errore Charming scarta i resize: dopo la chiusura dell'ErrorScreen i pane hanno la dimensione vecchia e il click va al componente sbagliato | `controller_helpers.rb:177` | aperto (ICH-338) |
 | RC-DEP-2 | medium | Modal passa a ratatui uno scroll senza limite u16: con un messaggio oltre ~65535 righe RangeError a ogni draw e l'app resta nell'ErrorScreen | `components/modal.rb:91` | aperto (ICH-337) |
-| RC-DEP-3 | medium | run_app esce con ctrl+c, ma nell'ErrorScreen di Charming ctrl+c chiude solo l'errore: il test resta appeso e solleva Timeout::Error al posto dell'errore dell'app | `test_helper.rb:82` | aperto (ICH-320) |
+| RC-DEP-3 | medium | run_app esce con ctrl+c, ma nell'ErrorScreen di Charming ctrl+c chiude solo l'errore: il test resta appeso e solleva Timeout::Error al posto dell'errore dell'app | `test_helper.rb:82` | corretto (ICH-320: sull'ErrorScreen la `HeadlessRuntime` esce con il `ctrl+c` finale di `run_app`, che solleva l'errore dell'app con `Exception#exception` e l'ultimo frame nel messaggio) |
 | RC-DEP-4 | medium | press e key_event di Charming::TestHelper non producono gli eventi del Backend: con press("space") un test unitario dice il contrario dell'app | `test_helper.rb:53` | aperto (ICH-322) |
 | RC-ENV-2 | medium | Se init_terminal fallisce a metà (stdout non scrivibile), Ratacharm.run lascia la shell in raw mode, senza eco | `lib/ratacharm.rb:71` | aperto (ICH-373) |
 | RC-ENV-3 | medium | crossterm accende sempre ?1003h (ogni movimento del mouse): coalesce_input smette di scartare le ripetizioni e all'uscita restano report del mouse nella shell (MOUSE-2 incompleto) | `backend.rb:119` | aperto (ICH-375) |
@@ -354,7 +354,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-MVC-10 | low | Uno slot :palette dell'app sostituisce quello di Shell e ctrl+p solleva NoMethodError | `shell.rb:32` | aperto (ICH-358) |
 | RC-MVC-11 | low | type con "\n" inietta il carattere invece di Invio e l'a capo si perde | `test_helper.rb:104` | aperto (ICH-323) |
 | RC-MVC-12 | low | Ogni run_app resta in memoria fino alla fine del processo | `test_helper.rb:86` | corretto (ICH-319, PR #8, `0a97bc1`: `run_app` usa `HeadlessRuntime`, con `install_exit_hook` vuoto) |
-| RC-MVC-13 | low | Nessuna spec copre il timeout: di run_app | `test_helper.rb:85` | aperto (ICH-321) |
+| RC-MVC-13 | low | Nessuna spec copre il timeout: di run_app | `test_helper.rb:85` | corretto (ICH-321: spec in `test_helper_spec` con ctrl+c associato e `timeout: 0.2`, protetta da un thread con `join` a tempo) |
 | RC-MVC-14 | low | La spec di GEN-10 copre solo i metodi definiti su Object, non quelli aggiunti con un modulo (try) | `spec/view_spec.rb:26` | aperto (ICH-359) |
 | RC-MVC-15 | low | Nessuna spec disegna sotto un Ratacharm::Layout un body che risponde solo a draw | `controller_helpers.rb:34` | aperto (ICH-356) |
 | RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto (ICH-399) |
