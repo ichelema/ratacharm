@@ -46,8 +46,11 @@ module TestHelperSpec
   module Bound
     class HomeController < Charming::Controller
       key "ctrl+c", :show
+      key "b", :boom
 
       def show = Charming::Response.render("bound")
+
+      def boom = raise(ArgumentError, "kaboom")
     end
 
     class Application < Charming::Application
@@ -163,6 +166,15 @@ RSpec.describe Ratacharm::TestHelper do
   describe "a run that ends on Charming's ErrorScreen" do
     def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
+    # A thread bounds the run: without run_app's timeout: it would hang rspec.
+    def bounded_run_app(...)
+      runner = Thread.new { run_app(...) }
+      runner.report_on_exception = false
+      runner.join(3) || raise("run_app ignored timeout:") # join raises the run's error
+    ensure
+      runner.kill.join if runner&.alive? # join re-raises a finished thread's error
+    end
+
     # The trailing ctrl+c only dismissed that screen: run_app hung until
     # timeout: and raised Timeout::Error, the app's error left in the logger.
     it "raises the app's error at once, with the last frame in its message" do
@@ -181,17 +193,25 @@ RSpec.describe Ratacharm::TestHelper do
       expect(frames.last).to start_with("marks=1")
     end
 
-    # A thread bounds the spec: without the timeout run_app would hang rspec.
-    it "stops an app that binds ctrl+c with Timeout::Error after timeout:" do
-      started = now
-      runner = Thread.new { run_app(TestHelperSpec::Bound::Application.new, width: 10, height: 1, timeout: 0.2) }
-      runner.report_on_exception = false
+    # The Backend drops a horizontal scroll: the queue looked empty behind the spec's ctrl+c.
+    it "dismisses on the spec's ctrl+c even when events the Backend drops follow it" do
+      frames = run_app(TestHelperSpec::Application.new, keystroke("b"), keystroke("ctrl+c"), scroll(0, 0, :left), keystroke("x"), width: 50, height: 14)
 
-      expect { runner.join(3) || raise("run_app ignored timeout:") }.to raise_error(Timeout::Error)
-      expect(now - started).to be < 1
+      expect(frames.last).to start_with("marks=1")
+    end
+
+    it "only dismisses on a last ctrl+c with quit: false, then waits for the app to quit" do
+      expect { bounded_run_app(TestHelperSpec::Application.new, keystroke("b"), keystroke("ctrl+c"), quit: false, width: 50, height: 14, timeout: 0.3) }
+        .to raise_error(Timeout::Error)
+    end
+
+    it "stops an app that binds ctrl+c with Timeout::Error after timeout:, also on the ErrorScreen" do
+      started = now
+
+      expect { bounded_run_app(TestHelperSpec::Bound::Application.new, width: 10, height: 1, timeout: 0.2) }.to raise_error(Timeout::Error)
+      expect { bounded_run_app(TestHelperSpec::Bound::Application.new, keystroke("b"), width: 50, height: 14, timeout: 0.2) }.to raise_error(Timeout::Error)
+      expect(now - started).to be < 2
       expect(RatatuiRuby.terminal_active?).to be_falsy
-    ensure
-      runner.kill.join if runner&.alive? # join re-raises a finished thread's error
     end
   end
 

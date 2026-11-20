@@ -40,10 +40,12 @@ Il runtime reale gira senza TTY sul terminale di test di RatatuiRuby:
 3. `Charming::Runtime.new(app, backend: Ratacharm::Backend.new, renderer: renderer).run`
    consuma gli eventi. Un `ctrl+c` non associato chiude il runtime
    (`Runtime#unbound_interrupt?`). Sull'ErrorScreen il `ctrl+c` chiude solo l'errore:
-   in `run_app` la `HeadlessRuntime` esce anche lì con un `ctrl+c` non associato senza
-   altri eventi in coda (il `ctrl+c` finale di `run_app`). Poi `run_app` solleva
-   l'errore dell'app con l'ultimo frame nel messaggio. Un'app che associa `ctrl+c`
-   finisce con `Timeout::Error`.
+   in `run_app` la `HeadlessRuntime` esce anche lì con il `ctrl+c` finale di `run_app`.
+   `HeadlessBackend` lo riconosce dalla posizione: conta gli eventi letti da
+   `poll_event` (anche quelli che il Backend scarta) e lo confronta con `quit_at`.
+   Poi `run_app` solleva l'errore dell'app con l'ultimo frame nel messaggio; un `q`
+   sull'ErrorScreen esce ancora con i frame. Un'app che associa `ctrl+c` finisce con
+   `Timeout::Error`.
 4. `RatatuiRuby.get_buffer_content` restituisce il testo del frame.
 5. `RatatuiRuby.restore_terminal` chiude la sessione di test.
 
