@@ -107,9 +107,11 @@ RSpec.describe Ratacharm::CLI do
     cli("new", "demo", "--database", "sqlite3")
 
     expect(cli("generate", "model", "task", "title:string", pwd: app)).to eq(0)
-    expect(cli("generate", "screen", "task", pwd: app)).to eq(1)
-    expect(err.string).to include("Invalid name: task would clash with app/models/task.rb")
-    expect(File.exist?(File.join(app, "app/views/task"))).to be false
+    %w[screen view controller].each do |type|
+      expect(cli("generate", type, "task", pwd: app)).to eq(1)
+    end
+    expect(err.string.scan("Invalid name: task would clash with app/models/task.rb").size).to eq(3)
+    expect(Dir.glob("app/{state,views,controllers}/task*", base: app)).to be_empty
 
     expect(cli("generate", "screen", "note", pwd: app)).to eq(0)
     expect(cli("generate", "model", "note", "body:string", pwd: app)).to eq(1)

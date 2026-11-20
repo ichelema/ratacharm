@@ -26,9 +26,6 @@ module Ratacharm
     # A model (app/models/file.rb) defines the same constant, as a class.
     module ModuleNameCheck
       HIDDEN = %w[Charming File Ratacharm RatatuiRuby].freeze
-      # The app's loader reads these directories and lib/APP/ into the app's
-      # namespace (templates/app/root_file.template).
-      APP_DIRS = %w[app/models app/state app/components app/views app/controllers].freeze
 
       def initialize(...)
         super
@@ -42,12 +39,18 @@ module Ratacharm
 
       private
 
-      # A file NAME.rb (app/models/task.rb, lib/demo/application.rb) makes the
-      # constant a class: the generated view opens it as a module.
+      # The app's loader reads lib/APP/ and the app/ directories into the app's
+      # namespace (templates/app/root_file.template). A file there that names the
+      # same constant (app/models/task.rb, or task2.rb for task_2) makes it a
+      # class, which the generated view opens as a module; a file that declares
+      # the module (an explicit namespace) does not. Read as bytes: LANG=C.
       def clashing_path
-        ["lib/#{app_name.snake_name}", *APP_DIRS].map { |dir| File.join(dir, "#{name.snake_name}.rb") }
-          .find { |path| File.exist?(File.join(destination, path)) }
+        Dir.glob("{lib/#{app_name.snake_name},app/*}/*.rb", base: destination).sort.find do |path|
+          same_constant?(path) && !File.binread(File.join(destination, path)).match?(/^\s*module\s+(?:\w+::)*#{name.class_name}\b/)
+        end
       end
+
+      def same_constant?(path) = Charming::Internal::Inflections.camelize(File.basename(path, ".rb")) == name.class_name
     end
 
     # An ACTION of `generate view` or `generate controller` becomes a file name
