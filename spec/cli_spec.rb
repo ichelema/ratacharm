@@ -119,6 +119,18 @@ RSpec.describe Ratacharm::CLI do
     expect(File.exist?(File.join(app, "app/models/note.rb"))).to be false
   end
 
+  # The message names a path read from the disk, which may not be UTF-8: the
+  # CLI's regexp on it raised ArgumentError instead of exiting with 1.
+  it "refuses a clash in a directory whose name is not UTF-8" do
+    cli("new", "demo")
+    dir = File.join(app.b, "app/serviz\xEC".b)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "task.rb"), "")
+
+    expect(cli("generate", "screen", "task", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: task would clash with app/serviz")
+  end
+
   it "installs the database into an existing Ratacharm app" do
     cli("new", "demo")
 
