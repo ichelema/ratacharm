@@ -42,6 +42,37 @@ module TestHelperSpec
     routes { root "home#show" }
   end
 
+  # A focused input under a "space" binding: on a terminal the space is text.
+  class TodoController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    key "space", :toggle_done
+    slot(:item) { Ratacharm::Components::TextInput.new }
+
+    attr_reader :toggles
+
+    def show = draw(item)
+
+    def toggle_done
+      @toggles = @toggles.to_i + 1
+      show
+    end
+  end
+
+  module Notes
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      slot(:editor) { Ratacharm::Components::TextArea.new }
+
+      def show = draw(editor)
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
   # An app that never quits: it takes ctrl+c over.
   module Bound
     class HomeController < Charming::Controller
@@ -79,14 +110,52 @@ RSpec.describe Ratacharm::TestHelper do
     expect(frames.last).to eq("marks=2   \n")
   end
 
-  it "builds Charming key events for the + key too" do
-    expect(key_event("+")).to have_attributes(key: :+, char: "+", ctrl: false)
-    expect(key_event("ctrl++")).to have_attributes(key: :+, char: "+", ctrl: true)
-    expect(key_event("ctrl+p")).to have_attributes(key: :p, ctrl: true)
+  it "builds the KeyEvent the Backend reads for the same keystroke" do
+    names = ["space", " ", "enter", "return", "alt+enter", "tab", "shift+tab", "escape", "ctrl+a",
+      "ctrl+shift+a", "ctrl+p", "ctrl++", "+", "alt+x", "G", "a", "f5", "ctrl+backslash"]
+    backend = Ratacharm::TestHelper::HeadlessBackend.new
+    read = Ratacharm::TestHelper.headless(80, 24) do
+      names.map do |name|
+        RatatuiRuby.inject_test_event(*data(keystroke(name)))
+        backend.read_event
+      end
+    end
+
+    expect(names.zip(names.map { |name| key_event(name) })).to eq(names.zip(read))
+    expect(key_event("ctrl++")).to have_attributes(key: :+, char: nil, ctrl: true)
   end
 
-  it "types text one keystroke per character" do
+  it "types into a focused input on space, as on a terminal, without firing a space binding" do
+    controller = build_controller(TestHelperSpec::TodoController, app: TestHelperSpec::Application.new)
+    controller.dispatch(:show)
+
+    expect(press_sequence(controller, %w[b u y space m i l k])).to render_text("buy milk")
+    expect(controller.toggles).to be_nil
+  end
+
+  it "passes a ready KeyEvent to press and press_sequence unchanged" do
+    ready = Charming::Events::KeyEvent.new(key: :space, char: nil)
+    controller = build_controller(TestHelperSpec::TodoController, app: TestHelperSpec::Application.new)
+    received = []
+    controller.define_singleton_method(:dispatch_key) { |event| received << event and super(event) }
+
+    press(controller, ready)
+    press_sequence(controller, [ready, "x"])
+
+    expect(received.first(2)).to all(equal(ready))
+  end
+
+  it "types text one keystroke per character, with enter for a line break and tab for a tab" do
     expect(type("a b").map { |event| event.data[:code] }).to eq(["a", " ", "b"])
+    expect(type("a\nb\tc\rd").map(&:data)).to eq([{code: "a", modifiers: []}, keystroke("enter").data,
+      {code: "b", modifiers: []}, keystroke("tab").data, {code: "c", modifiers: []}, keystroke("enter").data,
+      {code: "d", modifiers: []}])
+  end
+
+  it "breaks the line in a text area on a typed newline" do
+    frames = run_app(TestHelperSpec::Notes::Application.new, *type("one\ntwo"), width: 10, height: 3)
+
+    expect(frames.last.lines.first(2).map(&:rstrip)).to eq(%w[one two])
   end
 
   it "builds mouse, paste, and resize events" do

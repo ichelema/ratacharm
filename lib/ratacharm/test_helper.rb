@@ -54,12 +54,12 @@ module Ratacharm
     # One injectable terminal event (RatatuiRuby.inject_test_event arguments).
     TerminalEvent = Data.define(:type, :data)
 
-    # Charming's key_event splits on "+": "+" and "ctrl++" raised NoMethodError.
+    # The KeyEvent the Backend reads for keystroke(description), so press and
+    # press_sequence see what the app sees: "space" carries " ", enter and tab
+    # carry "\n" and "\t", ctrl chords carry no char. Charming's own key_event
+    # does none of this, and raised NoMethodError on "+" and "ctrl++".
     def key_event(description)
-      head, _, name = description.to_s.rpartition("+")
-      return super unless name.empty?
-
-      super([head.chomp("+"), "x"].reject(&:empty?).join("+")).with(key: :+, char: "+")
+      Backend.new.send(:key_event, RatatuiRuby::Event::Key.new(**keystroke(description).data))
     end
 
     module_function
@@ -108,9 +108,16 @@ module Ratacharm
       TerminalEvent.new(type: "key", data: {code: code, modifiers: modifiers})
     end
 
+    # A terminal sends Enter and Tab for these, never the control characters.
+    TYPED_KEYS = {"\n" => "enter", "\r" => "enter", "\t" => "tab"}.freeze
+
     # One keystroke per character (ASCII only, see the limitation above).
     def type(text)
-      text.each_char.map { |char| TerminalEvent.new(type: "key", data: {code: char, modifiers: []}) }
+      text.each_char.map do |char|
+        next keystroke(TYPED_KEYS.fetch(char)) if TYPED_KEYS.key?(char)
+
+        TerminalEvent.new(type: "key", data: {code: char, modifiers: []})
+      end
     end
 
     def click(x, y, button: :left)

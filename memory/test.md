@@ -28,6 +28,10 @@ con `LANG=C LC_ALL=C`. Struttura nuova:
 
 `Ratacharm::TestHelper` (`lib/ratacharm/test_helper.rb`) incapsula l'harness qui sotto:
 `run_app`, `screen_text`, `draw_text`, eventi `keystroke`/`type`/`click`/`drag`/`scroll`.
+`key_event(nome)` (quindi `press`, `press_sequence`, `memory_backend`) costruisce un
+`RatatuiRuby::Event::Key` dai dati di `keystroke(nome)` e lo passa a `Backend#key_event`:
+i test unitari vedono gli stessi KeyEvent dell'app (ICH-322). `type` manda Invio per
+`"\n"` e `"\r"` e Tab per `"\t"` (ICH-323).
 
 ## Harness headless
 
