@@ -516,6 +516,10 @@ Charming already has the fix:
   `Charming::UI::Background.assume = :light` for light terminals.
 - On Windows, bundler cannot run `exe/` files directly: use
   `bundle exec ruby exe/NAME`.
+- On Windows, crossterm reports AltGr as ctrl+alt, so ctrl+alt with a visible
+  character types it (`@`, `{`, `€`, `ą`, also `,` for ctrl+alt+comma). ctrl+alt
+  with an ASCII letter, an ASCII digit or space stays a chord, so layouts that
+  type digits with AltGr (Lithuanian) cannot type them in text fields.
 - If the terminal closes in the instant crossterm reads input, the app can
   still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
   terminal. The app enters that read only when input arrives, or every 50 ms

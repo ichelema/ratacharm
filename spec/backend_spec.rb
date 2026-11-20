@@ -80,6 +80,35 @@ RSpec.describe Ratacharm::Backend do
       expect(fields(key("page_down", :alt))).to eq([:page_down, nil, false, true, false])
     end
 
+    # crossterm 0.29 on Windows reports AltGr as the typed char with CONTROL|ALT.
+    context "with AltGr on Windows" do
+      before { allow(Gem).to receive(:win_platform?).and_return(true) }
+
+      it "types the char of a ctrl+alt key that is not an ASCII letter or digit" do
+        expect(fields(key("@", :ctrl, :alt))).to eq([:"@", "@", false, false, false])
+        expect(fields(key("€", :ctrl, :alt))).to eq([:€, "€", false, false, false])
+        expect(fields(key("{", :ctrl, :alt, :shift))).to eq([:"{", "{", false, false, false])
+        # "]" and "\\" keep their own key: CTRL_NAMES renames them only in ctrl chords.
+        expect(fields(key("]", :ctrl, :alt))).to eq([:"]", "]", false, false, false])
+        expect(fields(key("\\", :ctrl, :alt))).to eq([:"\\", "\\", false, false, false])
+      end
+
+      it "keeps ctrl+alt letters, digits and space as chords, and ctrl or alt alone as before" do
+        expect(fields(key("a", :ctrl, :alt))).to eq([:a, nil, true, true, false])
+        expect(fields(key("A", :ctrl, :alt, :shift))).to eq([:a, nil, true, true, false])
+        expect(fields(key("1", :ctrl, :alt))).to eq([:"1", nil, true, true, false])
+        expect(fields(key(" ", :ctrl, :alt))).to eq([:space, nil, true, true, false])
+        expect(fields(key("@", :ctrl))).to eq([:"@", nil, true, false, false])
+        expect(fields(key("@", :alt))).to eq([:"@", "@", false, true, false])
+      end
+    end
+
+    it "keeps ctrl+alt chords on Linux and macOS, where the terminal translates AltGr" do
+      allow(Gem).to receive(:win_platform?).and_return(false)
+      expect(fields(key("@", :ctrl, :alt))).to eq([:"@", nil, true, true, false])
+      expect(fields(key(" ", :ctrl, :alt))).to eq([:space, nil, true, true, false])
+    end
+
     it "produces the binding signatures Charming resolves" do
       expect(Charming.key_signature(key("G", :shift))).to eq(Charming.key_binding_name("G"))
       expect(Charming.key_signature(key(" "))).to eq(Charming.key_binding_name("space"))
