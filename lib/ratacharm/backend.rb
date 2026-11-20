@@ -178,6 +178,7 @@ module Ratacharm
       code = event.code
       ctrl = event.ctrl?
       alt = event.alt?
+      ctrl = alt = false if ctrl && alt && altgr_char?(code)
       return Charming::Events::KeyEvent.new(key: :tab, ctrl: ctrl, alt: alt, shift: true) if code == "back_tab"
 
       text = event.text?
@@ -202,6 +203,14 @@ module Ratacharm
       @resized = false
       width, height = size
       Charming::Events::ResizeEvent.new(width: width, height: height)
+    end
+
+    # Windows has no AltGr modifier: crossterm reports AltGr+ò as "@" with
+    # ctrl+alt, and a real ctrl+alt+key the same way (the key's plain char).
+    # ASCII letters and digits stay chords; other visible chars are text, as
+    # Charming's TTY reads them. Unix terminals translate AltGr themselves.
+    def altgr_char?(code)
+      Gem.win_platform? && code.match?(/\A[[:graph:]&&[^A-Za-z0-9]]\z/)
     end
 
     def key_name(code, ctrl)
