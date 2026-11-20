@@ -88,12 +88,15 @@ RSpec.describe Ratacharm::Backend do
         expect(fields(key("@", :ctrl, :alt))).to eq([:"@", "@", false, false, false])
         expect(fields(key("€", :ctrl, :alt))).to eq([:€, "€", false, false, false])
         expect(fields(key("{", :ctrl, :alt, :shift))).to eq([:"{", "{", false, false, false])
+        # "]" and "\\" keep their own key: CTRL_NAMES renames them only in ctrl chords.
+        expect(fields(key("]", :ctrl, :alt))).to eq([:"]", "]", false, false, false])
+        expect(fields(key("\\", :ctrl, :alt))).to eq([:"\\", "\\", false, false, false])
       end
 
       it "keeps ctrl+alt letters, digits and space as chords, and ctrl or alt alone as before" do
         expect(fields(key("a", :ctrl, :alt))).to eq([:a, nil, true, true, false])
         expect(fields(key("A", :ctrl, :alt, :shift))).to eq([:a, nil, true, true, false])
-        expect(fields(key("4", :ctrl, :alt))).to eq([:backslash, nil, true, true, false])
+        expect(fields(key("1", :ctrl, :alt))).to eq([:"1", nil, true, true, false])
         expect(fields(key(" ", :ctrl, :alt))).to eq([:space, nil, true, true, false])
         expect(fields(key("@", :ctrl))).to eq([:"@", nil, true, false, false])
         expect(fields(key("@", :alt))).to eq([:"@", "@", false, true, false])
