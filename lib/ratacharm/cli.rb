@@ -8,7 +8,8 @@ module Ratacharm
   # CLI for the `ratacharm` executable: Charming's CLI with Ratacharm generators
   # for everything that touches the view layer (new, screen, component, view,
   # controller, layout). `model` is Charming's generator that also refuses the
-  # names `generate screen` refuses. Migrations, `console` and `db:*` are
+  # constants the app's views cannot share (file, version, ratacharm…, and the
+  # name of a screen's views). Migrations, `console` and `db:*` are
   # view-agnostic and stay Charming's.
   class CLI < Charming::CLI
     NEW_USAGE = "Usage: ratacharm new NAME [--database sqlite3] [--force]"
