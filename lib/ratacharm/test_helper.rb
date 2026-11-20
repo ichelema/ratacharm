@@ -6,8 +6,9 @@ require "timeout"
 
 module Ratacharm
   # Test ergonomics for Ratacharm apps: everything Charming::TestHelper offers
-  # (build_controller, key_event, press, press_sequence, navigate_to) plus
-  # drawing on RatatuiRuby's headless test terminal — no TTY needed.
+  # (build_controller, press, press_sequence, navigate_to), a key_event that
+  # builds the events Ratacharm's Backend reads, plus drawing on RatatuiRuby's
+  # headless test terminal — no TTY needed.
   #
   #   require "ratacharm/test_helper"
   #
@@ -48,8 +49,10 @@ module Ratacharm
   module TestHelper
     include Charming::TestHelper
 
-    # Charming key names → crossterm codes for injection.
-    CODES = {"escape" => "esc", "space" => " ", "return" => "enter", "backslash" => "\\", "square_close" => "]"}.freeze
+    # Charming key names → crossterm codes for injection. A terminal sends Enter
+    # and Tab for "\n", "\r" and "\t", never the control characters.
+    CODES = {"escape" => "esc", "space" => " ", "return" => "enter", "backslash" => "\\", "square_close" => "]",
+             "\n" => "enter", "\r" => "enter", "\t" => "tab"}.freeze
 
     # One injectable terminal event (RatatuiRuby.inject_test_event arguments).
     TerminalEvent = Data.define(:type, :data)
@@ -108,16 +111,9 @@ module Ratacharm
       TerminalEvent.new(type: "key", data: {code: code, modifiers: modifiers})
     end
 
-    # A terminal sends Enter and Tab for these, never the control characters.
-    TYPED_KEYS = {"\n" => "enter", "\r" => "enter", "\t" => "tab"}.freeze
-
     # One keystroke per character (ASCII only, see the limitation above).
     def type(text)
-      text.each_char.map do |char|
-        next keystroke(TYPED_KEYS.fetch(char)) if TYPED_KEYS.key?(char)
-
-        TerminalEvent.new(type: "key", data: {code: char, modifiers: []})
-      end
+      text.each_char.map { |char| keystroke(char) }
     end
 
     def click(x, y, button: :left)

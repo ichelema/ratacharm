@@ -115,6 +115,7 @@ RSpec.describe Ratacharm::TestHelper do
       "ctrl+shift+a", "ctrl+p", "ctrl++", "+", "alt+x", "G", "a", "f5", "ctrl+backslash"]
     backend = Ratacharm::TestHelper::HeadlessBackend.new
     read = Ratacharm::TestHelper.headless(80, 24) do
+      RatatuiRuby.clear_events # the queue is global: another spec's leftover would shift every read
       names.map do |name|
         RatatuiRuby.inject_test_event(*data(keystroke(name)))
         backend.read_event
@@ -146,7 +147,8 @@ RSpec.describe Ratacharm::TestHelper do
   end
 
   it "types text one keystroke per character, with enter for a line break and tab for a tab" do
-    expect(type("a b").map { |event| event.data[:code] }).to eq(["a", " ", "b"])
+    expect(type("a b+").map(&:data)).to eq(["a", " ", "b", "+"].map { |code| {code: code, modifiers: []} })
+    expect(keystroke("\n")).to eq(keystroke("enter"))
     expect(type("a\nb\tc\rd").map(&:data)).to eq([{code: "a", modifiers: []}, keystroke("enter").data,
       {code: "b", modifiers: []}, keystroke("tab").data, {code: "c", modifiers: []}, keystroke("enter").data,
       {code: "d", modifiers: []}])

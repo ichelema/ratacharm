@@ -425,8 +425,10 @@ checks the screen's own view, without the layout's sidebar.
 (`build_controller`, `key_event`, `press`, `navigate_to`). Generated apps
 include it in `spec/spec_helper.rb`.
 
-`key_event` and `press` produce the key events `Ratacharm::Backend` reads on a
-terminal, not Charming's: `"space"` carries `" "`, enter and tab carry `"\n"` and
+For the key names `keystroke` knows, `key_event` and `press` produce the key
+events `Ratacharm::Backend` reads on a terminal, not Charming's (a name no
+terminal sends, such as `"pageup"` for `"page_up"`, still builds a key of that
+name): `"space"` carries `" "`, enter and tab carry `"\n"` and
 `"\t"`, and ctrl chords carry no character. So a focused input takes the space
 of `press(controller, "space")` as text, as in the app, and a `key "space"`
 binding does not fire. A spec written against Charming's `key_event` may need
