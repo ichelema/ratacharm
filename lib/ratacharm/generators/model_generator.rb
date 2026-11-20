@@ -13,8 +13,8 @@ module Ratacharm
       # The views of a screen (app/views/note/) open the model's class as a
       # module. The model's own app/models/NAME.rb is no clash: --force rewrites it.
       def clashing_path
-        path = File.join("app", "views", name.snake_name)
-        "#{path}/" if Dir.exist?(File.join(destination, path))
+        path = "app/views/#{name.snake_name}/"
+        path if Dir.exist?(File.join(destination, path))
       end
     end
   end
