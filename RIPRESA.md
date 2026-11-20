@@ -135,6 +135,17 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       un solo finding LOW, non corretto: il `Timeout.timeout` di `run_app` conta anche il
       tempo di ctrl+z. Sul nuovo `master` la suite ha 1047 esempi, 0 fallimenti nelle tre
       configurazioni, e standardrb è pulito
+- [x] ICH-320 (RC-DEP-3, `run_app` sull'ErrorScreen) e ICH-321 (RC-MVC-13, spec del
+      `timeout:`), PR #9 unita il 2026-11-20 (`4bea589`). In `run_app` ogni ctrl+c non
+      associato sull'ErrorScreen ferma il run: `HeadlessRuntime#process_error_event` tiene
+      l'errore in `failure`, e `run_app` lo solleva con `Exception#exception` (stessa classe
+      e backtrace, l'ultimo frame nel messaggio). Un `q` sull'ErrorScreen restituisce ancora
+      i frame; un'app che associa ctrl+c finisce con `Timeout::Error`. Il `rescue
+      Timeout::Error` di `gallery_spec` non serve più. Due review con Sonnet: la prima ha
+      portato a riconoscere il ctrl+c finale dalla posizione nella coda, la seconda ha
+      mostrato che quel conteggio si confonde con `coalesce_input` e con gli eventi che il
+      Backend scarta; l'utente ha scelto la forma semplice. Sul nuovo `master` la suite ha
+      1049 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -146,11 +157,13 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-320…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La prossima è ICH-320 (RC-DEP-3, medium, effort M): un `run_app` che finisce
-sull'ErrorScreen aspetta `timeout:` e solleva `Timeout::Error` al posto dell'errore
-dell'app. La correzione va nella `HeadlessRuntime` di ICH-319; l'issue indica ICH-321
-(spec del `timeout:`) "nella stessa PR". Restano aperte da ICH-314
+Correggere le issue ICH-322…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La prossima è ICH-322 (RC-DEP-4, medium, effort S, label `Improvement`): `key_event` e
+`press` di `Ratacharm::TestHelper` devono produrre gli stessi KeyEvent di
+`Backend#read_event` (space, enter, tab, ctrl+a, ctrl++, " "). L'issue indica ICH-323
+(RC-MVC-11, `type` con Invio e Tab) "nella stessa PR", ma ICH-323 ha la label `Bug`: per
+il passo 3 di "Come riprendere il lavoro" serve la stessa label, quindi chiedi all'utente
+se unirle. Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -160,8 +173,12 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
   primo input (un ridisegno in più, low);
 - finding 1 della review di ICH-318: il `Timeout.timeout` di `run_app` conta anche il tempo
   in cui il processo è fermo con ctrl+z, quindi dopo `fg` una spec lunga può finire con
-  `Timeout::Error`. Basta una nota accanto al timeout o nel README; da valutare con ICH-321,
-  che fissa il `timeout:` (low);
+  `Timeout::Error`. Basta una nota accanto al timeout o nel README; ICH-321 ha fissato il
+  `timeout:` senza toccare questo punto (low);
+- review di ICH-320: un'eccezione che ridefinisce `message` non mostra l'ultimo frame nel
+  messaggio di `run_app` (commento in `test_helper.rb`); `HeadlessRuntime` usa interni
+  privati di Charming (`process_error_event`, `unbound_interrupt?`, `@error`): con una 0.x
+  nuova va ricontrollata la spec dell'ErrorScreen in `test_helper_spec` (low);
 - flake di `spec/integration/hangup_spec.rb:209` (stdin su un altro terminale): il
   2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
   false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
