@@ -125,13 +125,14 @@ RSpec.describe "ratacharm generators" do
   # The app's loader reads lib/demo/ and every app/ directory into Demo: with
   # app/models/task.rb, Demo::Task is a class, and the view module of a screen,
   # view or controller named task fails with "Task is not a module". task_ and
-  # task_2 name the constants of task.rb and task2.rb.
+  # task_2 name the constants of task.rb and task2.rb, api_client the loader's
+  # ApiClient of API_client.rb.
   it "refuses screen, view and controller names an app class already uses" do
     app = generate_app
     generators = [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator]
 
     clashes = %w[app/models app/state app/components app/views app/controllers app/services lib/demo].map { |dir| ["task", "#{dir}/task.rb"] } +
-      [%w[task_ app/models/task.rb], %w[task_2 app/models/task2.rb], %w[task2 app/models/task_2.rb]]
+      [%w[task_ app/models/task.rb], %w[task_2 app/models/task2.rb], %w[task2 app/models/task_2.rb], %w[api_client app/state/API_client.rb]]
     clashes.each do |name, path|
       FileUtils.mkdir_p(File.join(app, File.dirname(path)))
       File.write(File.join(app, path), "")
