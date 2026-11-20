@@ -415,9 +415,10 @@ refuse a name whose view module or model class would hide a constant the
 generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`) or clash
 with the app's `VERSION` (`version`). A view module and a model class cannot
 share a name: `generate screen`, `generate view` and `generate controller`
-refuse a name that a class of the app already uses (`app/models/task.rb`,
-`lib/demo/application.rb`), and `generate model` refuses the name of a screen's
-views (`app/views/task/`). `generate screen` also refuses names its view cannot read as an
+refuse a name whose constant a file of the app already defines
+(`app/models/task.rb`, `lib/demo/application.rb`, also `task.rb` for `task_`),
+even an explicit namespace module, and `generate model` refuses the name of a
+screen's views (`app/views/task/`) and of another file of the app. `generate screen` also refuses names its view cannot read as an
 assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own
 methods of every object (`display`, `hash`), the `frame` and `area` parameters
 of `draw`, and Ruby keywords (`case`, `self`). The generated controller spec
