@@ -43,7 +43,7 @@ module Ratacharm
     module ActionNameCheck
       def initialize(name, args, ...)
         super
-        invalid = args.find { |action| !Charming::Generators::Name::VALID_NAME.match?(action) }
+        invalid = args.grep_v(Charming::Generators::Name::VALID_NAME).first
         raise Charming::Generators::Error, "Invalid action: #{invalid} (use snake_case, starting with a letter)" if invalid
       end
     end
