@@ -7,6 +7,7 @@ module Ratacharm
     class ViewGenerator < Charming::Generators::ViewGenerator
       include TemplateOverrides
       include ModuleNameCheck
+      include ActionNameCheck
     end
   end
 end
