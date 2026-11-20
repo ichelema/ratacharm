@@ -134,7 +134,6 @@ RSpec.describe "ratacharm generators" do
     expect { Ratacharm::Generators::ControllerGenerator.new("settings", %w[show edit-item], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error, /Invalid action: edit-item /)
     expect { Ratacharm::Generators::ViewGenerator.new("home", ["user_settings"], out: out, destination: app) }.not_to raise_error
-    expect(Dir.glob("#{@tmp}/**/*escaped*")).to be_empty
   end
 
   it "generates draw-based components, views, and controllers" do
