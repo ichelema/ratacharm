@@ -4,9 +4,10 @@ module Ratacharm
   module Generators
     # `ratacharm generate controller NAME [ACTIONS]`: Charming's generator whose
     # actions draw the matching Ratacharm view (`generate view NAME ACTION`), so
-    # it refuses the names `generate view` refuses.
+    # it refuses the names and actions `generate view` refuses.
     class ControllerGenerator < Charming::Generators::ControllerGenerator
       include ModuleNameCheck
+      include ActionNameCheck
 
       private
 

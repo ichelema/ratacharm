@@ -119,6 +119,23 @@ RSpec.describe "ratacharm generators" do
     expect { Ratacharm::Generators::ViewGenerator.new("home", ["file"], out: out, destination: app) }.not_to raise_error
   end
 
+  # An ACTION becomes a file name (app/views/NAME/ACTION_view.rb), a method and a
+  # class name: ../ wrote outside the app, edit-item, 1st and a mistyped option
+  # wrote Ruby that does not parse.
+  it "refuses view and controller actions that are not snake_case names" do
+    app = generate_app
+
+    %w[../../../../escaped tmp/abs /tmp/abs edit-item 1st --bogus].each do |action|
+      [Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+        expect { generator.new("home", [action], out: out, destination: app) }
+          .to raise_error(Charming::Generators::Error, /\AInvalid action: #{Regexp.escape(action)} /)
+      end
+    end
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", %w[show edit-item], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, /Invalid action: edit-item /)
+    expect { Ratacharm::Generators::ViewGenerator.new("home", ["user_settings"], out: out, destination: app) }.not_to raise_error
+  end
+
   it "generates draw-based components, views, and controllers" do
     app = generate_app
     Ratacharm::Generators::ComponentGenerator.new("counter", [], out: out, destination: app).generate

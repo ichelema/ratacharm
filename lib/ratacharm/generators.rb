@@ -35,6 +35,18 @@ module Ratacharm
         raise Charming::Generators::Error, "Invalid name: #{name.snake_name} #{reason}; choose another name" if reason
       end
     end
+
+    # An ACTION of `generate view` or `generate controller` becomes a file name
+    # (app/views/NAME/ACTION_view.rb), a method and a class name: `../x` wrote
+    # outside the app, `edit-item` wrote Ruby that does not parse. Charming's CLI
+    # passes every argument but --force on, so a mistyped option is an ACTION too.
+    module ActionNameCheck
+      def initialize(name, args, ...)
+        super
+        invalid = args.grep_v(Charming::Generators::Name::VALID_NAME).first
+        raise Charming::Generators::Error, "Invalid action: #{invalid} (use snake_case, starting with a letter)" if invalid
+      end
+    end
   end
 end
 
