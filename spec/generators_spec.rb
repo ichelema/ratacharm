@@ -192,6 +192,11 @@ RSpec.describe "ratacharm generators" do
     # TASK.rb is task.rb on Windows; here a hard link makes it the same file.
     task, upper = %w[task TASK].map { |base| File.join(app, "app/models/#{base}.rb") }
     File.link(task, upper) unless File.exist?(upper)
+    # A link from another directory is another app file, which --force must not rewrite.
+    File.link(task, File.join(app, "lib/demo/task.rb"))
+    expect { Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, %r{task would clash with lib/demo/task\.rb})
+    File.delete(File.join(app, "lib/demo/task.rb"))
     expect { Ratacharm::Generators::ModelGenerator.new("task", ["title:string"], out: out, destination: app, force: true).generate }
       .not_to raise_error
   end

@@ -22,11 +22,12 @@ module Ratacharm
           Dir.glob("app/controllers/*.rb", base: destination).sort.find { |path| same_constant?(path, "#{name.class_name}Controller") }
       end
 
-      # The same file, also under another case on Windows (TASK.rb). Not
+      # The same file, also under another case on Windows (TASK.rb), in the
+      # model's directory: a link from lib/demo/task.rb is another app file. Not
       # ApplicationRecord, the base of every model: --force would rewrite it as
       # `class ApplicationRecord < ApplicationRecord`.
       def own_model?(path)
-        name.class_name != "ApplicationRecord" &&
+        name.class_name != "ApplicationRecord" && File.dirname(path) == File.dirname(model_path) &&
           File.identical?(File.join(destination, path), File.join(destination, model_path))
       end
     end
