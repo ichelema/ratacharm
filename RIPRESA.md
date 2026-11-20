@@ -178,6 +178,18 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       La suite ha 1057 esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di
       charming (nuovo `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è
       pulito
+- [x] ICH-326 (RC-GEN-1, ACTION con `../`) e ICH-327 (RC-GEN-2, ACTION che danno Ruby non
+      valido), PR #13 unita il 2026-11-20 (`774e484`): stessa label `Bug`, stessa correzione.
+      `ActionNameCheck` (`lib/ratacharm/generators.rb`), incluso solo da `ViewGenerator` e
+      `ControllerGenerator`, rifiuta in `initialize` ogni ACTION fuori da
+      `Charming::Generators::Name::VALID_NAME`, con «Invalid action: …» ed exit 1, prima di
+      ogni scrittura. Non sta in `ModuleNameCheck`, che vale anche per screen e, con ICH-330,
+      per i modelli. 3 mutanti fermati (solo `..` e `/`, solo la prima ACTION, controller senza
+      controllo). La review con Sonnet non ha trovato finding e ha fermato altri 5 mutanti; il
+      suo rischio residuo è ICH-563 (low: `generate controller settings initialize` esce con
+      0 e il controller generato solleva `ArgumentError` alla costruzione). La suite ha 1059
+      esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di charming (nuovo
+      `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è pulito
 
 ## Stato del codice
 
@@ -189,15 +201,19 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-326…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La fase F2 è aperta: ICH-325 è chiusa. La prossima è ICH-326 (RC-GEN-1, medium): `generate
-view` con un'ACTION che contiene `../` scrive fuori dall'app, e con `--force` sovrascrive
-file altrui. ICH-326 sta nella classe "Validazione dei generatori": un validatore unico da
-`ModuleNameCheck` può chiudere anche ICH-327…ICH-330, ICH-332 e ICH-381, se hanno la stessa
-label (vedi "Cosa dice l'analisi dei 104 finding"). Usa i comandi `/trinity:workflow:1_create-worktree`,
+Correggere le issue ICH-328…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F2 è aperta: ICH-325, ICH-326 e ICH-327 sono chiuse. La prossima è ICH-328
+(RC-GEN-11, low, label `Improvement`, sola spec): togliere `Ratacharm::View::RESERVED` dal
+controllo di `generate screen` passa la suite, e `generate screen panes` torna accettato. La
+spec nuova deve fallire su quel mutante. Nella classe "Validazione dei generatori" restano
+ICH-329, ICH-330, ICH-332 e ICH-381 (label `Bug`): chiedono controlli diversi
+dall'`ActionNameCheck` di ICH-326, quindi una PR per ognuna, salvo "Nella stessa PR" nella
+descrizione. Usa i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
-lo spazio indivisibile scritto con AltGr su Windows resta un chord). Restano aperte da ICH-314
+lo spazio indivisibile scritto con AltGr su Windows resta un chord). Resta aperta dalla
+review di ICH-326 la issue ICH-563 (low: `generate controller` accetta un'ACTION con il nome
+di un metodo del controller, come `initialize`). Restano aperte da ICH-314
 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
@@ -300,7 +316,9 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
    `bug/ICH-<numero>-<modello>`). Il comando ricava il prefisso dalla label: `Bug` → `bug`,
    `Improvement` e `Refactor` → `improvments`; con `Documentation` o `Performance` chiede il
    prefisso. Metti più issue nello stesso branch ("Nella stessa PR" nella descrizione) solo
-   se hanno la stessa label.
+   se hanno la stessa label. In quel caso passa tutte le issue già a `1_create-worktree`
+   (`master ICH-326 ICH-327 opus` → `bug/ICH-326-327-opus`): i comandi successivi cercano il
+   branch dal nome ricavato dalle issue, e con `bug/ICH-326-opus` non lo trovano.
 4. Nel worktree (`/trinity:workflow:2_work-issue`) scrivi prima una spec che fallisce sul
    codice vecchio per il motivo giusto. Per le issue di sola spec, la spec deve fallire sul
    mutante descritto nell'issue. Sul codice vecchio le spec di ICH-316 (RC-VIS-1) e ICH-334
