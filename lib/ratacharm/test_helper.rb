@@ -6,8 +6,9 @@ require "timeout"
 
 module Ratacharm
   # Test ergonomics for Ratacharm apps: everything Charming::TestHelper offers
-  # (build_controller, key_event, press, press_sequence, navigate_to) plus
-  # drawing on RatatuiRuby's headless test terminal — no TTY needed.
+  # (build_controller, press, press_sequence, navigate_to), a key_event that
+  # builds the events Ratacharm's Backend reads, plus drawing on RatatuiRuby's
+  # headless test terminal — no TTY needed.
   #
   #   require "ratacharm/test_helper"
   #
@@ -48,18 +49,20 @@ module Ratacharm
   module TestHelper
     include Charming::TestHelper
 
-    # Charming key names → crossterm codes for injection.
-    CODES = {"escape" => "esc", "space" => " ", "return" => "enter", "backslash" => "\\", "square_close" => "]"}.freeze
+    # Charming key names → crossterm codes for injection. A terminal sends Enter
+    # and Tab for "\n", "\r" and "\t", never the control characters.
+    CODES = {"escape" => "esc", "space" => " ", "return" => "enter", "backslash" => "\\", "square_close" => "]",
+             "\n" => "enter", "\r" => "enter", "\t" => "tab"}.freeze
 
     # One injectable terminal event (RatatuiRuby.inject_test_event arguments).
     TerminalEvent = Data.define(:type, :data)
 
-    # Charming's key_event splits on "+": "+" and "ctrl++" raised NoMethodError.
+    # The KeyEvent the Backend reads for keystroke(description), so press and
+    # press_sequence see what the app sees: "space" carries " ", enter and tab
+    # carry "\n" and "\t", ctrl chords carry no char. Charming's own key_event
+    # does none of this, and raised NoMethodError on "+" and "ctrl++".
     def key_event(description)
-      head, _, name = description.to_s.rpartition("+")
-      return super unless name.empty?
-
-      super([head.chomp("+"), "x"].reject(&:empty?).join("+")).with(key: :+, char: "+")
+      Backend.new.send(:key_event, RatatuiRuby::Event::Key.new(**keystroke(description).data))
     end
 
     module_function
@@ -110,7 +113,7 @@ module Ratacharm
 
     # One keystroke per character (ASCII only, see the limitation above).
     def type(text)
-      text.each_char.map { |char| TerminalEvent.new(type: "key", data: {code: char, modifiers: []}) }
+      text.each_char.map { |char| keystroke(char) }
     end
 
     def click(x, y, button: :left)
