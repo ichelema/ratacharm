@@ -446,6 +446,9 @@ end
 - `run_app(app, *events)` runs the real `Charming::Runtime` with Ratacharm's
   backend on RatatuiRuby's test terminal and returns every repainted frame. It
   quits with ctrl+c at the end (`quit: false` when the app quits by itself).
+  A run that ends on Charming's error screen raises the app's error, with the
+  last frame in its message. An app that binds ctrl+c ends the run with
+  `Timeout::Error` after `timeout:` (5 seconds by default).
   Out-of-band escapes (`copy`, `notify`, `set_title`, `bell`, image transmits)
   never reach the terminal: `frames.escapes` holds them in order (`.payload` is
   the raw sequence).
