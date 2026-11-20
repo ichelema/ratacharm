@@ -198,8 +198,10 @@ RSpec.describe "ratacharm generators" do
           it "keeps the screen's panes beside the sidebar, so clicks reach them" do
             view = Class.new(Ratacharm::View) { def panes(area) = {counter: area} }.new
             area = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 80, height: 24)
+            layout = Demo::Layouts::ApplicationLayout.new(content: view)
 
-            expect(Demo::Layouts::ApplicationLayout.new(content: view).panes(area).keys).to eq(%i[sidebar counter])
+            expect(layout.panes(area).keys).to eq(%i[sidebar counter])
+            expect(layout.panes(area)[:counter]).to eq(layout.content_area(area))
           end
         end
       RUBY
