@@ -20,7 +20,8 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
    terminale di test di RatatuiRuby (`init_test_terminal` + `inject_test_event`).
 7. **2026-10-25 — Generatori e CLI.** `Ratacharm::CLI` è una sottoclasse di `Charming::CLI`.
    I generatori del livello view (`new`, `screen`, `component`, `view`, `controller`) sono di
-   ratacharm. `model`, `migration`, `console` e `db:*` restano di Charming. Le app nuove non
+   ratacharm. `model` è il generatore di Charming con il `ModuleNameCheck` di ratacharm
+   (ICH-330). `migration`, `console` e `db:*` restano di Charming. Le app nuove non
    hanno layout; `generate layout [--style sidebar]` ne aggiunge uno (decisione 8).
    - Il gemspec generato dichiara `charming` e `ratacharm`: l'app usa entrambe le API, e
      `db:install` di Charming inserisce le dipendenze dopo la riga `charming`.
