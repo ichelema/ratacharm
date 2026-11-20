@@ -190,6 +190,19 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       0 e il controller generato solleva `ArgumentError` alla costruzione). La suite ha 1059
       esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di charming (nuovo
       `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è pulito
+- [x] ICH-328 (RC-GEN-11), ICH-331 (RC-GEN-15), ICH-383 (RC-GEN-9) e ICH-384 (RC-GEN-12),
+      PR #14 unita il 2026-11-20 (`c5205e4`): stessa label `Improvement`, sola spec, nessuna
+      modifica a `lib/`. `generators_spec` rifiuta `generate screen panes`; l'app generata
+      della prova end-to-end controlla che `Layouts::ApplicationLayout#panes` dia
+      `[:sidebar, :counter]`, con `:counter` nel rettangolo di `content_area` (il conteggio
+      passa a «15 examples»); `cli_spec` prova `new demo` due volte, senza e con `--force`, e
+      si aspetta il binding ctrl+t con `scope: :global`. Per ICH-383 la spec controlla i pane
+      e non fa un click: il criterio lo ammette, e le righe della sidebar cambiano con ICH-385.
+      4 mutanti delle issue fermati. La review con Sonnet ha trovato 2 finding low, corretti
+      nella PR: i mutanti che non spostano il pane dello screen in `content_area` o tolgono
+      solo `scope: :global` passavano. La suite ha 1060 esempi, 0 fallimenti nelle tre
+      configurazioni, sia con il fork locale di charming sia con charming 0.4.0 di rubygems
+      (worktree), e standardrb è pulito
 
 ## Stato del codice
 
@@ -201,14 +214,17 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-328…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La fase F2 è aperta: ICH-325, ICH-326 e ICH-327 sono chiuse. La prossima è ICH-328
-(RC-GEN-11, low, label `Improvement`, sola spec): togliere `Ratacharm::View::RESERVED` dal
-controllo di `generate screen` passa la suite, e `generate screen panes` torna accettato. La
-spec nuova deve fallire su quel mutante. Nella classe "Validazione dei generatori" restano
-ICH-329, ICH-330, ICH-332 e ICH-381 (label `Bug`): chiedono controlli diversi
-dall'`ActionNameCheck` di ICH-326, quindi una PR per ognuna, salvo "Nella stessa PR" nella
-descrizione. Usa i comandi `/trinity:workflow:1_create-worktree`,
+Correggere le issue ICH-329…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F2 è aperta: ICH-325…ICH-328 e ICH-331 sono chiuse (ICH-383 e ICH-384, della fase
+F7, sono chiuse con la PR #14). La prossima è ICH-329 (RC-GEN-3, medium, label `Bug`),
+nella stessa PR di ICH-330 (RC-GEN-5, medium, label `Bug`): branch da
+`/trinity:workflow:1_create-worktree master ICH-329 ICH-330 opus`. ICH-329: `generate
+screen` e `generate view` accettano il nome di una classe dell'app (in un'app `--database`,
+`generate model task` e poi `generate screen task`), e la view apre come modulo una
+costante che il modello definisce come classe. ICH-330: `generate model` resta il
+generatore di Charming, senza `ModuleNameCheck` (`generate model file` nasconde `::File`).
+Nella classe "Validazione dei generatori" restano poi ICH-332 e ICH-381 (label `Bug`). Usa
+i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
 lo spazio indivisibile scritto con AltGr su Windows resta un chord). Resta aperta dalla
