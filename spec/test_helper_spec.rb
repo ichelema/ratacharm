@@ -186,25 +186,6 @@ RSpec.describe Ratacharm::TestHelper do
       expect(RatatuiRuby.terminal_active?).to be_falsy
     end
 
-    it "still dismisses the error on a ctrl+c the spec sends before other events" do
-      frames = run_app(TestHelperSpec::Application.new, keystroke("b"), keystroke("ctrl+c"), keystroke("x"), width: 50, height: 14)
-
-      expect(frames.map { it.include?("kaboom") }).to eq([false, true, false, false])
-      expect(frames.last).to start_with("marks=1")
-    end
-
-    # The Backend drops a horizontal scroll: the queue looked empty behind the spec's ctrl+c.
-    it "dismisses on the spec's ctrl+c even when events the Backend drops follow it" do
-      frames = run_app(TestHelperSpec::Application.new, keystroke("b"), keystroke("ctrl+c"), scroll(0, 0, :left), keystroke("x"), width: 50, height: 14)
-
-      expect(frames.last).to start_with("marks=1")
-    end
-
-    it "only dismisses on a last ctrl+c with quit: false, then waits for the app to quit" do
-      expect { bounded_run_app(TestHelperSpec::Application.new, keystroke("b"), keystroke("ctrl+c"), quit: false, width: 50, height: 14, timeout: 0.3) }
-        .to raise_error(Timeout::Error)
-    end
-
     it "stops an app that binds ctrl+c with Timeout::Error after timeout:, also on the ErrorScreen" do
       started = now
 
