@@ -28,16 +28,14 @@ RSpec.describe "examples/gallery" do
   end
 
   # Every run checks that Charming's ErrorScreen (the exception class, then
-  # "press any key to continue") never shows. ctrl+c only dismisses that
-  # screen, so such a run hangs: the timeout reports the logged error.
+  # "press any key to continue") never shows. A run that ends on it raises the
+  # gallery's error; one that dismisses it reports the logged error.
   def run_gallery(*events, width: 80, height: 24)
     app = gallery.new
     app.logger = Logger.new(log = StringIO.new)
     run_app(app, *events, width: width, height: height).tap do |frames|
       expect(frames.join).not_to match(/Error|press any key to continue/), log.string
     end
-  rescue Timeout::Error
-    raise "the gallery hung on its error screen: #{log.string}"
   end
 
   def pages = %w[Input Lists Data Feedback Overlays Media]
