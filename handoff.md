@@ -19,233 +19,21 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
 
 ## Stato
 
-- [x] Esplorazione di ratacharm, charming (`main` 0.4.0) e RatatuiRuby (1.5.2)
-- [x] `handoff.md` e `memory/`
-- [x] Fondamenta: Backend (tasti, mouse, resize), patch charming, focus ring, ANSI → ratatui,
-      temi, `ClippedFrame`, bersagli mouse degli overlay, `Ratacharm::TestHelper`
-- [x] Generatori e CLI: `new`, `generate screen|component|view|controller`, delega a
-      Charming di `model`, `migration`, `console`, `db:*`
-- [x] Audit (workflow `ratacharm-audit`): input, navigazione, integrazione, copertura
-      RatatuiRuby e Charming, generatori/esempi/documenti; ogni finding verificato
-- [x] Componenti di input corretti (workflow `ratacharm-fix-input-components`)
-- [x] Nuovi componenti, batch 1 e batch 2: 30 componenti, tutti caricati da `lib/ratacharm.rb`
-- [x] Finding di integrazione (INT-xx) e di runtime: `coalesce_input`, sospensione
-      (SIGTSTP/SIGCONT), errori di disegno al primo frame, focus ring esplicito, pane con
-      nomi di metodi Kernel, assign con nomi Kernel, ctrl+\ e ctrl+], resize su Windows
-- [x] Contratto dei componenti (`spec/components/contract_spec.rb`): Tab stop e disegno su
-      aree vuote, negative o fuori schermo
-- [x] CLI che si chiama ratacharm negli errori, `LICENSE.txt`, `Gemfile` con fallback,
-      esempi hello/textarea/animation/audio/image
-- [x] DSL `layout` di Charming: `Ratacharm::Layout` (decisione 8), esempio `shell` convertito
-- [x] Esempi widgets/tree/sidebar_animation (EX-02, EX-03, EX-06, EX-07)
-- [x] Fix di navigazione (workflow `ratacharm-nav-fixes`): fix e review di tutti i gruppi;
-      esito in [memory/bug.md](memory/bug.md), sezione "Navigazione"
-- [x] Viewport con colori ANSI e contenuto con `render` (parità Charming), nella copia di
-      lavoro con 3 spec (mutazioni in `scratchpad/probe/vp-mutate.rb`); riga del README fatta
-- [x] Review avversaria finale (`wf_59de3e43-9b0`): 71 finding, 70 confermati, in
-      `scratchpad/fix/final-review.json`
-- [x] Esempio galleria con tutti i 44 componenti (`examples/gallery`, temi con ctrl+t)
-- [x] `ratacharm generate layout`, patch del tasto "+" (KEY-5), MultiSelectList su List,
-      selezione con `:selected` del tema in Table/Tabs/Tree
-- [x] README riscritto nel repo (catalogo dei 44 componenti, esempi, CLI, limiti)
-- [x] Fix dei finding della review finale (workflow `ratacharm-final-fixes`, 5 gruppi con
-      fix e review) e 4 fix miei dopo il workflow; esito in [memory/bug.md](memory/bug.md),
-      sezione "Review finale"
-- [x] Merge della copia di lavoro nel repo (2026-10-25): suite 981 esempi, 0 fallimenti
-      (anche con `NO_COLOR=1` e con `LANG=C LC_ALL=C`), standardrb pulito; commit
-- [x] Review avversaria della fase di fix (revisore + verificatore): 5 finding, tutti
-      corretti; suite 986 esempi, 0 fallimenti (anche con `NO_COLOR=1` e con
-      `LANG=C LC_ALL=C`); esito in [memory/bug.md](memory/bug.md), sezione "Review della
-      fase di fix"
-- [x] Testo letto in locale C o come byte in TextInput, Spinner, Gauge/LineGauge/Progressbar,
-      Stopwatch e Timer (2026-10-26): suite 991 esempi, 0 fallimenti nelle tre configurazioni
-- [x] App `--database` provata a mano e GEN-10 corretto (2026-10-26): la View legge gli
-      assign sopra i metodi che le librerie aggiungono a `Object`; suite 993 esempi,
-      0 fallimenti nelle tre configurazioni
-- [x] Testo letto in locale C o come byte nei 16 componenti rimasti, UTF-16 in `Ansi.text` e
-      Viewport, matcher `render_text`/`render_match` (ICH-199, 2026-10-26): suite 1012 esempi,
-      0 fallimenti nelle tre configurazioni; esito in [memory/bug.md](memory/bug.md), sezione
-      "Review della fase di fix"
-- [x] Testo letto in locale C o come byte in Sidebar, Form (anche Form::Multiselect),
-      ActivityIndicator, BarChart, Chart e Form::Multiselect di Charming dentro Embed (ICH-212,
-      2026-10-26): suite 1019 esempi, 0 fallimenti nelle tre configurazioni; esito in
-      [memory/bug.md](memory/bug.md), sezione "Review della fase di fix"
-- [x] Ruby 4.0.7 di mise (2026-11-06): `bundle install`, permesso di esecuzione di
-      `exe/ratacharm` ripristinato, test del Gemfile generato reso indipendente dal checkout
-      di charming (su questo host charming 0.4.0 arriva da rubygems): suite 1019 esempi,
-      0 fallimenti nelle tre configurazioni
-- [x] Checkout di charming ripristinato in `/Dati/Sviluppo/Vendor/charming` (`main`
-      upstream, `08b97c8`) e `Gemfile` che cerca anche `../../../Vendor/charming` per la
-      nuova posizione del progetto (2026-11-06): suite 1019 esempi, 0 fallimenti nelle tre
-      configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
-- [x] Revisione completa (workflow `ratacharm-full-review`, 2026-11-06): 10 agenti sul codice
-      e 3 revisioni avversarie (terminale reale in PTY, dipendenze con la PR #26 di Charming,
-      input ostile). 104 finding aperti: 1 critical, 4 high, 38 medium, 61 low; elenco in
-      [memory/bug.md](memory/bug.md), sezione "Revisione completa"
-- [x] Issue Linear per i 104 finding (2026-11-07): ICH-314…ICH-417 nel progetto Ratacharm,
-      con gravità, effort, ordine e fase (milestone F1…F9); report completo in
-      [REPORT_REVIEW.md](REPORT_REVIEW.md) nella radice del repo
-- [x] PR #3 (ICH-228) unita il 2026-11-07 (`ac2b7a6`), ICH-228 chiusa in Linear: sul nuovo
-      `master` la suite ha 1020 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
-      pulito
-- [x] Analisi del perché dei 104 finding (workflow `ratacharm-findings-why`, 2026-11-07):
-      sezione "Perché 104 finding" di [REPORT_REVIEW.md](REPORT_REVIEW.md), sintesi in "Cosa
-      dice l'analisi dei 104 finding"
-- [x] Checkout spostati (2026-11-17): il `Gemfile` cerca charming anche in
-      `../../Fork/20261023_charming`; RatatuiRuby di riferimento in
-      `/Dati/Sviluppo/Progetti/Vendor/20261023_RatatuiRuby`. Suite 1020 esempi, 0 fallimenti
-      nelle tre configurazioni; dettagli in [memory/ambiente.md](memory/ambiente.md)
-- [x] ICH-314 (RC-ENV-1, terminale chiuso), PR #4 unita il 2026-11-18 (`0fcdc37`): `Backend#poll`
-      aspetta in Ruby sul tty, `run_app` usa `TestHelper::HeadlessBackend`, prove su PTY in
-      `spec/integration/hangup_spec.rb`. La review indipendente (Sonnet) ha trovato F1-F5:
-      F1 (busy-loop con oltre 1 KB di input arretrato), F2 (spec POSIX su Windows) e F3
-      (`Ratacharm.run` sul terminale di test) corretti nella stessa PR; F4 (Resize doppio)
-      e F5 (segnalazione upstream: ICH-534 e ICH-535) aperti. Sul nuovo `master` la suite
-      ha 1039 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito; dettagli
-      in [memory/ratatui-ruby.md](memory/ratatui-ruby.md)
-- [x] ICH-315 (RC-MVC-1, uscita da Shell), PR #5 unita il 2026-11-18 (`51d9415`): `Shell#screen_exited` chiude
-      la palette solo se il focus esiste già, quindi l'uscita non costruisce gli slot. Due spec
-      in `spec/shell_spec.rb` (uscita con q dall'ErrorScreen, guardia che naviga prima del
-      draw) contano le costruzioni dello slot e fermano anche i mutanti `if focus` e
-      `rescue nil` (F1 della review con Sonnet). Sul nuovo `master` la suite ha 1041 esempi,
-      0 fallimenti nelle tre configurazioni, e standardrb è pulito
-- [x] ICH-316 (RC-VIS-1, panic di BarChart con migliaia di barre), PR #6 unita il 2026-11-19
-      (`4eb54fb`): `BarChart#draw` passa a ratatui solo le barre che entrano
-      (`first(fitting)`), quindi la somma u16 delle larghezze non va più in overflow. Una spec
-      disegna in un processo figlio (`Open3`, timeout 30 s) i casi che sul codice vecchio vanno
-      in panic: offset 0 e 1 con 16_390 barre, 1873 barre larghe, 32_770 barre orizzontali.
-      La review con Sonnet ha trovato che il passo con 35 pressioni non va in overflow (16_374
-      barre), quindi la spec ora prova anche l'offset 1 e le barre orizzontali. Sul nuovo
-      `master` la suite ha 1043 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è
-      pulito
-- [x] ICH-317 (RC-MVC-2, sequenze OSC di `run_app` sul terminale vero), PR #7 unita il
-      2026-11-19 (`66b596c`): `HeadlessBackend#write_escape` registra le sequenze come il
-      `MemoryBackend` di Charming, e `run_app` restituisce `TestHelper::Frames` (un Array con
-      `escapes`, nell'ordine di emissione). `Ratacharm::Backend` scrive ancora su stdout. Due
-      spec: un tasto con `copy`, `notify`, `set_title` e `bell`, e l'esempio image con
-      `FORCE_KITTY=1`; fermano 4 mutanti (anche `super`, ordine invertito). Sul nuovo `master`
-      la suite ha 1045 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
-- [x] ICH-318 (RC-ENV-4, ctrl+z durante `run_app`) e ICH-319 (RC-MVC-12, memoria di ogni
-      `run_app`), PR #8 unita il 2026-11-19 (`0a97bc1`). ICH-318 riprodotto prima su PTY:
-      SIGTSTP e SIGCONT aprivano lo schermo alternato e `run_app` sollevava «Terminal is not
-      initialized as TestBackend». `HeadlessBackend` toglie `suspend` e `resume`, quindi il
-      Runtime non installa i trap TSTP e CONT; `run_app` usa `TestHelper::HeadlessRuntime`,
-      con `install_exit_hook` vuoto (Runtime vivi dopo 50 `run_app`: da 50 a 0). Due spec:
-      `Signal.trap` spiato e 20 `run_app` con `GC.start`. La review con Sonnet ha confermato
-      un solo finding LOW, non corretto: il `Timeout.timeout` di `run_app` conta anche il
-      tempo di ctrl+z. Sul nuovo `master` la suite ha 1047 esempi, 0 fallimenti nelle tre
-      configurazioni, e standardrb è pulito
-- [x] ICH-320 (RC-DEP-3, `run_app` sull'ErrorScreen) e ICH-321 (RC-MVC-13, spec del
-      `timeout:`), PR #9 unita il 2026-11-20 (`4bea589`). In `run_app` ogni ctrl+c non
-      associato sull'ErrorScreen ferma il run: `HeadlessRuntime#process_error_event` tiene
-      l'errore in `failure`, e `run_app` lo solleva con `Exception#exception` (stessa classe
-      e backtrace, l'ultimo frame nel messaggio). Un `q` sull'ErrorScreen restituisce ancora
-      i frame; un'app che associa ctrl+c finisce con `Timeout::Error`. Il `rescue
-      Timeout::Error` di `gallery_spec` non serve più. Due review con Sonnet: la prima ha
-      portato a riconoscere il ctrl+c finale dalla posizione nella coda, la seconda ha
-      mostrato che quel conteggio si confonde con `coalesce_input` e con gli eventi che il
-      Backend scarta; l'utente ha scelto la forma semplice. Sul nuovo `master` la suite ha
-      1049 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
-- [x] ICH-322 (RC-DEP-4, `key_event` e `press` come il Backend) e ICH-323 (RC-MVC-11, `type`
-      con Invio e Tab), PR #10 unita il 2026-11-20 (`8f78d32`). L'utente ha scelto una sola PR
-      sul branch `improvments`, anche se le label sono diverse. `key_event` costruisce
-      l'`Event::Key` di `keystroke` e lo passa a `Backend#key_event`: la normalizzazione sta in
-      un punto solo, pronto per ICH-324. `"\n"`, `"\r"` e `"\t"` stanno in `CODES`, quindi
-      `type`, `keystroke` e `key_event` mandano Invio e Tab. Spec di parità su 18 tasti (la
-      review ha provato 1290 combinazioni senza differenze), TextInput a fuoco con
-      `key "space"`, TextArea con `type("one\ntwo")`. Due review: la prima ha portato la mappa
-      unica in `CODES`, `clear_events` nella spec di parità e il limite nel README sui nomi
-      che `keystroke` non conosce. Sul nuovo `master` la suite ha 1052 esempi, 0 fallimenti
-      nelle tre configurazioni, e standardrb è pulito
-- [x] ICH-324 (RC-CORE-1, AltGr su Windows), PR #11 unita il 2026-11-20 (`8044b50`): chiude
-      la fase F1. Su Windows `Backend#key_event` toglie ctrl e alt da un tasto ctrl+alt con
-      un carattere visibile che non è una lettera o una cifra ASCII (`altgr_char?`), quindi
-      `@ # [ ] { } €` arrivano come testo. crossterm manda lo stesso evento per AltGr e per un
-      vero ctrl+alt (`get_char_for_key` in `parse.rs`): ctrl+alt+virgola su Windows scrive una
-      virgola. Le cifre restano chord per scelta dell'utente, presa due volte (la seconda dopo
-      il caso del layout lituano, che scrive le cifre con AltGr e così non le digita); il README
-      lo dichiara in "Known limits". Spec con `Gem.win_platform?` simulato e una `run_app` con
-      TextInput («me@x.it»); 7 mutanti fermati. La review (Opus, verify con Sonnet) ha portato
-      le spec di `]` e `\`, la riga del README e la spec Windows su `1` invece di `4`; lo
-      spazio indivisibile con AltGr è ICH-553 (low). Sul nuovo `master` la suite ha 1056
-      esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito
-- [x] ICH-325 (RC-GEN-8, gemspec limitato a charming 0.4.x), PR #12 unita il 2026-11-20
-      (`b38bbf4`): apre la fase F2. Il gemspec dichiara `charming ~> 0.4.0` e il README dice
-      «0.4.x». Una spec in `spec/ratacharm_spec.rb` carica il gemspec con
-      `Gem::Specification.load`: il vincolo accetta 0.4.0 e 0.4.9 e rifiuta 0.3.9 e 0.5.0; 4
-      mutanti fermati (`~> 0.4`, `= 0.4.0`, `>= 0.4.0`, `< 0.5`). Il vincolo si alza solo dopo
-      la suite sulla nuova minor e dopo ICH-417. La review con Sonnet non ha trovato finding.
-      La suite ha 1057 esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di
-      charming (nuovo `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è
-      pulito
-- [x] ICH-326 (RC-GEN-1, ACTION con `../`) e ICH-327 (RC-GEN-2, ACTION che danno Ruby non
-      valido), PR #13 unita il 2026-11-20 (`774e484`): stessa label `Bug`, stessa correzione.
-      `ActionNameCheck` (`lib/ratacharm/generators.rb`), incluso solo da `ViewGenerator` e
-      `ControllerGenerator`, rifiuta in `initialize` ogni ACTION fuori da
-      `Charming::Generators::Name::VALID_NAME`, con «Invalid action: …» ed exit 1, prima di
-      ogni scrittura. Non sta in `ModuleNameCheck`, che vale anche per screen e, con ICH-330,
-      per i modelli. 3 mutanti fermati (solo `..` e `/`, solo la prima ACTION, controller senza
-      controllo). La review con Sonnet non ha trovato finding e ha fermato altri 5 mutanti; il
-      suo rischio residuo è ICH-563 (low: `generate controller settings initialize` esce con
-      0 e il controller generato solleva `ArgumentError` alla costruzione). La suite ha 1059
-      esempi, 0 fallimenti nelle tre configurazioni, sia con il fork locale di charming (nuovo
-      `master`) sia con charming 0.4.0 di rubygems (worktree), e standardrb è pulito
-- [x] ICH-328 (RC-GEN-11), ICH-331 (RC-GEN-15), ICH-383 (RC-GEN-9) e ICH-384 (RC-GEN-12),
-      PR #14 unita il 2026-11-20 (`c5205e4`): stessa label `Improvement`, sola spec, nessuna
-      modifica a `lib/`. `generators_spec` rifiuta `generate screen panes`; l'app generata
-      della prova end-to-end controlla che `Layouts::ApplicationLayout#panes` dia
-      `[:sidebar, :counter]`, con `:counter` nel rettangolo di `content_area` (il conteggio
-      passa a «15 examples»); `cli_spec` prova `new demo` due volte, senza e con `--force`, e
-      si aspetta il binding ctrl+t con `scope: :global`. Per ICH-383 la spec controlla i pane
-      e non fa un click: il criterio lo ammette, e le righe della sidebar cambiano con ICH-385.
-      4 mutanti delle issue fermati. La review con Sonnet ha trovato 2 finding low, corretti
-      nella PR: i mutanti che non spostano il pane dello screen in `content_area` o tolgono
-      solo `scope: :global` passavano. La suite ha 1060 esempi, 0 fallimenti nelle tre
-      configurazioni, sia con il fork locale di charming sia con charming 0.4.0 di rubygems
-      (worktree), e standardrb è pulito
-- [x] ICH-329 (RC-GEN-3) e ICH-330 (RC-GEN-5), PR #15 unita il 2026-11-20 (`0638fba`):
-      `ModuleNameCheck` rifiuta un nome se un file in `lib/APP/` o in `app/*/` dà la stessa
-      costante con l'inflessione del loader (`Zeitwerk::Inflector`, `version` → `VERSION`),
-      anche un namespace esplicito; `generate model` passa da
-      `Ratacharm::Generators::ModelGenerator`, che rifiuta anche le directory
-      `app/views/*/` e i controller `NOME_controller.rb`, ma non il proprio file con
-      `--force` (salvo `application_record`). `active_record` è rifiutato come `file`. Il
-      review-fix loop (3 round, Fable e GPT) ha corretto 11 finding; restano ICH-574 e
-      ICH-575 (medium). La suite ha 1066 esempi, 0 fallimenti nelle tre configurazioni, sia
-      con il fork locale di charming sia con charming 0.4.0 di rubygems (worktree), e
-      standardrb è pulito. Con `LANG=C` e un `TMPDIR` non ASCII la prova end-to-end di
-      `generators_spec` solleva `ArgumentError`, anche su `master` (candidato a issue, low)
-- [x] ICH-332 (RC-GEN-4), PR #16 unita il 2026-11-21 (`01204c6`): `ratacharm new` rifiuta,
-      anche con `--force`, i nomi che sono una gem dell'app (`APP_GEMS`), una costante
-      top-level o di `ModuleNameCheck::HIDDEN`, un file trovato da `require` nel load path o
-      una gem tolta dalla stdlib (`Gem::BUNDLED_GEMS::SINCE`). `yaml` e `socket` sono
-      rifiutati per scelta. La review Sonnet ha trovato 2 finding (`activesupport` e
-      `activemodel`; `active_record` e `csv` senza Bundler), corretti nella PR. La suite ha
-      1070 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito. La fase F2
-      è chiusa
-- [x] ICH-333 (RC-CORE-10), PR #17 unita il 2026-11-21 (`11be268`): tre esempi in
-      `renderer_spec` fermano le tre mutazioni (frame grezzo ai body con solo draw e ai
-      componenti, altezza negativa in `clip`). Solo spec, nessun cambio in `lib`. La review
-      Sonnet non ha trovato finding. La suite ha 1073 esempi, 0 fallimenti nelle tre
-      configurazioni, e standardrb è pulito
-- [x] ICH-334 (RC-CORE-2), PR #18 unita il 2026-11-21 (`525bd95`): `ClippedFrame#safe` scende
-      nei figli dei quattro contenitori che ratatui_ruby 1.5.2 disegna da sé (`Block#children`,
-      `Layout#children`, `Overlay#layers`, `Center#child`, mappa `CONTAINERS`) e li ricostruisce
-      con `with`, quindi un Gauge o un LineGauge annidato con ratio fuori da 0..1 o NaN non manda
-      più ratatui in panic. La spec disegna in un processo figlio (sul codice vecchio exit 1 al
-      primo caso) e legge l'output come UTF-8, altrimenti con `LANG=C` la pipe è US-ASCII. 6
-      mutanti fermati. La review Sonnet non ha trovato finding; rischio fuori scope: un
-      componente Ratacharm nei `children` di un Block di RatatuiRuby viene saltato in silenzio
-      da ratatui (c'era già prima). La suite ha 1075 esempi, 0 fallimenti nelle tre
-      configurazioni, e standardrb è pulito
+- [x] Fondamenta, generatori, 44 componenti, audit e fix fino al 2026-11-06: storia in
+      `git log`, cause ed esiti in [memory/bug.md](memory/bug.md), ambiente in
+      [memory/ambiente.md](memory/ambiente.md), scelte in [memory/decisioni.md](memory/decisioni.md)
+- [x] Revisione completa (2026-11-06): 104 finding, issue ICH-314…ICH-417; report e analisi
+      in [REPORT_REVIEW.md](REPORT_REVIEW.md)
+- [x] F1 chiusa (ICH-314…ICH-324, PR #4…#11). F2 chiusa (ICH-325…ICH-332, PR #12…#16; la
+      PR #14 ha chiuso anche ICH-383 e ICH-384 della F7)
+- [ ] F3 in corso: ICH-333 (PR #17) e ICH-334 (PR #18) chiuse
+- Suite al 2026-11-21: 1075 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
 
 ## Stato del codice
 
-Il codice sta tutto nel repo: la copia di lavoro nello scratchpad della sessione `b5d4f5ed`
-non serve più. `spec/components/widgets_spec.rb` è stato diviso in una spec per componente.
 I limiti accettati sono in [memory/bug.md](memory/bug.md) (sezioni "Limiti accettati") e nel
-README ("Known limits"). Restano aperti i 104 finding della revisione completa: vedi "Come
-riprendere il lavoro".
+README ("Known limits"). Dei 104 finding della revisione completa, lo stato di ognuno è in
+Linear e nella sua riga RC- di `memory/bug.md`: vedi "Come riprendere il lavoro".
 
 ## Prossimo passo
 
@@ -311,6 +99,14 @@ ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
   visibile più il `max:` letto dai valori (low);
 - un `RatatuiRuby::Widgets::BarChart` grezzo disegnato da una view, con migliaia di barre,
   va ancora in panic: la protezione andrebbe in `ClippedFrame#safe` (low);
+- review di ICH-334: un componente Ratacharm (ha `#draw`, non è un widget di RatatuiRuby)
+  messo nei `children` di un Block di RatatuiRuby viene saltato in silenzio da ratatui.
+  C'era già prima della PR #18 (low);
+- con `LANG=C` e un `TMPDIR` non ASCII la prova end-to-end di `generators_spec` solleva
+  `ArgumentError`, anche su `master` (visto con ICH-330, low);
+- ICH-383 (PR #14): la spec controlla i pane del layout generato e non fa un click, perché
+  le righe della sidebar cambiano con ICH-385. Dopo ICH-385 un click sulla sidebar chiude il
+  caso (low);
 - app generate con `--database`: la suite controlla solo i file generati. Provata a mano
   il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
   funzionano; corretti gli assign con il nome di un metodo che una libreria aggiunge a
@@ -338,14 +134,14 @@ Classi con un punto comune di correzione: una modifica in quel punto chiude più
 
 | Classe | Punto comune | Chiude | A parte |
 |---|---|---|---|
-| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb:26`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
+| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
 | `run_app` diverso dal percorso reale | Backend e Runtime di test in `lib/ratacharm/test_helper.rb:86` | ICH-317, ICH-318, ICH-319, ICH-320 | ICH-322, ICH-323 (riuso di `Backend#key_event`); ICH-321 (spec) |
 | Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:70`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:39`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | un helper unico, dalla regola di `Component::NonNegativeArea` (`lib/ratacharm/component.rb:27`) | ICH-341, ICH-342, ICH-343 | ICH-369, ICH-370 (tendina aperta) |
-| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb:70`), esteso ai figli e ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337 | ICH-405 (Chart) |
+| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
 
 ## Come riprendere il lavoro
@@ -374,9 +170,10 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
    branch dal nome ricavato dalle issue, e con `bug/ICH-326-opus` non lo trovano.
 4. Nel worktree (`/trinity:workflow:2_work-issue`) scrivi prima una spec che fallisce sul
    codice vecchio per il motivo giusto. Per le issue di sola spec, la spec deve fallire sul
-   mutante descritto nell'issue. Sul codice vecchio le spec di ICH-316 (RC-VIS-1) e ICH-334
-   (RC-CORE-2) mandano ratatui in panic e fermano tutto rspec, e il draw di ICH-335
-   (RC-HOS-1) non torna: usa un sottoprocesso con timeout.
+   mutante descritto nell'issue. Se sul codice vecchio la spec manda ratatui in panic (un
+   fatal che ferma tutto rspec), disegna in un processo figlio con timeout, come
+   `renderer_spec` e `bar_chart_spec`. Se il draw non torna (ICH-335), controlla prima il
+   widget su un frame finto e solo dopo `screen_text`.
 5. Applica la correzione più piccola che soddisfa i criteri di accettazione. Se l'issue sta
    in una classe con un punto comune, correggi in quel punto. Nello stesso branch puoi
    chiudere anche le issue della classe che la stessa modifica corregge, se hanno la stessa
@@ -452,5 +249,8 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
 ```sh
 bundle install
 bundle exec rspec
+NO_COLOR=1 bundle exec rspec
+LANG=C LC_ALL=C bundle exec rspec
+bundle exec standardrb
 COVERAGE=1 bundle exec rspec
 ```

@@ -55,3 +55,22 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
 9. **2026-10-25 — Issue su Linear.** L'utente ha creato il progetto Linear **Ratacharm** per
    tenere traccia delle issue: bug nuovi, limiti da riprendere e lavoro futuro vanno lì.
    [bug.md](bug.md) resta la memoria tecnica (causa, stato, correzione) dei bug già trattati.
+10. **2026-11-20 — `run_app` sull'ErrorScreen: la forma semplice** (scelta dell'utente,
+    ICH-320). In `run_app` ogni `ctrl+c` non associato sull'ErrorScreen ferma il run e
+    solleva l'errore dell'app; un'app che associa `ctrl+c` finisce con `Timeout::Error`.
+    Riconoscere solo il `ctrl+c` finale dalla sua posizione nella coda è stato scartato: il
+    conteggio si confonde con `coalesce_input` e con gli eventi che il Backend scarta.
+11. **2026-11-20 — ICH-322 e ICH-323 in una sola PR** (scelta dell'utente). Le due issue hanno
+    label diverse, ma l'utente ha voluto un solo branch `improvments` e una sola PR (#10). È
+    un'eccezione alla regola del passo 3 di [handoff.md](../handoff.md), che mette più issue
+    nello stesso branch solo con la stessa label.
+12. **2026-11-20 — AltGr su Windows: le cifre restano chord** (scelta dell'utente, presa due
+    volte, ICH-324). crossterm manda lo stesso evento per AltGr e per un vero ctrl+alt
+    (`get_char_for_key` in `parse.rs`), quindi ratacharm non li distingue: su Windows
+    `Backend#key_event` tratta come testo i caratteri visibili che non sono lettere o cifre
+    ASCII, e ctrl+alt+virgola scrive una virgola. Per le cifre vince il chord: l'utente lo ha
+    confermato anche dopo il caso del layout lituano, che scrive le cifre con AltGr e così non
+    le digita. Il README lo dichiara in "Known limits".
+13. **2026-11-21 — `ratacharm new` rifiuta `yaml` e `socket`** (scelta dell'utente, ICH-332).
+    Un'app con uno di questi nomi parte, ma il suo `lib/NOME.rb` nasconde la libreria a
+    `require`. Il rifiuto vale anche con `--force`.
