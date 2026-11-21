@@ -94,6 +94,19 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
+  # A CLI without bundler has neither activerecord nor the gems Ruby moved out
+  # of the stdlib on its load path: active_record broke the require of
+  # config/database.rb, and lib/csv.rb hid the csv gem the app adds.
+  it "refuses ActiveRecord and Ruby's bundled gems, without looking at the load path" do
+    allow($LOAD_PATH).to receive(:resolve_feature_path).and_return(nil)
+
+    expect { new_app("active_record") }.to raise_error(Charming::Generators::Error, /\AInvalid name: active_record would clash with the top-level ActiveRecord/)
+    %w[csv ostruct benchmark].each do |name|
+      expect { new_app(name) }.to raise_error(Charming::Generators::Error, /\AInvalid name: #{name} would hide the library of require "#{name}"/)
+    end
+    expect { new_app("demo") }.not_to raise_error
+  end
+
   it "generates a screen with a draw-based view, a route, and a palette command" do
     app = generate_app
     Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
