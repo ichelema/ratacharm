@@ -127,8 +127,9 @@ TERM=xterm-256color LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout -s KILL 60 \
 ### Example: canvas_app.rb and canvas.rcvt
 
 `canvas_app.rb`, in this folder, draws a Canvas with the bounds from the command line under a log
-line, with the nord theme. `canvas.rcvt` waits for the first frame, reads the background of cell
-(5, 2), clicks, waits for the log line and quits with q. The pair verified ICH-335:
+line, with the nord theme; a bound is a number or `nan`, `inf`, `-inf` (Ruby's `Float()` parses
+neither `NaN` nor `Infinity`). `canvas.rcvt` waits for the first frame, reads the background of
+cell (5, 2), clicks, waits for the log line and quits with q. The pair verified ICH-335:
 
 ```sh
 "$B/rcvt" -c 60 -r 12 -t 20 -i .claude/skills/verify/canvas.rcvt -- \
@@ -145,6 +146,10 @@ line, with the nord theme. `canvas.rcvt` waits for the first frame, reads the ba
 
 - Wait for a text that appears only after the action (`log: no click`, then `log: clicked`), not
   for a prefix that both screens share: `wait` returns at once when the text is already there.
+- Let the app go idle before a `resize`. A resize sent right after the first frame, before the
+  backend's first wait without input (about 50 ms), is missed until the next input, and that input
+  still uses the old geometry (ICH-583). Put `idle 500` before `resize`, unless that race is what
+  you verify.
 - In raw mode ctrl+c is a key (`key ctrl+c`, byte 0x03): Charming quits on it when the app does not
   bind it. `signal INT` is a signal from outside. A draw that never returns ignores both, and only
   the SIGKILL of the time limit stops it.

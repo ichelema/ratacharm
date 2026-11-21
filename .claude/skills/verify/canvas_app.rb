@@ -3,7 +3,10 @@
 # A Canvas under a log line, for the verify skill (example run: canvas.rcvt).
 # The bounds come from the command line:
 #
-#   canvas_app.rb [LEFT RIGHT [BOTTOM TOP]]    (default 0 100 0 100, "nan" for NaN)
+#   canvas_app.rb [LEFT RIGHT [BOTTOM TOP]]    (default 0 100 0 100)
+#
+# A bound is a number or nan, inf, -inf: Ruby's Float() parses neither
+# "NaN" nor "Infinity".
 #
 # The canvas draws a red line across its bounds with the nord theme; a click
 # writes the canvas point under the pointer on the log line. q quits.
@@ -12,7 +15,9 @@ require "ratacharm"
 module CanvasApp
   Rect = RatatuiRuby::Layout::Rect
 
-  def self.bound(text) = text.casecmp?("nan") ? Float::NAN : Float(text)
+  SPECIAL = {"nan" => Float::NAN, "inf" => Float::INFINITY, "-inf" => -Float::INFINITY}.freeze
+
+  def self.bound(text) = SPECIAL.fetch(text.downcase) { Float(text) }
 
   X_BOUNDS = [bound(ARGV.fetch(0, "0")), bound(ARGV.fetch(1, "100"))]
   Y_BOUNDS = [bound(ARGV.fetch(2, "0")), bound(ARGV.fetch(3, "100"))]
