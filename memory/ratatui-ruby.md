@@ -17,7 +17,11 @@ Una view che disegna sul frame del Renderer passa sempre da `ClippedFrame`. Chi 
 Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKILL):
 `Widgets::Chart` con un campione finito oltre ~1e303 (dipende dal pane), perché
 `Painter#get_point` va in overflow a Infinity. `Components::Chart` scarta i campioni con
-`abs >= 1e300` (CD-04).
+`abs >= 1e300` (CD-04). Lo stesso blocco viene da `Widgets::Canvas` con un limite finito
+enorme (`[0, 5e306]`, `[-1e307, 1e307]`): `Painter#get_point` dà `usize::MAX` e il ciclo
+della Line non finisce. NaN e Infinity nei limiti non bloccano. `Components::Canvas` non
+passa forme a ratatui quando un limite non ha `abs < 1e300`, e disegna solo lo sfondo
+(ICH-335).
 
 ## Errori Ruby e limiti
 
