@@ -32,6 +32,14 @@ module Ratacharm
     # ratatui asserts 0 <= ratio <= 1 for these and panics the same way, so a
     # stray ratio (rounding, a task overshooting its total, 0/0) is clamped.
     GAUGES = [RatatuiRuby::Widgets::Gauge, RatatuiRuby::Widgets::LineGauge].freeze
+    # ratatui draws these children itself, so a gauge among them never reaches
+    # render_widget: they are clamped on the way in.
+    CONTAINERS = {
+      RatatuiRuby::Widgets::Block => :children,
+      RatatuiRuby::Layout::Layout => :children,
+      RatatuiRuby::Widgets::Overlay => :layers,
+      RatatuiRuby::Widgets::Center => :child
+    }.freeze
 
     def initialize(frame)
       @frame = frame
@@ -68,8 +76,17 @@ module Ratacharm
     end
 
     def safe(widget)
-      return widget unless GAUGES.any? { |gauge| widget.is_a?(gauge) }
+      return clamp_ratio(widget) if GAUGES.any? { |gauge| widget.is_a?(gauge) }
 
+      field = CONTAINERS.find { |container, _| widget.is_a?(container) }&.last
+      return widget unless field
+
+      children = widget.public_send(field)
+      safe_children = children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children)
+      (safe_children == children) ? widget : widget.with(field => safe_children)
+    end
+
+    def clamp_ratio(widget)
       ratio = widget.ratio
       return widget.with(ratio: 0.0) if ratio.nan? # before between?, which raises on NaN
       return widget if ratio.between?(0.0, 1.0)
