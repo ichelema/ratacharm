@@ -143,8 +143,8 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
   again in the visible part of the rect (shifted, not cropped), or draws
   nothing when no part is visible. ratatui panics or raises on these rects.
 - Ratacharm components and views passed to `render_widget` draw themselves.
-- Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped: ratatui panics
-  on them.
+- Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped, also inside the
+  children of Block, Layout, Overlay and Center: ratatui panics on them.
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text that is not valid
