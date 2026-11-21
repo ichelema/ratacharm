@@ -40,6 +40,24 @@ RSpec.describe Ratacharm::CLI do
     expect(err.string).to include("Usage: ratacharm new NAME")
   end
 
+  # The name is the app's gem, its top-level module and its lib/NAME.rb: monitor
+  # did not bundle, timeout hid the stdlib's Timeout, ratacharm clashed with the
+  # Gemfile's path: line. All three exited with 0.
+  it "refuses app names that hide a library or a gem, even with --force" do
+    %w[monitor timeout ratacharm].each do |name|
+      expect(cli("new", name)).to eq(1)
+      expect(err.string).to include("Invalid name: #{name}")
+      expect(Dir.exist?(File.join(@tmp, name))).to be false
+    end
+
+    Dir.mkdir(File.join(@tmp, "monitor"))
+    File.write(File.join(@tmp, "monitor", "notes.txt"), "precious")
+    expect(cli("new", "monitor", "--force")).to eq(1)
+    expect(Dir.children(File.join(@tmp, "monitor"))).to eq(["notes.txt"])
+
+    expect(cli("new", "myapp")).to eq(0)
+  end
+
   it "uses the Ratacharm generators for the view layer" do
     cli("new", "demo")
 

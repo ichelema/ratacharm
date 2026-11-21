@@ -410,6 +410,12 @@ sidebar beside the screen), adds the layout, the `:sidebar` slot and a ctrl+t
 theme picker to `ApplicationController`, and registers Charming's built-in
 themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
 
+`ratacharm new` refuses, even with `--force`, an app name that is a gem the
+app declares (`ratacharm`, `charming`, `ratatui_ruby`, `rake`, `rspec`, `irb`,
+`activerecord`, `sqlite3`), a top-level constant (`file`, `monitor`, `time`)
+or a library the app's `lib/NAME.rb` would hide from `require` (`timeout`,
+`json`, `yaml`): such an app does not bundle or does not start.
+
 `generate screen`, `generate view`, `generate controller` and `generate model`
 refuse a name whose view module or model class would hide a constant the
 generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`,
