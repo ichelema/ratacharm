@@ -19,11 +19,10 @@ RSpec.describe Ratacharm::Renderer do
   # Checks the class, not a Clear past the buffer: on the raw frame that panics
   # and kills the whole spec process.
   it "hands draw-only bodies a ClippedFrame, not RatatuiRuby's raw frame" do
-    body = Object.new
-    def body.draw(frame, _area) = @frame_class = frame.class
+    body = double(draw: nil)
     screen_text(body, width: 4, height: 1)
 
-    expect(body.instance_variable_get(:@frame_class)).to eq(Ratacharm::ClippedFrame)
+    expect(body).to have_received(:draw).with(an_instance_of(Ratacharm::ClippedFrame), anything)
   end
 
   it "draws strings with their ANSI styling as cells, not escape codes" do
@@ -112,11 +111,10 @@ RSpec.describe Ratacharm::ClippedFrame do
   end
 
   it "hands components given to render_widget the ClippedFrame, so their own widgets stay clipped" do
-    component = Object.new
-    def component.draw(frame, _area) = @frame_class = frame.class
+    component = double(draw: nil)
     screen_text(->(frame) { frame.render_widget(component, frame.area) }, width: 4, height: 1)
 
-    expect(component.instance_variable_get(:@frame_class)).to eq(Ratacharm::ClippedFrame)
+    expect(component).to have_received(:draw).with(an_instance_of(Ratacharm::ClippedFrame), anything)
   end
 
   # With y: 0 Rect#intersects? is already false; y: 2 inside a 3-row buffer
