@@ -143,6 +143,12 @@ RSpec.describe Ratacharm::Components::Canvas do
 
         expect(widget_for(described_class.new(shapes: [line], x_bounds: bounds[0], y_bounds: bounds[1])).shapes).to eq([line])
       end
+
+      it "reads the bounds as the widget does, so numeric strings still paint" do
+        line = line_across([0.0, 100.0], [0.0, 100.0])
+
+        expect(widget_for(described_class.new(shapes: [line], x_bounds: ["0", "100"], y_bounds: [0, 100])).shapes).to eq([line])
+      end
     end
   end
 

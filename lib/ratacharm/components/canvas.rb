@@ -68,8 +68,9 @@ module Ratacharm
 
       # Chart's threshold (the abs test is false for NaN and infinities too):
       # on bounds of 1e300 or more ratatui's canvas math can overflow to
-      # Infinity and the draw never returns.
-      def paintable_bounds? = (@x_bounds + @y_bounds).all? { |value| value.abs < 1e300 }
+      # Infinity and the draw never returns. The bounds are read as the widget
+      # reads them, Float() of [0] and [1], so whatever it accepts still paints.
+      def paintable_bounds? = [@x_bounds[0], @x_bounds[1], @y_bounds[0], @y_bounds[1]].all? { |value| Float(value).abs < 1e300 }
 
       # The cell's center mapped onto the bounds; rows count downward, y upward.
       def point_at(x, y)
