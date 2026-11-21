@@ -189,6 +189,15 @@ RSpec.describe Ratacharm::Components::Canvas do
       expect([canvas.handle_mouse(pane_click(10, 0)), canvas.handle_mouse(pane_click(0, 5))]).to eq([nil, nil])
     end
 
+    it "takes no clicks nor drags on bounds it cannot paint" do
+      [[0.0, 5e306], [Float::NAN, 100.0]].each do |x_bounds|
+        canvas = described_class.new(x_bounds: x_bounds)
+        screen_text(canvas, width: 10, height: 5)
+
+        expect([canvas.handle_mouse(pane_click(3, 2)), canvas.handle_mouse(pane_click(3, 2, motion: true))]).to eq([nil, nil]), x_bounds.inspect
+      end
+    end
+
     it "takes no keys, nor clicks before drawing" do
       expect(canvas.handle_key(key_event("enter"))).to be_nil
       expect(canvas.handle_mouse(pane_click(0, 0))).to be_nil
