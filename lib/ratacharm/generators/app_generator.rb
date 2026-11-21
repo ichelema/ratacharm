@@ -10,6 +10,32 @@ module Ratacharm
 
       ROOT = File.expand_path("../../..", __dir__)
 
+      # The gems the generated gemspec and Gemfile declare (--database included),
+      # and Charming's activemodel and activesupport: no constant or require
+      # bears their names (ActiveModel, active_model).
+      APP_GEMS = %w[charming ratacharm ratatui_ruby irb rake rspec activerecord sqlite3 activemodel activesupport].freeze
+
+      # The name is the app's gem, its top-level module and its lib/NAME.rb:
+      # `new monitor` opens the class Monitor as a module and does not bundle,
+      # `new timeout` hides the stdlib's timeout.rb from every require, and
+      # `new ratacharm` declares the gem the Gemfile also takes from a path:.
+      # The constants the generated code uses count even before they load
+      # (ActiveRecord), and so do the gems Ruby moved out of the stdlib (csv):
+      # neither is on the load path of a bare CLI.
+      # Checked before generate, so --force writes nothing either.
+      def initialize(...)
+        super
+        snake = name.snake_name
+        reason =
+          if APP_GEMS.include?(snake) then "would clash with the #{snake} gem the app depends on"
+          elsif ModuleNameCheck::HIDDEN.include?(name.class_name) || Object.const_defined?(name.class_name)
+            "would clash with the top-level #{name.class_name}"
+          elsif $LOAD_PATH.resolve_feature_path(snake) || Gem::BUNDLED_GEMS::SINCE.key?(snake)
+            %(would hide the library of require "#{snake}")
+          end
+        raise Charming::Generators::Error, "Invalid name: #{snake} #{reason}; choose another name" if reason
+      end
+
       private
 
       # Same skeleton without app/views/layouts — Ratacharm views draw widgets,
