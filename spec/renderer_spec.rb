@@ -16,6 +16,16 @@ RSpec.describe Ratacharm::Renderer do
     expect(screen_text(body, width: 20, height: 3)).to start_with("20x3")
   end
 
+  # Checks the class, not a Clear past the buffer: on the raw frame that panics
+  # and kills the whole spec process.
+  it "hands draw-only bodies a ClippedFrame, not RatatuiRuby's raw frame" do
+    body = Object.new
+    def body.draw(frame, _area) = @frame_class = frame.class
+    screen_text(body, width: 4, height: 1)
+
+    expect(body.instance_variable_get(:@frame_class)).to eq(Ratacharm::ClippedFrame)
+  end
+
   it "draws strings with their ANSI styling as cells, not escape codes" do
     headless(30, 3) do
       described_class.new.render("\e[1;31mboom\e[0m ok")
@@ -99,5 +109,24 @@ RSpec.describe Ratacharm::ClippedFrame do
     end
 
     expect(screen_text(body, width: 8, height: 2)).to eq("v0      \n  #{screen_text(button, width: 6, height: 1).chomp}\n")
+  end
+
+  it "hands components given to render_widget the ClippedFrame, so their own widgets stay clipped" do
+    component = Object.new
+    def component.draw(frame, _area) = @frame_class = frame.class
+    screen_text(->(frame) { frame.render_widget(component, frame.area) }, width: 4, height: 1)
+
+    expect(component.instance_variable_get(:@frame_class)).to eq(Ratacharm::ClippedFrame)
+  end
+
+  # With y: 0 Rect#intersects? is already false; y: 2 inside a 3-row buffer
+  # reaches the height check, and ratatui raises RangeError on height -1.
+  it "skips rects with a negative height inside the buffer" do
+    body = lambda do |frame|
+      frame.render_widget(widgets::Paragraph.new(text: "top"), frame.area)
+      frame.render_widget(widgets::Paragraph.new(text: "x"), RatatuiRuby::Layout::Rect.new(x: 0, y: 2, width: 4, height: -1))
+    end
+
+    expect(screen_text(body, width: 4, height: 3)).to eq("top \n    \n    \n")
   end
 end
