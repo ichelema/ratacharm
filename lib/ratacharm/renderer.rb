@@ -82,8 +82,7 @@ module Ratacharm
       return widget unless field
 
       children = widget.public_send(field)
-      safe_children = children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children)
-      (safe_children == children) ? widget : widget.with(field => safe_children)
+      widget.with(field => children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children))
     end
 
     def clamp_ratio(widget)
