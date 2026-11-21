@@ -44,7 +44,10 @@ prossima è ICH-335 (RC-HOS-1, medium, label `Bug`): un Canvas con limiti enormi
 finiti (`[0, 5e306]`, NaN, Infinity) fa girare il Painter di ratatui senza fine, e l'app
 ignora TERM e INT. La guardia usa la soglia 1e300 di Chart (CD-04). Sul codice vecchio il
 draw non torna: la spec controlla prima un frame finto, poi `screen_text` (passo 4). Branch
-da `/trinity:workflow:1_create-worktree master ICH-335 opus` (prefisso `bug`). Nella
+da `/trinity:workflow:1_create-worktree master ICH-335 opus` (prefisso `bug`). ICH-335 è
+in corso nella PR #19 (branch `bug/ICH-335-opus`, worktree già creato): spec, correzione e
+skill `verify` sono pushate, e `2_work-verify` ha dato PASS il 2026-11-21. Mancano la review
+(`3_independent-review` o `4_review-fix-loop`) e il merge. Nella
 classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
 (un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
 controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
@@ -54,8 +57,12 @@ i comandi `/trinity:workflow:1_create-worktree`,
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
 lo spazio indivisibile scritto con AltGr su Windows resta un chord). Resta aperta dalla
 review di ICH-326 la issue ICH-563 (low: `generate controller` accetta un'ACTION con il nome
-di un metodo del controller, come `initialize`). Restano aperte da ICH-314
-le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
+di un metodo del controller, come `initialize`). Restano aperte dal verify di ICH-335 (PR
+#19) ICH-583 (low: un resize subito dopo il primo frame non ridisegna fino al primo input, e
+quel click usa la geometria vecchia), ICH-584 (medium: un `Widgets::Canvas` grezzo con limiti
+enormi blocca ancora l'app; il punto è `ClippedFrame#safe`, lo stesso del BarChart grezzo qui
+sotto) e ICH-585 (low: il click di Canvas con limiti estremi dà Infinity o NaN). Restano
+aperte da ICH-314 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
 ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
 resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
 ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
