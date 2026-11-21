@@ -19,14 +19,19 @@ module Ratacharm
       # `new monitor` opens the class Monitor as a module and does not bundle,
       # `new timeout` hides the stdlib's timeout.rb from every require, and
       # `new ratacharm` declares the gem the Gemfile also takes from a path:.
+      # The constants the generated code uses count even before they load
+      # (ActiveRecord), and so do the gems Ruby moved out of the stdlib (csv):
+      # neither is on the load path of a bare CLI.
       # Checked before generate, so --force writes nothing either.
       def initialize(...)
         super
         snake = name.snake_name
         reason =
           if APP_GEMS.include?(snake) then "would clash with the #{snake} gem the app depends on"
-          elsif Object.const_defined?(name.class_name) then "would clash with the top-level #{name.class_name}"
-          elsif $LOAD_PATH.resolve_feature_path(snake) then %(would hide the library of require "#{snake}")
+          elsif ModuleNameCheck::HIDDEN.include?(name.class_name) || Object.const_defined?(name.class_name)
+            "would clash with the top-level #{name.class_name}"
+          elsif $LOAD_PATH.resolve_feature_path(snake) || Gem::BUNDLED_GEMS::SINCE.key?(snake)
+            %(would hide the library of require "#{snake}")
           end
         raise Charming::Generators::Error, "Invalid name: #{snake} #{reason}; choose another name" if reason
       end
