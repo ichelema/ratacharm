@@ -1,0 +1,9 @@
+# rcvt script for canvas_app.rb at 60x12: first frame, the theme background
+# (cell 5,2 is far from the line), a click on the canvas, quit.
+wait log: no click
+snapshot first frame
+cell 5 2
+click 10 5
+wait log: clicked
+snapshot after the click
+key q
