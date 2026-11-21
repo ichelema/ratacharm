@@ -60,6 +60,38 @@ RSpec.describe "ratacharm generators" do
     expect(File.exist?(File.join(app, "config/database.rb"))).to be true
   end
 
+  def new_app(name) = Ratacharm::Generators::AppGenerator.new(name, out: out, destination: @tmp)
+
+  # file and set are core classes only, socket, json and yaml are files on the
+  # load path only: each one exercises a single rule.
+  it "refuses an app name that is a gem of the app, a top-level constant or a library on the load path" do
+    {
+      "ratacharm" => "would clash with the ratacharm gem the app depends on",
+      "charming" => "would clash with the charming gem the app depends on",
+      "file" => "would clash with the top-level File",
+      "set" => "would clash with the top-level Set",
+      "monitor" => "would clash with the top-level Monitor",
+      "time" => "would clash with the top-level Time",
+      "logger" => "would clash with the top-level Logger",
+      "timeout" => "would clash with the top-level Timeout",
+      "json" => 'would hide the library of require "json"',
+      "socket" => 'would hide the library of require "socket"',
+      "yaml" => 'would hide the library of require "yaml"'
+    }.each do |name, reason|
+      expect { new_app(name) }.to raise_error(Charming::Generators::Error, "Invalid name: #{name} #{reason}; choose another name")
+    end
+  end
+
+  # After `gem install ratacharm` the app's development gems need not be loaded
+  # nor on the load path, and Activerecord or Sqlite3 are not their constants.
+  it "refuses the gems the generated app declares, without looking at the load path" do
+    allow($LOAD_PATH).to receive(:resolve_feature_path).and_return(nil)
+
+    %w[activerecord sqlite3 rake].each do |name|
+      expect { new_app(name) }.to raise_error(Charming::Generators::Error, /\AInvalid name: #{name} would clash with the #{name} gem/)
+    end
+  end
+
   it "generates a screen with a draw-based view, a route, and a palette command" do
     app = generate_app
     Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
