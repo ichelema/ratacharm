@@ -215,6 +215,14 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       con il fork locale di charming sia con charming 0.4.0 di rubygems (worktree), e
       standardrb è pulito. Con `LANG=C` e un `TMPDIR` non ASCII la prova end-to-end di
       `generators_spec` solleva `ArgumentError`, anche su `master` (candidato a issue, low)
+- [x] ICH-332 (RC-GEN-4), PR #16 unita il 2026-11-21 (`01204c6`): `ratacharm new` rifiuta,
+      anche con `--force`, i nomi che sono una gem dell'app (`APP_GEMS`), una costante
+      top-level o di `ModuleNameCheck::HIDDEN`, un file trovato da `require` nel load path o
+      una gem tolta dalla stdlib (`Gem::BUNDLED_GEMS::SINCE`). `yaml` e `socket` sono
+      rifiutati per scelta. La review Sonnet ha trovato 2 finding (`activesupport` e
+      `activemodel`; `active_record` e `csv` senza Bundler), corretti nella PR. La suite ha
+      1070 esempi, 0 fallimenti nelle tre configurazioni, e standardrb è pulito. La fase F2
+      è chiusa
 
 ## Stato del codice
 
@@ -226,16 +234,16 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-332…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
-La fase F2 è aperta: ICH-325…ICH-331 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
-chiuse con la PR #14). La prossima è ICH-332 (RC-GEN-4, medium, label `Bug`): `ratacharm
-new` accetta nomi d'app che non si installano o non partono (`monitor`, `time`, `file`,
-`logger`, `json`, `timeout`, `ratacharm`, `charming`). Serve prima decidere quali nomi
-rifiutare (stdlib, gem caricate, dipendenze dell'app): vedi `REPORT_REVIEW.md`, sezione
-«GEN-4». Nella classe "Validazione dei generatori" restano poi ICH-381 (label `Bug`) e,
-dalla PR #15, ICH-574 (un namespace esplicito è rifiutato da screen, view e controller) e
-ICH-575 (screen e controller non confrontano `NOMEState` e `NOMEController` con i file
-dell'app), entrambe medium. Usa
+Correggere le issue ICH-333…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+La fase F2 è chiusa: ICH-325…ICH-332 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
+chiuse con la PR #14). La prossima è ICH-333, la prima della fase F3 (RC-CORE-10, low,
+label `Improvement`, solo spec): `renderer_spec` non controlla che i body con solo draw, i
+componenti annidati e le altezze negative ricevano il `ClippedFrame`. Branch da
+`/trinity:workflow:1_create-worktree master ICH-333 opus` (prefisso `improvments`). Nella
+classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
+(un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
+controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
+medium. Usa
 i comandi `/trinity:workflow:1_create-worktree`,
 `2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
 invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
