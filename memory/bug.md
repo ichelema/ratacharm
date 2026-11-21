@@ -324,7 +324,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-CORE-7 | low | Una view senza draw fa uscire l'app invece di mostrare l'ErrorScreen | `patches.rb:77` | aperto (ICH-377) |
 | RC-CORE-8 | low | SGR 58/59 (colore della sottolineatura) non riconosciuto: i parametri diventano blink, dim, reset o colori | `ansi.rb:113` | aperto (ICH-346) |
 | RC-CORE-9 | low | La cache di Theme cresce senza limiti e non si invalida mai | `theme.rb:15` | aperto (ICH-379) |
-| RC-CORE-10 | low | renderer_spec non verifica che i body con solo draw e i componenti annidati ricevano il ClippedFrame | `spec/renderer_spec.rb:12` | aperto (ICH-333) |
+| RC-CORE-10 | low | renderer_spec non verifica che i body con solo draw e i componenti annidati ricevano il ClippedFrame | `spec/renderer_spec.rb:12` | corretto (ICH-333, PR #17, `11be268`: tre esempi in `renderer_spec`. Un `double(draw: nil)` controlla con `have_received(:draw).with(an_instance_of(ClippedFrame), anything)` che i body con solo draw e i componenti passati a `render_widget` ricevano il `ClippedFrame`; un rect con `y: 2, height: -1` in un buffer di 3 righe viene saltato. Con `y: 0`, o con un buffer di 2 righe, `Rect#intersects?` è già falso e il controllo sull'altezza non si raggiunge. Ognuna delle tre mutazioni fa fallire il suo esempio, senza panic) |
 | RC-CORE-11 | low | ansi_spec non fissa né il colore 37 né il reset con SGR vuoto | `spec/ansi_spec.rb:21` | aperto (ICH-344) |
 | RC-CORE-12 | low | backend_spec accetta un hover tradotto come drag del tasto sinistro | `spec/backend_spec.rb:104` | aperto (ICH-374) |
 | RC-CORE-13 | low | Backend::Size: i rami Hash e passthrough sono codice morto | `backend.rb:180` | aperto (ICH-378) |
