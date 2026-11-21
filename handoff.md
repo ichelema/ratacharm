@@ -26,8 +26,8 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       in [REPORT_REVIEW.md](REPORT_REVIEW.md)
 - [x] F1 chiusa (ICH-314…ICH-324, PR #4…#11). F2 chiusa (ICH-325…ICH-332, PR #12…#16; la
       PR #14 ha chiuso anche ICH-383 e ICH-384 della F7)
-- [ ] F3 in corso: ICH-333 (PR #17) e ICH-334 (PR #18) chiuse
-- Suite al 2026-11-21: 1075 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
+- [ ] F3 in corso: ICH-333 (PR #17), ICH-334 (PR #18) e ICH-335 (PR #19) chiuse
+- Suite al 2026-11-22: 1085 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
 
 ## Stato del codice
 
@@ -37,35 +37,35 @@ Linear e nella sua riga RC- di `memory/bug.md`: vedi "Come riprendere il lavoro"
 
 ## Prossimo passo
 
-Correggere le issue ICH-335…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+Correggere le issue ICH-336…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
 La fase F2 è chiusa: ICH-325…ICH-332 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
-chiuse con la PR #14). Nella fase F3 ICH-333 (PR #17) e ICH-334 (PR #18) sono chiuse. La
-prossima è ICH-335 (RC-HOS-1, medium, label `Bug`): un Canvas con limiti enormi o non
-finiti (`[0, 5e306]`, NaN, Infinity) fa girare il Painter di ratatui senza fine, e l'app
-ignora TERM e INT. La guardia usa la soglia 1e300 di Chart (CD-04). Sul codice vecchio il
-draw non torna: la spec controlla prima un frame finto, poi `screen_text` (passo 4). Branch
-da `/trinity:workflow:1_create-worktree master ICH-335 opus` (prefisso `bug`). ICH-335 è
-in corso nella PR #19 (branch `bug/ICH-335-opus`, worktree già creato): spec, correzione e
-skill `verify` sono pushate, e `2_work-verify` ha dato PASS il 2026-11-21. Mancano la review
-(`3_independent-review` o `4_review-fix-loop`) e il merge. Nella
+chiuse con la PR #14). Nella fase F3 sono chiuse ICH-333 (PR #17), ICH-334 (PR #18) e
+ICH-335 (PR #19, che ha chiuso anche ICH-585, nata dal suo verify). La prossima è ICH-336
+(RC-OVL-7, low, label `Improvement`, solo spec): tre mutazioni del Modal passano la suite,
+cioè la rotella invertita (`modal.rb:65`), il clamp di `@scroll` tolto dal draw
+(`modal.rb:87`) e `rect.height > CHROME` cambiato in `>=` (`modal.rb:77`). Ogni spec nuova
+passa sul codice attuale e fallisce con la sua mutazione (passo 4). Branch da
+`/trinity:workflow:1_create-worktree master ICH-336 opus` (prefisso `improvments`). Dopo
+viene ICH-337 (RC-DEP-2, medium, label `Bug`), che cambia lo stesso draw (`modal.rb:91`):
+ha un'altra label, quindi va in un branch a parte dopo il merge di ICH-336. Nella
 classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
 (un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
 controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
-medium. Usa
-i comandi `/trinity:workflow:1_create-worktree`,
-`2_work-issue`, `3_independent-review` e `5_remove-worktree`: se un comando non è
-invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue ICH-553 (low:
-lo spazio indivisibile scritto con AltGr su Windows resta un chord). Resta aperta dalla
-review di ICH-326 la issue ICH-563 (low: `generate controller` accetta un'ACTION con il nome
-di un metodo del controller, come `initialize`). Restano aperte dal verify di ICH-335 (PR
-#19) ICH-583 (low: un resize subito dopo il primo frame non ridisegna fino al primo input, e
-quel click usa la geometria vecchia), ICH-584 (medium: un `Widgets::Canvas` grezzo con limiti
-enormi blocca ancora l'app; il punto è `ClippedFrame#safe`, lo stesso del BarChart grezzo qui
-sotto) e ICH-585 (low: il click di Canvas con limiti estremi dà Infinity o NaN). Restano
-aperte da ICH-314 le segnalazioni upstream ICH-534 (il loop di `read()` di crossterm 0.29 su un tty chiuso) e
-ICH-535 (la funzione di sblocco mancante in `poll_event` di ratatui_ruby): finché mancano,
-resta la race tra il controllo dell'hangup e `poll_event` mentre arriva input. Controlli
-ancora non fatti, candidati a issue nel progetto Linear Ratacharm:
+medium. Usa i comandi `/trinity:workflow:1_create-worktree`, `2_work-issue`,
+`2_work-simplify`, `2_work-verify` (facoltativo: prova l'app su un terminale vero con la
+skill `.claude/skills/verify/`), `3_independent-review` e `5_remove-worktree`: se un
+comando non è invocabile, chiedi all'utente di lanciarlo. Resta aperta da ICH-324 la issue
+ICH-553 (low: lo spazio indivisibile scritto con AltGr su Windows resta un chord). Resta
+aperta dalla review di ICH-326 la issue ICH-563 (low: `generate controller` accetta
+un'ACTION con il nome di un metodo del controller, come `initialize`). Restano aperte dal
+verify di ICH-335 ICH-583 (low: un resize subito dopo il primo frame non ridisegna fino al
+primo input, e quel click usa la geometria vecchia) e ICH-584 (medium: un `Widgets::Canvas`
+grezzo con limiti enormi blocca ancora l'app; il punto è `ClippedFrame#safe`, lo stesso del
+BarChart grezzo qui sotto). Restano aperte da ICH-314 le segnalazioni upstream ICH-534 (il
+loop di `read()` di crossterm 0.29 su un tty chiuso) e ICH-535 (la funzione di sblocco
+mancante in `poll_event` di ratatui_ruby): finché mancano, resta la race tra il controllo
+dell'hangup e `poll_event` mentre arriva input. Controlli ancora non fatti, candidati a
+issue nel progetto Linear Ratacharm:
 
 - F4 della review di ICH-314: dopo un resize da inattivo arriva un secondo `ResizeEvent` al
   primo input (un ridisegno in più, low);
@@ -148,7 +148,7 @@ Classi con un punto comune di correzione: una modifica in quel punto chiude più
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | un helper unico, dalla regola di `Component::NonNegativeArea` (`lib/ratacharm/component.rb:27`) | ICH-341, ICH-342, ICH-343 | ICH-369, ICH-370 (tendina aperta) |
-| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337 | ICH-405 (Chart) |
+| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
 
 ## Come riprendere il lavoro
