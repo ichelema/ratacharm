@@ -84,10 +84,12 @@ RSpec.describe "ratacharm generators" do
 
   # After `gem install ratacharm` the app's development gems need not be loaded
   # nor on the load path, and Activerecord or Sqlite3 are not their constants.
+  # activesupport and activemodel (Charming's) never are: their require is
+  # active_support, and the app's bundle looped between the two gems.
   it "refuses the gems the generated app declares, without looking at the load path" do
     allow($LOAD_PATH).to receive(:resolve_feature_path).and_return(nil)
 
-    %w[activerecord sqlite3 rake].each do |name|
+    %w[activerecord sqlite3 rake activesupport activemodel].each do |name|
       expect { new_app(name) }.to raise_error(Charming::Generators::Error, /\AInvalid name: #{name} would clash with the #{name} gem/)
     end
   end

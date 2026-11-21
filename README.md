@@ -412,7 +412,8 @@ themes. It adds no `focus_ring`, so Tab reaches the screens' own panes.
 
 `ratacharm new` refuses, even with `--force`, an app name that is a gem the
 app declares (`ratacharm`, `charming`, `ratatui_ruby`, `rake`, `rspec`, `irb`,
-`activerecord`, `sqlite3`), a top-level constant (`file`, `monitor`, `time`)
+`activerecord`, `sqlite3`, and Charming's `activemodel` and `activesupport`),
+a top-level constant (`file`, `monitor`, `time`)
 or a library the app's `lib/NAME.rb` would hide from `require` (`timeout`,
 `json`, `yaml`): such an app does not bundle or does not start.
 

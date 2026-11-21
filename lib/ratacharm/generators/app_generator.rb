@@ -10,8 +10,10 @@ module Ratacharm
 
       ROOT = File.expand_path("../../..", __dir__)
 
-      # The gems the generated gemspec and Gemfile declare (--database included).
-      APP_GEMS = %w[charming ratacharm ratatui_ruby irb rake rspec activerecord sqlite3].freeze
+      # The gems the generated gemspec and Gemfile declare (--database included),
+      # and Charming's activemodel and activesupport: no constant or require
+      # bears their names (ActiveModel, active_model).
+      APP_GEMS = %w[charming ratacharm ratatui_ruby irb rake rspec activerecord sqlite3 activemodel activesupport].freeze
 
       # The name is the app's gem, its top-level module and its lib/NAME.rb:
       # `new monitor` opens the class Monitor as a module and does not bundle,
