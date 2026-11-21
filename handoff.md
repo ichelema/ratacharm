@@ -163,7 +163,10 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
 
 1. Leggi questo file e [memory/indice.md](memory/indice.md), poi l'issue in Linear e la sua
    sezione in `REPORT_REVIEW.md`. Porta `master` in pari con
-   `git pull --ff-only origin master`.
+   `git pull --ff-only origin master`. Poi fai il recall in Hindsight con
+   `mcp__hindsight__recall` sul componente e sulla classe dell'issue (`budget: "high"`, tag
+   `repo:ratacharm`): cause radice e decisioni delle issue vicine. Il recall automatico è
+   spento. Se il server non risponde, prosegui e dillo in una riga.
 2. Prendi la prima issue aperta nell'ordine del titolo. Controlla che le issue che la
    bloccano siano già in `master`. Guarda nella tabella sopra se l'issue sta in una classe
    con un punto comune.
@@ -194,9 +197,13 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
    messaggi di commit, titolo e descrizione della PR vanno in inglese (dal passo 4 in poi).
    Il testo delle issue resta in italiano, come le issue esistenti, e così `handoff.md` e
    `memory/`.
-9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
-   rimuovi il worktree con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna
-   questo file.
+9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge,
+   senza aspettare che l'utente lo chieda, fai il retain in Hindsight con
+   `mcp__hindsight__retain`, tag `claude-code` e `repo:ratacharm`: causa radice, correzione
+   (file e metodo), decisioni, approcci scartati e trappole delle spec, con l'OS su cui li hai
+   osservati. Il retain automatico è spento: senza questo passo il lavoro dell'issue non
+   arriva in memoria. Se il server non risponde, dillo in una riga. Poi rimuovi il worktree
+   con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna questo file.
 10. Quando una classe resta senza issue aperte, valuta una spec di contratto che la provi su
     tutti i componenti, come `spec/components/contract_spec.rb` per le aree vuote. Finora è
     l'unico mezzo che ha fermato una classe intera.
