@@ -228,6 +228,16 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       componenti, altezza negativa in `clip`). Solo spec, nessun cambio in `lib`. La review
       Sonnet non ha trovato finding. La suite ha 1073 esempi, 0 fallimenti nelle tre
       configurazioni, e standardrb è pulito
+- [x] ICH-334 (RC-CORE-2), PR #18 unita il 2026-11-21 (`525bd95`): `ClippedFrame#safe` scende
+      nei figli dei quattro contenitori che ratatui_ruby 1.5.2 disegna da sé (`Block#children`,
+      `Layout#children`, `Overlay#layers`, `Center#child`, mappa `CONTAINERS`) e li ricostruisce
+      con `with`, quindi un Gauge o un LineGauge annidato con ratio fuori da 0..1 o NaN non manda
+      più ratatui in panic. La spec disegna in un processo figlio (sul codice vecchio exit 1 al
+      primo caso) e legge l'output come UTF-8, altrimenti con `LANG=C` la pipe è US-ASCII. 6
+      mutanti fermati. La review Sonnet non ha trovato finding; rischio fuori scope: un
+      componente Ratacharm nei `children` di un Block di RatatuiRuby viene saltato in silenzio
+      da ratatui (c'era già prima). La suite ha 1075 esempi, 0 fallimenti nelle tre
+      configurazioni, e standardrb è pulito
 
 ## Stato del codice
 
@@ -239,14 +249,14 @@ riprendere il lavoro".
 
 ## Prossimo passo
 
-Correggere le issue ICH-333…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+Correggere le issue ICH-335…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
 La fase F2 è chiusa: ICH-325…ICH-332 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
-chiuse con la PR #14). Nella fase F3 ICH-333 è chiusa (PR #17). La prossima è ICH-334
-(RC-CORE-2, medium, label `Bug`): un Gauge o un LineGauge annidato in Block, Layout,
-Overlay o Center con ratio fuori da 0..1 manda ratatui in panic, perché `ClippedFrame#safe`
-controlla solo il widget passato a `render_widget`. Sul codice vecchio la spec va in panic:
-usa un sottoprocesso con timeout (passo 4). Branch da
-`/trinity:workflow:1_create-worktree master ICH-334 opus` (prefisso `bug`). Nella
+chiuse con la PR #14). Nella fase F3 ICH-333 (PR #17) e ICH-334 (PR #18) sono chiuse. La
+prossima è ICH-335 (RC-HOS-1, medium, label `Bug`): un Canvas con limiti enormi o non
+finiti (`[0, 5e306]`, NaN, Infinity) fa girare il Painter di ratatui senza fine, e l'app
+ignora TERM e INT. La guardia usa la soglia 1e300 di Chart (CD-04). Sul codice vecchio il
+draw non torna: la spec controlla prima un frame finto, poi `screen_text` (passo 4). Branch
+da `/trinity:workflow:1_create-worktree master ICH-335 opus` (prefisso `bug`). Nella
 classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
 (un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
 controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
