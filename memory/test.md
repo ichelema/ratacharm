@@ -61,5 +61,12 @@ privato `tty` (vedi `spec/backend_spec.rb`).
 `spec/integration/hangup_spec.rb` avvia app vere su un PTY (`PTY.spawn`, `stty rows 24 cols
 80`) e chiude il master o manda segnali. Sul codice vecchio la spec uccide il gruppo di
 processi con SIGKILL nell'`ensure`.
+
+La verifica a mano su un terminale vero (`/trinity:workflow:2_work-verify`) usa la skill
+`.claude/skills/verify/`: `rcvt` avvia l'app su un PTY con libghostty-vt 1.0.1 come
+terminale, la guida con tasti, mouse, paste, resize e segnali, e stampa schermo, modi e stato
+del tty. La libreria e `rcvt` compilati stanno in `~/.claude/tmp/libghostty-vt/`; se mancano,
+la ricetta della skill li ricostruisce.
+
 Il test helper di RatatuiRuby dipende da minitest (`stub`): con RSpec si chiamano
 direttamente le funzioni sopra.

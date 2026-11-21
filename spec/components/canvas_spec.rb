@@ -100,6 +100,56 @@ RSpec.describe Ratacharm::Components::Canvas do
       expect(cell_at(described_class.new(theme: nord), 1, 1).bg).to eq(Ratacharm::Theme.style(nord, :text).bg)
       expect(cell_at(described_class.new(theme: nord, background_color: :blue), 1, 1).bg).to eq(:blue)
     end
+
+    describe "bounds ratatui cannot paint" do
+      # The widget the canvas hands to a fake frame: on huge bounds the old
+      # code's draw never returns, so the fake frame comes before screen_text.
+      def widget_for(canvas)
+        frame = Object.new
+        def frame.render_widget(widget, _area) = (@widget = widget)
+        canvas.draw(frame, RatatuiRuby::Layout::Rect.new(width: 10, height: 5))
+        frame.instance_variable_get(:@widget)
+      end
+
+      def line_across((left, right), (bottom, top)) = shape::Line.new(x1: left, y1: bottom, x2: right, y2: top, color: :red)
+
+      it "draws no shapes on huge bounds, keeps the theme background and returns" do
+        bounds = [[0.0, 5e306], [0.0, 100.0]]
+        canvas = described_class.new(shapes: [line_across(*bounds)], x_bounds: bounds[0], y_bounds: bounds[1], theme: nord)
+
+        expect(widget_for(canvas)).to have_attributes(shapes: [], background_color: Ratacharm::Theme.style(nord, :text).bg)
+        expect(rows(screen_text(canvas, width: 10, height: 5))).to eq([" " * 10] * 5)
+      end
+
+      [
+        [[-1e307, 1e307], [0.0, 100.0]],
+        [[0.0, 100.0], [0.0, 5e306]],
+        [[-5e306, 0.0], [0.0, 100.0]],
+        [[Float::NAN, 100.0], [0.0, 100.0]],
+        [[0.0, 100.0], [-Float::INFINITY, 100.0]],
+        [[0.0, 1e300], [0.0, 100.0]]
+      ].each do |x_bounds, y_bounds|
+        it "draws no shapes with x_bounds #{x_bounds} and y_bounds #{y_bounds}" do
+          finite = [x_bounds, y_bounds].map { |pair| pair.map { |value| value.finite? ? value : 0.0 } }
+          canvas = described_class.new(shapes: [line_across(*finite)], x_bounds: x_bounds, y_bounds: y_bounds)
+
+          expect(widget_for(canvas).shapes).to eq([])
+        end
+      end
+
+      it "keeps the shapes on bounds under 1e300" do
+        bounds = [[-9.9e299, 9.9e299], [-9.9e299, 9.9e299]]
+        line = line_across(*bounds)
+
+        expect(widget_for(described_class.new(shapes: [line], x_bounds: bounds[0], y_bounds: bounds[1])).shapes).to eq([line])
+      end
+
+      it "reads the bounds as the widget does, so numeric strings still paint" do
+        line = line_across([0.0, 100.0], [0.0, 100.0])
+
+        expect(widget_for(described_class.new(shapes: [line], x_bounds: ["0", "100"], y_bounds: [0, 100])).shapes).to eq([line])
+      end
+    end
   end
 
   describe "mouse" do
@@ -137,6 +187,15 @@ RSpec.describe Ratacharm::Components::Canvas do
       expect(canvas.handle_mouse(Charming::Events::MouseEvent.new(button: 3, x: 3, y: 2, motion: true))).to be_nil
       expect(canvas.handle_mouse(Charming::Events::MouseEvent.new(button: 64, x: 3, y: 2))).to be_nil
       expect([canvas.handle_mouse(pane_click(10, 0)), canvas.handle_mouse(pane_click(0, 5))]).to eq([nil, nil])
+    end
+
+    it "takes no clicks nor drags on bounds it cannot paint" do
+      [[0.0, 5e306], [Float::NAN, 100.0]].each do |x_bounds|
+        canvas = described_class.new(x_bounds: x_bounds)
+        screen_text(canvas, width: 10, height: 5)
+
+        expect([canvas.handle_mouse(pane_click(3, 2)), canvas.handle_mouse(pane_click(3, 2, motion: true))]).to eq([nil, nil]), x_bounds.inspect
+      end
     end
 
     it "takes no keys, nor clicks before drawing" do

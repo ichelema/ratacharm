@@ -22,6 +22,8 @@ module Ratacharm
     #   def place((x, y)) = dots << RatatuiRuby::Widgets::Shape::Circle.new(x: x, y: y, radius: 2, color: :red) && show
     #
     # The background keeps the theme's unless background_color: is given.
+    # With a bound that is NaN, infinite or 1e300 or more in size, the canvas
+    # draws only the background and takes no mouse (handle_mouse → nil).
     class Canvas < Component
       def initialize(shapes: [], x_bounds: [0.0, 100.0], y_bounds: [0.0, 100.0], marker: :braille,
         background_color: nil, **assigns)
@@ -54,7 +56,7 @@ module Ratacharm
         @area = RatatuiRuby::Layout::Rect.new(width: area.width, height: area.height) # pane-local, like mouse events
         frame.render_widget(
           RatatuiRuby::Widgets::Canvas.new(
-            shapes: shapes, x_bounds: @x_bounds, y_bounds: @y_bounds, marker: @marker,
+            shapes: paintable_bounds? ? shapes : [], x_bounds: @x_bounds, y_bounds: @y_bounds, marker: @marker,
             # ratatui repaints the canvas background (Reset by default): keep the theme's
             background_color: @background_color || theme_style(:text)&.bg
           ),
@@ -64,9 +66,15 @@ module Ratacharm
 
       private
 
+      # Chart's threshold (the abs test is false for NaN and infinities too):
+      # on bounds of 1e300 or more ratatui's canvas math can overflow to
+      # Infinity and the draw never returns. The bounds are read as the widget
+      # reads them, Float() of [0] and [1], so whatever it accepts still paints.
+      def paintable_bounds? = [@x_bounds[0], @x_bounds[1], @y_bounds[0], @y_bounds[1]].all? { |value| Float(value).abs < 1e300 }
+
       # The cell's center mapped onto the bounds; rows count downward, y upward.
       def point_at(x, y)
-        return nil unless @area&.contains?(x, y)
+        return nil unless @area&.contains?(x, y) && paintable_bounds?
 
         left, right = @x_bounds
         bottom, top = @y_bounds
