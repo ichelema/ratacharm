@@ -23,7 +23,7 @@ module Ratacharm
     #
     # The background keeps the theme's unless background_color: is given.
     # With a bound that is NaN, infinite or 1e300 or more in size, the canvas
-    # draws only the background.
+    # draws only the background and takes no mouse (handle_mouse → nil).
     class Canvas < Component
       def initialize(shapes: [], x_bounds: [0.0, 100.0], y_bounds: [0.0, 100.0], marker: :braille,
         background_color: nil, **assigns)
@@ -74,7 +74,7 @@ module Ratacharm
 
       # The cell's center mapped onto the bounds; rows count downward, y upward.
       def point_at(x, y)
-        return nil unless @area&.contains?(x, y)
+        return nil unless @area&.contains?(x, y) && paintable_bounds?
 
         left, right = @x_bounds
         bottom, top = @y_bounds

@@ -129,7 +129,7 @@ TERM=xterm-256color LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout -s KILL 60 \
 `canvas_app.rb`, in this folder, draws a Canvas with the bounds from the command line under a log
 line, with the nord theme; a bound is a number or `nan`, `inf`, `-inf` (Ruby's `Float()` parses
 neither `NaN` nor `Infinity`). `canvas.rcvt` waits for the first frame, reads the background of
-cell (5, 2), clicks, waits for the log line and quits with q. The pair verified ICH-335:
+cell (5, 2), clicks, lets the app redraw and quits with q. The pair verified ICH-335:
 
 ```sh
 "$B/rcvt" -c 60 -r 12 -t 20 -i .claude/skills/verify/canvas.rcvt -- \
@@ -139,7 +139,7 @@ cell (5, 2), clicks, waits for the log line and quits with q. The pair verified 
 | Lib, bounds | Observed |
 |---|---|
 | new, default | Diagonal line, `cell 5,2` with `bg=#2e3440`, `log: clicked 17.5,59.09`, exit 0, final `screen=primary modes=- tty=cooked`. |
-| new, `0 5e306` | Empty canvas with `bg=#2e3440`, `log: clicked 8.75e+305,59.09`, exit 0, terminal restored. |
+| new, `0 5e306` | Empty canvas with `bg=#2e3440`, the click is ignored (`log: no click`), exit 0, terminal restored. |
 | old, `0 5e306` | `wait failed: log: no click` on an empty screen, then `timeout after 20 s (SIGKILL)`: the final snapshot keeps `screen=alternate`, the mouse modes and `tty=raw`. |
 
 ## Traps

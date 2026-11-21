@@ -20,8 +20,8 @@ Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKIL
 `abs >= 1e300` (CD-04). Lo stesso blocco viene da `Widgets::Canvas` con un limite finito
 enorme (`[0, 5e306]`, `[-1e307, 1e307]`): `Painter#get_point` dà `usize::MAX` e il ciclo
 della Line non finisce. NaN e Infinity nei limiti non bloccano. `Components::Canvas` non
-passa forme a ratatui quando un limite non ha `abs < 1e300`, e disegna solo lo sfondo
-(ICH-335).
+passa forme a ratatui quando un limite non ha `abs < 1e300`, disegna solo lo sfondo e
+ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widget.
 
 ## Errori Ruby e limiti
 
