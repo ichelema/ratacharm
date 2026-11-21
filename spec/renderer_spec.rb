@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "open3"
 
 RSpec.describe Ratacharm::Renderer do
   it "draws callable bodies with the frame" do
@@ -96,6 +97,44 @@ RSpec.describe Ratacharm::ClippedFrame do
     expect(screen[0]).to eq("███full ██\n") # full, not empty ("   full   ")
     expect(screen[1]).to start_with("none").and include("░")
     expect(screen[2]).to include("nan")
+  end
+
+  # ratatui draws the children of Block, Layout, Overlay and Center itself, so
+  # a gauge among them never reaches render_widget. The panic is a fatal that
+  # kills Ruby, so the gauges draw in a child process.
+  it "clamps the ratio of gauges nested in Block, Layout, Overlay and Center" do
+    script = <<~RUBY
+      require "ratacharm"
+      require "ratacharm/test_helper"
+      include Ratacharm::TestHelper
+      W = RatatuiRuby::Widgets
+      L = RatatuiRuby::Layout
+      def show(widget, height) = puts(screen_text(->(frame) { frame.render_widget(widget, frame.area) }, width: 10, height: height))
+      full = W::Gauge.new(ratio: 1.5, label: "full")
+      show(W::Block.new(borders: [], children: [full]), 1)
+      show(L::Layout.new(constraints: [L::Constraint.fill], children: [full]), 1)
+      show(W::Overlay.new(layers: [full]), 1)
+      show(W::Center.new(child: full), 1)
+      show(L::Layout.new(constraints: [L::Constraint.length(1)] * 3, children: [
+        W::Block.new(borders: [], children: [W::LineGauge.new(ratio: -0.2, label: "none")]),
+        W::Block.new(borders: [], children: [W::Gauge.new(ratio: Float::NAN, label: "nan")]),
+        W::Paragraph.new(text: "plain")
+      ]), 3)
+    RUBY
+    output, status = Open3.popen2e(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script) do |_, out, child|
+      Process.kill(:KILL, child.pid) unless child.join(30)
+      [out.read.force_encoding(Encoding::UTF_8), child.value]
+    end
+
+    expect([output.lines.map(&:rstrip), status.exitstatus]).to eq([["███full ██"] * 4 + ["none ░░░░░", "   nan", "plain"], 0])
+  end
+
+  it "hands ratatui containers without gauges unchanged" do
+    raw = double(area: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 4, height: 1), render_widget: nil)
+    block = widgets::Block.new(children: [widgets::Paragraph.new(text: "a"), RatatuiRuby::Layout::Layout.new(children: [widgets::Center.new(child: widgets::Clear.new)])])
+    described_class.new(raw).render_widget(block, raw.area)
+
+    expect(raw).to have_received(:render_widget).with(block, raw.area)
   end
 
   # ratatui skips objects it does not know, silently.
