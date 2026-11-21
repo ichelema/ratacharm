@@ -14,7 +14,7 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
 4. **2026-10-25 — Dipendenze.** charming con path relativo `../../Vendor/charming`
    (su Linux, dal 2026-11-17, `../../Fork/20261023_charming`, vedi [ambiente.md](ambiente.md));
    ratatui_ruby da rubygems (1.5.2 precompilata), non dal checkout locale.
-5. **2026-10-25 — Documenti di sessione.** `RIPRESA.md` e `memory/` sono in git e in
+5. **2026-10-25 — Documenti di sessione.** `handoff.md` e `memory/` sono in git e in
    italiano. Il README resta in inglese come il resto della gem.
 6. **2026-10-25 — Test.** RSpec. I test end-to-end usano il `Charming::Runtime` reale sul
    terminale di test di RatatuiRuby (`init_test_terminal` + `inject_test_event`).

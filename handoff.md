@@ -1,4 +1,4 @@
-# RIPRESA — stato del lavoro su ratacharm
+# Handoff — stato del lavoro su ratacharm
 
 Leggi questo file all'inizio di ogni sessione, poi [memory/indice.md](memory/indice.md).
 Aggiornalo alla fine di ogni fase.
@@ -20,7 +20,7 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
 ## Stato
 
 - [x] Esplorazione di ratacharm, charming (`main` 0.4.0) e RatatuiRuby (1.5.2)
-- [x] `RIPRESA.md` e `memory/`
+- [x] `handoff.md` e `memory/`
 - [x] Fondamenta: Backend (tasti, mouse, resize), patch charming, focus ring, ANSI → ratatui,
       temi, `ClippedFrame`, bersagli mouse degli overlay, `Ratacharm::TestHelper`
 - [x] Generatori e CLI: `new`, `generate screen|component|view|controller`, delega a
@@ -388,7 +388,7 @@ riga RC- di [memory/bug.md](memory/bug.md) e alla sua sezione di
 8. Apri la PR verso `master` con `Fixes ICH-<numero>` e i conteggi delle tre suite. Il merge
    lo fa l'utente. Lingua: il progetto Linear Ratacharm ha la label `lang:en`, quindi
    messaggi di commit, titolo e descrizione della PR vanno in inglese (dal passo 4 in poi).
-   Il testo delle issue resta in italiano, come le issue esistenti, e così `RIPRESA.md` e
+   Il testo delle issue resta in italiano, come le issue esistenti, e così `handoff.md` e
    `memory/`.
 9. Aggiorna la riga RC- in `memory/bug.md` (stato, PR) e lo stato in Linear. Dopo il merge
    rimuovi il worktree con `/trinity:workflow:5_remove-worktree`. A fine fase aggiorna

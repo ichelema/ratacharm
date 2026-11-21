@@ -1,7 +1,7 @@
 # Indice delle memorie
 
 Memoria di progetto per le sessioni di lavoro su ratacharm. Ogni file tratta un solo tema.
-Leggi prima [../RIPRESA.md](../RIPRESA.md) (stato del lavoro), poi solo i file che servono.
+Leggi prima [../handoff.md](../handoff.md) (stato del lavoro), poi solo i file che servono.
 
 | File | Contenuto |
 |---|---|
