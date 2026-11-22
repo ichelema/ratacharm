@@ -122,7 +122,8 @@ aspettare che l'utente la chieda:
 quando l'utente chiude la sessione e dopo ogni merge. Scrivilo nel checkout principale, su
 `master`: la sessione nuova legge quel file. Tre sezioni:
 
-- **Stato**: data, commit di `master`, issue, branch, worktree e PR in corso, ultima suite.
+- **Stato**: data, ultimo merge su `master` (PR e commit), issue, branch, worktree e PR in
+  corso, ultima suite.
 - **Prossimo passo**: passi numerati, con il comando da proporre all'utente.
 - **Decisioni che servono all'utente**: le domande aperte, oppure «Nessuna».
 
