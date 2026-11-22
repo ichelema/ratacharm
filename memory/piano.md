@@ -18,8 +18,6 @@ stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il pr
 
 ## Avanzamento
 
-Aggiorna questa sezione quando una fase si chiude.
-
 - Fondamenta, generatori, 44 componenti, audit e fix fino al 2026-11-06: storia in `git log`,
   cause ed esiti in [bug.md](bug.md).
 - Revisione completa (2026-11-06): 104 finding, issue ICH-314…ICH-417. Report e analisi in
@@ -37,6 +35,10 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 - L'ordine è il numero nel titolo (`[001]`…`[104]`). La fase è la milestone (F1…F9).
 - I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417 l'ultima.
 - Le relazioni "blocks" di Linear indicano le dipendenze.
+- La sezione «Collegamenti» della descrizione ha la riga «Nella stessa PR» con le issue da fare
+  nello stesso branch (53 issue al 2026-11-22). In due gruppi aperti il rimando non è
+  reciproco: ICH-341 cita ICH-342 e ICH-343, ma ICH-343 non ha la riga e ICH-342 cita solo
+  ICH-341; ICH-395 cita ICH-394, che cita solo ICH-393.
 - Ogni issue rimanda alla sua riga RC- di [bug.md](bug.md) e alla sua sezione di
   [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario, prova e correzione proposta.
 
@@ -123,9 +125,9 @@ Una modifica nel punto comune chiude più issue della classe.
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
 
-Quando una classe resta senza issue aperte, valuta una spec di contratto che la provi su tutti i
-componenti, come `spec/components/contract_spec.rb` per le aree vuote. Finora è l'unico mezzo
-che ha fermato una classe intera.
+Una spec di contratto prova una classe su tutti i componenti, come
+`spec/components/contract_spec.rb` per le aree vuote. Finora è l'unico mezzo che ha fermato una
+classe intera.
 
 ## Perché 104 finding (sintesi)
 

@@ -1,8 +1,7 @@
 # Punti aperti
 
-Controlli non ancora fatti e difetti sospetti che non sono ancora issue. Sono candidati a issue
-nel progetto Linear Ratacharm. Quando un punto diventa issue, o si chiude, rimuovi la voce: la
-storia resta in git.
+Controlli non ancora fatti e difetti sospetti che non sono ancora issue: sono candidati a issue
+nel progetto Linear Ratacharm.
 
 1. **Resize e ridisegno** (low). F4 della review di ICH-314: dopo un resize da inattivo arriva
    un secondo `ResizeEvent` al primo input (un ridisegno in più). Nel verify di ICH-337 (rcvt,

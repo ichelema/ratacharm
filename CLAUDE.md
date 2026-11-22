@@ -26,11 +26,13 @@ progetto sono in [memory/indice.md](memory/indice.md).
 
 Quando l'utente chiede di riprendere o di continuare (per esempio: riprendi, continua, vai):
 
-1. Leggi [handoff.md](handoff.md) per intero ed esegui il prompt che contiene.
+1. Controlla di essere nel checkout principale su `master`. Se sei su un altro branch, fermati
+   e chiedi all'utente.
 2. Porta `master` in pari con `git pull --ff-only origin master`.
-3. Confronta lo stato scritto in `handoff.md` con git e con Linear. Se non coincide, vale lo
-   stato reale: dillo all'utente in una riga.
+3. Leggi [handoff.md](handoff.md) per intero. Confronta lo stato che descrive con git e con
+   Linear: se non coincide, vale lo stato reale; dillo all'utente in una riga.
 4. Leggi [memory/indice.md](memory/indice.md) e apri solo i file che servono al passo.
+5. Esegui il «Prossimo passo» di `handoff.md`.
 
 ## Workflow di un'issue
 
@@ -41,7 +43,9 @@ skill `trinity:linear`. Fasi, ordine, classi di causa e vincoli sono in
 ### Comandi
 
 L'utente lancia i comandi della tabella: il modello non può invocarli. Proponi il comando con i
-suoi argomenti e fermati. `<modello>` è il modello della sessione, per esempio `opus`.
+suoi argomenti e fermati. `<modello>` è il suffisso scelto allo step 1, per esempio `opus`: i
+comandi successivi lo usano per trovare il worktree, quindi resta lo stesso anche se la sessione
+usa un altro modello.
 
 | Passo | Comando | Cosa fa |
 |---|---|---|
@@ -51,7 +55,7 @@ suoi argomenti e fermati. `<modello>` è il modello della sessione, per esempio 
 | 4 | `/trinity:workflow:2_work-verify ICH-<n> <modello>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
 | 5 | `/trinity:workflow:3_independent-review ICH-<n> <modello>` | Review avversaria in sola lettura |
 | 6 | Merge della PR | Lo fa l'utente |
-| 7 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-<n>-<modello>` | Rimuove il worktree ed esegue la «Chiusura dopo il merge» |
+| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327-opus`) ed esegue la «Chiusura dopo il merge» |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
@@ -62,19 +66,23 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `master`.
 - **Inizio**: leggi l'issue in Linear e, se viene dalla revisione completa, la sua sezione in
   `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e sulla classe dell'issue.
-- **Branch**: `<prefisso>/ICH-<n>-<modello>`. `1_create-worktree` ricava il prefisso dalla
-  label: `Bug` → `bug`, `Improvement` e `Refactor` → `improvments`. Con `Documentation` o
-  `Performance` chiede il prefisso.
-- **Più issue in un branch** solo se hanno la stessa label. Passale tutte a `1_create-worktree`
-  (`master ICH-326 ICH-327 opus` → `bug/ICH-326-327-opus`): i comandi successivi cercano il
-  branch con il nome ricavato dalle issue.
+- **Branch**: `<prefisso>/ICH-<n>-<modello>`. `1_create-worktree` sceglie il prefisso dal tipo
+  dell'issue: bug → `bug`, miglioramento o refactoring → `improvments`. Usa la label solo se il
+  tipo manca. Chiede il prefisso quando né il tipo né la label lo indicano, per esempio con
+  `Documentation` o `Performance`. Il nome esatto lo conferma lo step 1.
+- **Più issue in un branch** solo se hanno la stessa label. È una regola del progetto, più
+  stretta del comando, che chiede solo lo stesso prefisso. Decidi il gruppo prima dello step 1:
+  parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
+  elenco di issue a ogni comando (`master ICH-326 ICH-327 opus` → `bug/ICH-326-327-opus`): i
+  comandi successivi cercano il branch con il nome ricavato dalle issue.
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
   un'issue di sola spec, la spec deve fallire sul mutante descritto nell'issue. Per un panic o
   un draw che non torna vedi [memory/test.md](memory/test.md).
 - **Correzione**: la più piccola che soddisfa i criteri di accettazione. Se l'issue sta in una
-  classe con un punto comune ([memory/piano.md](memory/piano.md)), correggi in quel punto. Nello
-  stesso branch chiudi anche le issue della classe che la stessa modifica corregge, se hanno la
-  stessa label, anche quando vengono più avanti nell'ordine.
+  classe con un punto comune ([memory/piano.md](memory/piano.md)), correggi in quel punto. Se
+  la stessa modifica corregge altre issue della classe con la stessa label, anche più avanti
+  nell'ordine, mettile nel gruppo prima dello step 1. Se lo scopri durante il lavoro, non
+  chiuderle in silenzio: chiedi all'utente.
 - **Confine accanto al bug**: una mutazione realistica della correzione deve far fallire almeno
   una spec. Nella revisione completa 27 mutazioni realistiche passavano la suite: le spec dei
   fix fissavano il caso del bug, non il confine accanto.
@@ -89,10 +97,10 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   bundle exec standardrb
   ```
 
-- **PR** verso `master`, con `Fixes ICH-<n>` e i conteggi delle tre suite. Il merge lo fa
-  l'utente.
+- **PR** verso `master`, con un `Fixes ICH-<n>` per ogni issue, ognuno sulla sua riga, e i
+  conteggi delle tre suite. Il merge lo fa l'utente.
 - **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
-  nella riga dell'issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
+  nella riga di ogni issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
   completa ha la sua riga RC-, e `<ID>` è l'ID RC-. Per un'altra issue aggiungi una riga
   `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file; crea la sezione
   se manca.
@@ -103,11 +111,14 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 ### Chiusura dopo il merge
 
 `5_remove-worktree` esegue questa procedura dopo il merge, per intero e in ordine, senza
-aspettare che l'utente la chieda:
+aspettare che l'utente la chieda. Prima di scrivere, controlla che il checkout principale sia su
+`master`, allineato a `origin/master`, e che i file da toccare non abbiano modifiche. Se una
+condizione manca, non scrivere e non committare: segnala all'utente che la chiusura resta da
+fare.
 
-1. Nella riga dell'issue in `memory/bug.md` scrivi lo stato `corretto`, la PR, il commit di
-   merge e la correzione in breve.
-2. Controlla lo stato dell'issue in Linear: dopo il merge deve essere Done.
+1. Per ogni issue della PR, nella sua riga in `memory/bug.md` scrivi lo stato `corretto`, la
+   PR, il commit di merge e la correzione in breve.
+2. Controlla lo stato di ogni issue in Linear: dopo il merge deve essere Done.
 3. Fai il retain in Hindsight (sezione «Hindsight»).
 4. Se la classe dell'issue resta senza issue aperte, valuta la spec di contratto descritta in
    [memory/piano.md](memory/piano.md).
@@ -124,7 +135,8 @@ quando l'utente chiude la sessione e dopo ogni merge. Scrivilo nel checkout prin
 
 - **Stato**: data, ultimo merge su `master` (PR e commit), issue, branch, worktree e PR in
   corso, ultima suite.
-- **Prossimo passo**: passi numerati, con il comando da proporre all'utente.
+- **Prossimo passo**: passi numerati, con il comando da proporre all'utente. Il primo passo
+  rimanda ai passi 1–4 di «Come riprendere il lavoro».
 - **Decisioni che servono all'utente**: le domande aperte, oppure «Nessuna».
 
 Non scrivere in `handoff.md` la storia del lavoro (è in git, in Linear e in `memory/bug.md`) né
@@ -144,7 +156,8 @@ i fatti durevoli (vanno in `memory/`).
   (vanno in questo file) e i segreti.
 - Bug nuovi, limiti da riprendere e lavoro futuro vanno in Linear (decisione 9 di
   [memory/decisioni.md](memory/decisioni.md)). In [memory/punti-aperti.md](memory/punti-aperti.md)
-  stanno solo i controlli che non sono ancora issue.
+  stanno solo i controlli che non sono ancora issue. Quando un punto diventa issue o si chiude,
+  rimuovi la sua voce.
 
 ## Hindsight
 
@@ -152,8 +165,9 @@ Hindsight è la memoria a lungo termine tra le sessioni: tiene cause radice, app
 trappole che non stanno nel repository. Per il formato completo carica la skill
 `trinity:hindsight`.
 
-- Il bank è `ratacharm`: lo shim MCP lo ricava dal remote `origin`. Usa solo i tool
-  `mcp__hindsight__*`, mai comandi shell.
+- Il bank è `ratacharm`: lo shim MCP lo ricava dal remote `origin`. Usa i tool
+  `mcp__hindsight__*`, non comandi shell. L'unica eccezione è la lettura completa di un periodo
+  con `curl` in GET, descritta nella skill.
 - Recall e retain automatici sono spenti: li chiami tu.
 - **Recall** (`mcp__hindsight__recall`) all'inizio di ogni issue, con una query sul componente
   e sulla classe dell'issue:
@@ -165,10 +179,13 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
 - **Retain** (`mcp__hindsight__retain`) dopo il merge (passo 3 della chiusura): causa radice,
   correzione (file e metodo), decisioni, approcci scartati e trappole delle spec, con l'OS su cui
   li hai osservati.
-  - `context`: inizia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio, per
-    esempio `Claude Code riferisce il proprio lavoro: scroll del Modal di ratacharm`.
+  - `context`: una sola riga, che inizia con `Claude Code riferisce il proprio lavoro:` e nomina
+    il dominio, per esempio `Claude Code riferisce il proprio lavoro: scroll del Modal di
+    ratacharm`.
   - `content`: testo ricco e concreto, in forma attiva, con soggetto `Claude Code`.
-  - `tags`: solo `["claude-code", "repo:ratacharm"]`.
+  - `tags`: `["claude-code", "repo:ratacharm"]`. Aggiungi `branch:<nome>` solo per un fatto
+    valido su un solo branch; per un fatto valido in tutti i progetti usa solo `claude-code`.
+    Nessun altro tag.
 - Non salvare segreti, stato della sessione, output grezzo dei tool o regole già scritte qui.
 - Per una sintesi su lavoro e decisioni passate usa `mcp__hindsight__reflect`.
 - La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non

@@ -359,7 +359,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-MVC-15 | low | Nessuna spec disegna sotto un Ratacharm::Layout un body che risponde solo a draw | `controller_helpers.rb:34` | aperto (ICH-356) |
 | RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto (ICH-399) |
 | RC-NAV-5 | low | Tree.new(nodes: nil) solleva NoMethodError; il Tree di Charming accetta nil | `components/tree.rb:171` | aperto (ICH-391) |
-| RC-NAV-7 | low | Test: nessuna spec clicca una riga di Table o Tree scrollati; un click che ignora l'offset passa tutta la suite | `components/table.rb:133` | aperto (ICH-339) |
+| RC-NAV-7 | low | Test: nessuna spec clicca una riga di Table o Tree scrollati; un click che ignora l'offset passa tutta la suite. Per la List (`list.rb:88`) la suite dell'area passa, e la suite completa ferma la mutazione solo con due spec indirette (`filepicker_spec.rb:252`, `multi_select_list_spec.rb:113`) | `components/table.rb:133` | aperto (ICH-339) |
 | RC-NAV-8 | low | Test: viewport.rb:275 (Span in plain) non è mai eseguita; se la si cancella si ottiene TypeError e la suite passa | `components/viewport.rb:275` | aperto (ICH-400) |
 | RC-NAV-9 | low | Test: i bordi delle colonne nel click sull'header non sono testati; togliere le colonne di spazio passa la suite | `components/table.rb:160` | aperto (ICH-410) |
 | RC-NAV-10 | low | Test: la spec «esaustiva» della Scrollbar copre 3 configurazioni; quattro mutazioni realistiche passano la suite | `components/scrollbar.rb:152` | aperto (ICH-416) |
