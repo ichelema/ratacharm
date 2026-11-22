@@ -97,8 +97,8 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file; crea la sezione
   se manca.
 - **Lingua**: commit, titolo e descrizione della PR in inglese (il progetto Linear ha la label
-  `lang:en`), come il README e i commenti nel codice. Il testo delle issue, `handoff.md`,
-  `memory/` e questo file sono in italiano.
+  `git:en`), come il README e i commenti nel codice. Il testo delle issue (label `lang:it`),
+  `handoff.md`, `memory/` e questo file sono in italiano.
 
 ### Chiusura dopo il merge
 
