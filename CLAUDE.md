@@ -60,8 +60,8 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 - **Scelta**: prendi la prima issue aperta nell'ordine del titolo (`[001]`…`[104]`), con le
   eccezioni di [memory/piano.md](memory/piano.md). Le issue che la bloccano devono essere già in
   `master`.
-- **Inizio**: leggi l'issue in Linear e la sua sezione in `REPORT_REVIEW.md`. Poi fai il recall
-  in Hindsight sul componente e sulla classe dell'issue.
+- **Inizio**: leggi l'issue in Linear e, se viene dalla revisione completa, la sua sezione in
+  `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e sulla classe dell'issue.
 - **Branch**: `<prefisso>/ICH-<n>-<modello>`. `1_create-worktree` ricava il prefisso dalla
   label: `Bug` → `bug`, `Improvement` e `Refactor` → `improvments`. Con `Documentation` o
   `Performance` chiede il prefisso.
@@ -89,9 +89,13 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   bundle exec standardrb
   ```
 
-- **PR** verso `master`, con `Fixes ICH-<n>` e i conteggi delle tre suite. Nel branch scrivi il
-  numero della PR nella riga RC- dell'issue in `memory/bug.md` (commit
-  `docs: record PR #<pr> for <RC-ID>`). Il merge lo fa l'utente.
+- **PR** verso `master`, con `Fixes ICH-<n>` e i conteggi delle tre suite. Il merge lo fa
+  l'utente.
+- **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
+  nella riga dell'issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
+  completa ha la sua riga RC-, e `<ID>` è l'ID RC-. Per un'altra issue aggiungi una riga
+  `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file; crea la sezione
+  se manca.
 - **Lingua**: commit, titolo e descrizione della PR in inglese (il progetto Linear ha la label
   `lang:en`), come il README e i commenti nel codice. Il testo delle issue, `handoff.md`,
   `memory/` e questo file sono in italiano.
@@ -101,7 +105,7 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 `5_remove-worktree` esegue questa procedura dopo il merge, per intero e in ordine, senza
 aspettare che l'utente la chieda:
 
-1. Nella riga RC- dell'issue in `memory/bug.md` scrivi lo stato `corretto`, la PR, il commit di
+1. Nella riga dell'issue in `memory/bug.md` scrivi lo stato `corretto`, la PR, il commit di
    merge e la correzione in breve.
 2. Controlla lo stato dell'issue in Linear: dopo il merge deve essere Done.
 3. Fai il retain in Hindsight (sezione «Hindsight»).
@@ -110,7 +114,7 @@ aspettare che l'utente la chieda:
 5. Se la fase è chiusa, aggiorna «Avanzamento» in [memory/piano.md](memory/piano.md).
 6. Riscrivi [handoff.md](handoff.md) con il prossimo passo (sezione «Come scrivere handoff.md»).
 7. Committa su `master` i file cambiati, aggiunti per nome
-   (`docs: record PR #<pr> merge for <RC-ID>, next issue ICH-<m>`), e fai il push.
+   (`docs: record PR #<pr> merge for <ID>, next issue ICH-<m>`), e fai il push.
 
 ### Come scrivere handoff.md
 

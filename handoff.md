@@ -15,24 +15,28 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 ## Prossimo passo
 
 1. Esegui «Come riprendere il lavoro» di [CLAUDE.md](CLAUDE.md).
-2. Chiedi all'utente la decisione su ICH-209 (sezione sotto). Se sceglie di farla subito, il
-   comando è `/trinity:workflow:1_create-worktree master ICH-209 opus` (branch
-   `bug/ICH-209-opus`).
-3. Altrimenti la prossima issue è **ICH-339** («[026] Testare il click su una riga di Table,
-   Tree e List scrollati»): RC-NAV-7, low, label `Improvement`, nessun blocco, solo spec.
-   Nessuna spec clicca una riga di Table, Tree e List scrollati, quindi un click che ignora
-   l'offset (`table.rb:133`, `tree.rb:109`, `list.rb:88`) passa la suite.
+2. La prossima issue è **ICH-209** («Rifiutare in generate screen i nomi il cui codice generato
+   fallisce», label `Bug`, low, nessuna milestone). Il piano la metteva in F2, che si è chiusa
+   senza di lei: l'utente ha scelto di farla prima di ICH-339. Il piano la legava al controllo
+   dei nomi di `screen_generator.rb`.
+3. ICH-209 non viene dalla revisione completa: non ha una riga RC- né una sezione in
+   `REPORT_REVIEW.md`. In `memory/bug.md` GEN-08 e RC-GEN-11 trattano già nomi rifiutati da
+   `generate screen`. La sua riga va nella sezione «Altre issue» di `memory/bug.md` (regola
+   «Riga in `memory/bug.md`» di [CLAUDE.md](CLAUDE.md)).
 4. Proponi all'utente il comando qui sotto e fermati: lo lancia lui. Il branch sarà
-   `improvments/ICH-339-opus`.
+   `bug/ICH-209-opus`.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-339 opus
+   /trinity:workflow:1_create-worktree master ICH-209 opus
    ```
 
-5. Dopo ICH-339 continua con ICH-340…ICH-343, nell'ordine di [memory/piano.md](memory/piano.md).
+5. Dopo ICH-209 la prossima è **ICH-339** («[026] Testare il click su una riga di Table, Tree e
+   List scrollati»): RC-NAV-7, label `Improvement`, low, nessun blocco, solo spec. Nessuna spec
+   clicca una riga di Table, Tree e List scrollati, quindi un click che ignora l'offset
+   (`table.rb:133`, `tree.rb:109`, `list.rb:88`) passa la suite. Il comando è
+   `/trinity:workflow:1_create-worktree master ICH-339 opus` (branch `improvments/ICH-339-opus`).
+6. Poi continua con ICH-340…ICH-343, nell'ordine di [memory/piano.md](memory/piano.md).
 
 ## Decisioni che servono all'utente
 
-- **ICH-209** («Rifiutare in generate screen i nomi il cui codice generato fallisce», Bug, low)
-  è ancora in Backlog. Il piano la metteva in F2, tra ICH-330 e ICH-331, ma F2 si è chiusa
-  senza di lei. Va fatta prima di ICH-339 o spostata più avanti nell'ordine?
+Nessuna.
