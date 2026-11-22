@@ -108,6 +108,17 @@ RSpec.describe Ratacharm::Components::Modal do
       files.handle_key(key_event("n"))
       expect(shown(files).first).to eq("file 1")
     end
+
+    it "keeps the last rows in view when a live message shrinks while scrolled to the end" do
+      count = 12
+      live = described_class.new(message: -> { (1..count).map { |n| "file #{n}" }.join("\n") })
+      shown(live)
+      live.handle_key(key_event("end"))
+      expect(shown(live).first).to eq("file 9")
+
+      count = 5
+      expect(shown(live)).to eq(["file 2", "file 3", "file 4", "file 5"])
+    end
   end
 
   describe "mouse (screen coordinates, as an overlay)" do
@@ -117,10 +128,14 @@ RSpec.describe Ratacharm::Components::Modal do
       expect(modal.handle_mouse(mouse_event(0, motion: true))).to be_nil
       expect(modal.handle_mouse(mouse_event(3, release: true))).to be_nil
 
+      # From mid-message, so a wheel turned the wrong way cannot hide behind the clamp at the top.
       shown(files)
-      2.times { expect(files.handle_mouse(mouse_event(65))).to eq(result.handled) }
-      files.handle_mouse(mouse_event(64))
-      expect(shown(files).first).to eq("file 2")
+      4.times { files.handle_key(key_event("down")) }
+      expect(shown(files).first).to eq("file 5")
+      expect(files.handle_mouse(mouse_event(65))).to eq(result.handled) # scroll_down
+      expect(shown(files).first).to eq("file 6")
+      2.times { expect(files.handle_mouse(mouse_event(64))).to eq(result.handled) } # scroll_up
+      expect(shown(files).first).to eq("file 4")
     end
   end
 
@@ -184,6 +199,21 @@ RSpec.describe Ratacharm::Components::Modal do
       expect(screen.join("\n")).to include("one").and include("y confirms").and not_include("two")
       fixed.handle_key(key_event("end"))
       expect(screen_text(fixed, width: 50, height: 12)).to include("three").and not_include("one")
+    end
+
+    it "gives a 6-row box no padding, keeping the gap above the help" do
+      six = described_class.new(message: "one\ntwo", height: 6)
+
+      expect(rows(screen_text(six, width: 50, height: 8))).to eq([
+        "",
+        "   ╭Confirm───────────────────────────────────╮",
+        "   │                    one                   │",
+        "   │                    two                   │",
+        "   │                                          │",
+        "   │        y confirms · n/esc cancels        │",
+        "   ╰──────────────────────────────────────────╯",
+        ""
+      ])
     end
 
     it "shows any message via to_s, live callables included" do
