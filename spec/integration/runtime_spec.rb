@@ -356,6 +356,10 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
       end
 
       it "runs no action and keeps the error screen until a key" do
+        # run_app's trailing ctrl+c raises the error only if the error screen is still up.
+        expect { run_app(RuntimeSpecApps::ErrorResize::Application.new, keystroke("x"), resize(80, 6), width: 40, height: 6) }
+          .to raise_error(RuntimeError, /kaboom/)
+
         frames = run_app(app, keystroke("x"), resize(80, 6), keystroke("z"), width: 40, height: 6)
 
         expect(frames.size).to eq(3)
