@@ -370,7 +370,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-NAV-15 | low | Test: un nodo del Tree con children: [] non è testato; trattarlo come ramo passa la suite | `components/tree.rb:181` | aperto (ICH-390) |
 | RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto (ICH-409) |
 | RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto (ICH-408) |
-| RC-OVL-7 | low | Modal: tre mutazioni realistiche passano la suite dell'area (direzione della rotella, clamp dello scroll nel draw, confine del padding) | `components/modal.rb:65` | aperto (ICH-336) |
+| RC-OVL-7 | low | Modal: tre mutazioni realistiche passano la suite dell'area (direzione della rotella, clamp dello scroll nel draw, confine del padding) | `components/modal.rb:65` | corretto (ICH-336, PR #20, `7d5f2e9`): solo spec in `modal_spec.rb`; la rotella parte da metà messaggio, un messaggio callable si accorcia dopo «end», un box con `height: 6` è confrontato riga per riga. Ogni mutazione fa fallire la sua spec |
 | RC-OVL-8 | low | Calendar: nessuna spec copre il limite della colonna (weekday > 6) | `components/calendar.rb:129` | aperto (ICH-414) |
 | RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto (ICH-389) |
 | RC-VIS-4 | low | Progressbar: il gradient ignora Charming::UI::ColorSupport.level e manda sempre colori a 24 bit | `components/progressbar.rb:83` | aperto (ICH-403) |

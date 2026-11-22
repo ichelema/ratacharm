@@ -26,8 +26,9 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       in [REPORT_REVIEW.md](REPORT_REVIEW.md)
 - [x] F1 chiusa (ICH-314…ICH-324, PR #4…#11). F2 chiusa (ICH-325…ICH-332, PR #12…#16; la
       PR #14 ha chiuso anche ICH-383 e ICH-384 della F7)
-- [ ] F3 in corso: ICH-333 (PR #17), ICH-334 (PR #18) e ICH-335 (PR #19) chiuse
-- Suite al 2026-11-22: 1085 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
+- [ ] F3 in corso: ICH-333 (PR #17), ICH-334 (PR #18), ICH-335 (PR #19) e ICH-336 (PR #20)
+      chiuse
+- Suite al 2026-11-22: 1087 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
 
 ## Stato del codice
 
@@ -39,15 +40,14 @@ Linear e nella sua riga RC- di `memory/bug.md`: vedi "Come riprendere il lavoro"
 
 Correggere le issue ICH-336…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
 La fase F2 è chiusa: ICH-325…ICH-332 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
-chiuse con la PR #14). Nella fase F3 sono chiuse ICH-333 (PR #17), ICH-334 (PR #18) e
-ICH-335 (PR #19, che ha chiuso anche ICH-585, nata dal suo verify). La prossima è ICH-336
-(RC-OVL-7, low, label `Improvement`, solo spec): tre mutazioni del Modal passano la suite,
-cioè la rotella invertita (`modal.rb:65`), il clamp di `@scroll` tolto dal draw
-(`modal.rb:87`) e `rect.height > CHROME` cambiato in `>=` (`modal.rb:77`). Ogni spec nuova
-passa sul codice attuale e fallisce con la sua mutazione (passo 4). Branch da
-`/trinity:workflow:1_create-worktree master ICH-336 opus` (prefisso `improvments`). Dopo
-viene ICH-337 (RC-DEP-2, medium, label `Bug`), che cambia lo stesso draw (`modal.rb:91`):
-ha un'altra label, quindi va in un branch a parte dopo il merge di ICH-336. Nella
+chiuse con la PR #14). Nella fase F3 sono chiuse ICH-333 (PR #17), ICH-334 (PR #18),
+ICH-335 (PR #19, che ha chiuso anche ICH-585, nata dal suo verify) e ICH-336 (PR #20, solo
+spec del Modal). La prossima è ICH-337 (RC-DEP-2, medium, label `Bug`): il Modal passa a
+ratatui uno scroll senza limite u16 (`modal.rb:91`), e con un messaggio oltre ~65535 righe
+ogni draw solleva RangeError. Sta nella classe "Numeri fuori dal dominio di ratatui"
+(`ClippedFrame#safe`). Le spec di ICH-336 fissano lo stesso draw: la rotella da metà
+messaggio, il clamp di `@scroll` nel draw e il box con `height: 6` devono restare verdi.
+Branch da `/trinity:workflow:1_create-worktree master ICH-337 opus` (prefisso `bug`). Nella
 classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
 (un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
 controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
