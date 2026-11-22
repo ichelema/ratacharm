@@ -1,0 +1,144 @@
+# Piano di lavoro
+
+Obiettivo del progetto e piano della revisione completa del 2026-11-06 (ICH-314…ICH-417). Lo
+stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il prossimo passo è in
+[handoff.md](../handoff.md).
+
+## Obiettivo (richiesta dell'utente, 2026-10-25)
+
+1. Integrazione completa con RatatuiRuby: tutti i widget, con un componente interattivo dove
+   l'interazione ha senso.
+2. Integrazione perfetta con Charming: un equivalente di ogni componente Charming, runtime,
+   temi, generatori.
+3. Correggere i bug dei widget esistenti e i bug evidenti incontrati lungo il lavoro, anche
+   fuori dai widget. I bug di charming si correggono dentro ratacharm.
+4. README aggiornato e suite di test completa.
+
+**Criterio di fine:** tutti i widget integrati e funzionanti, suite di test completa e verde.
+
+## Avanzamento
+
+Aggiorna questa sezione quando una fase si chiude.
+
+- Fondamenta, generatori, 44 componenti, audit e fix fino al 2026-11-06: storia in `git log`,
+  cause ed esiti in [bug.md](bug.md).
+- Revisione completa (2026-11-06): 104 finding, issue ICH-314…ICH-417. Report e analisi in
+  [REPORT_REVIEW.md](../REPORT_REVIEW.md).
+- F1 chiusa: ICH-314…ICH-324, PR #4…#11.
+- F2 chiusa: ICH-325…ICH-332, PR #12…#16. La PR #14 ha chiuso anche ICH-383 e ICH-384 della F7.
+- F3 in corso.
+
+## Le issue in Linear
+
+Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm.
+
+- La gravità è la priorità: critical = Urgent, high = High, medium = Medium, low = Low.
+- L'effort è la stima in taglie (XS…XL).
+- L'ordine è il numero nel titolo (`[001]`…`[104]`). La fase è la milestone (F1…F9).
+- I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417 l'ultima.
+- Le relazioni "blocks" di Linear indicano le dipendenze.
+- Ogni issue rimanda alla sua riga RC- di [bug.md](bug.md) e alla sua sezione di
+  [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario, prova e correzione proposta.
+
+## Fasi
+
+| Fase | Issue | Obiettivo |
+|---|---|---|
+| F1 — Critical, high e harness di test | ICH-314…ICH-324 (11) | L'app esce e salva la sessione quando il terminale si chiude, i quattro high sono chiusi, e `run_app`, `key_event` e `type` si comportano come il terminale vero: ogni correzione successiva parte da una spec rossa affidabile. |
+| F2 — Generatori, CLI e gemspec | ICH-325…ICH-332 (8) | I generatori rifiutano ACTION e nomi che scrivono fuori dall'app o producono codice che non carica; il gemspec accetta solo charming 0.4.x finché ratacharm usa interni privati di Charming. |
+| F3 — Panic e aree visibili | ICH-333…ICH-343 (11) | Niente panic, RangeError o draw senza fine con valori estremi. Componenti e bersagli del mouse usano l'area davvero disegnata, anche dopo un resize durante l'ErrorScreen. |
+| F4 — Testo ANSI e UTF-8 | ICH-344…ICH-355 (12) | Ansi riconosce gli SGR truecolor incompleti, il colore della sottolineatura e gli escape non CSI; `Ansi.utf8` converte anche ISO-8859-1, Windows-1252 e Shift_JIS. |
+| F5 — Controller, focus e input | ICH-356…ICH-371 (16) | Slot e assign con qualsiasi nome non rompono draw, View e palette di Shell. Select, Autocomplete, TextInput e Toast scelgono, scorrono e restituiscono il focus come documentato. |
+| F6 — Terminale reale e runtime | ICH-372…ICH-379 (8) | Sul terminale vero la shell torna normale se l'avvio fallisce, il mouse riporta solo i movimenti richiesti e lo schermo si ridisegna dopo resize e SIGCONT. |
+| F7 — Generatori ed esempi: difetti low | ICH-380…ICH-387 (8) | L'app generata parte anche installata come gem, i generatori scrivono solo nella radice di un'app, ed esempi e layout generato fanno ciò che promette il README. |
+| F8 — Componenti: difetti low | ICH-388…ICH-409 (22) | I componenti non sollevano su testo che non è una String o su `nodes: nil`, e trattano stili, tab, escape e numeri come dicono la loro documentazione e Charming. |
+| F9 — Spec mancanti e rischi futuri | ICH-410…ICH-417 (8) | Le spec fermano le mutazioni che oggi passano in Table, Tabs, MultiSelectList, Calendar, Image e Scrollbar; `Result.changed` resta sicuro con un futuro `on_change` di Charming. |
+
+## Vincoli sull'ordine
+
+- ICH-325 limita il gemspec a charming 0.4.x. Il vincolo si alza solo dopo la suite sulla
+  nuova minor e dopo ICH-417. Il checkout Windows della PR #26 di Charming resta 0.4.x.
+- ICH-376 e ICH-387 hanno solo la prova dell'agente: riproducile prima di correggerle. Se non
+  si riproducono, chiudile senza fermare la fase.
+- Una spec che copre codice già corretto viene subito prima della correzione che tocca quel
+  codice.
+- ICH-364 e ICH-369 vengono prima di ICH-370; ICH-373 e ICH-375 prima di ICH-376.
+- Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
+
+## Issue fuori dalla revisione, dentro l'ordine
+
+Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
+
+- ICH-209: in F2, tra ICH-330 e ICH-331: stesso controllo dei nomi di `screen_generator.rb`.
+  F2 si è chiusa senza ICH-209: il 2026-11-22 l'issue è ancora in Backlog.
+- ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
+- ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
+  di ICH-338 e ICH-372.
+- ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
+- ICH-207: in F8, dopo ICH-391: il flatten nuovo tiene `Array(nodes)` e il caso
+  `children: []` di ICH-390.
+- ICH-208: in F8, dopo ICH-401: stessa misura delle righe del Viewport, protetta da ICH-400.
+- ICH-201: in F8, dopo ICH-406: stessa `chart.rb`; la soglia dei limiti estremi c'è già da
+  ICH-335.
+- ICH-205: in F8, dopo ICH-408: stesso Block con figlio View.
+- ICH-204: in F8, in fondo alla fase: usa l'`Ansi.text` di ICH-345 e ICH-347, la scelta di
+  ICH-407 sugli SGR e il Toast di ICH-409.
+- ICH-200 e poi ICH-206: in F9, dopo ICH-410 e ICH-411, le cui spec fissano colonne e
+  ordinamento della Table.
+- ICH-203: in F9, dopo ICH-412 (e dopo ICH-393 e ICH-409, che toccano Select e i tab).
+
+## Issue nate durante il lavoro
+
+- ICH-553 (da ICH-324, low): lo spazio indivisibile scritto con AltGr su Windows resta un chord.
+- ICH-563 (dalla review di ICH-326, low): `generate controller` accetta un'ACTION con il nome
+  di un metodo del controller, come `initialize`.
+- ICH-574 e ICH-575 (dalla PR #15, medium, classe "Validazione dei generatori", con ICH-381):
+  un namespace esplicito è rifiutato da screen, view e controller; screen e controller non
+  confrontano `NOMEState` e `NOMEController` con i file dell'app.
+- ICH-583 (dal verify di ICH-335, low): un resize subito dopo il primo frame non ridisegna fino
+  al primo input, e quel click usa la geometria vecchia.
+- ICH-584 (dal verify di ICH-335, medium, classe "Numeri fuori dal dominio di ratatui"): un
+  `Widgets::Canvas` grezzo con limiti enormi blocca ancora l'app. Il punto è
+  `ClippedFrame#safe`, lo stesso del BarChart grezzo (punto 11 di
+  [punti-aperti.md](punti-aperti.md)).
+- ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
+  crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
+  ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
+  arriva input.
+
+## Classi con un punto comune
+
+Una modifica nel punto comune chiude più issue della classe.
+
+| Classe | Punto comune | Chiude | A parte |
+|---|---|---|---|
+| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
+| `run_app` diverso dal percorso reale | Backend e Runtime di test in `lib/ratacharm/test_helper.rb:86` | ICH-317, ICH-318, ICH-319, ICH-320 | ICH-322, ICH-323 (riuso di `Backend#key_event`); ICH-321 (spec) |
+| Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:70`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
+| Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:39`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
+| Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
+| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
+| Area disegnata ≠ area del mouse | un helper unico, dalla regola di `Component::NonNegativeArea` (`lib/ratacharm/component.rb:27`) | ICH-341, ICH-342, ICH-343 | ICH-369, ICH-370 (tendina aperta) |
+| Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
+| Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
+
+Quando una classe resta senza issue aperte, valuta una spec di contratto che la provi su tutti i
+componenti, come `spec/components/contract_spec.rb` per le aree vuote. Finora è l'unico mezzo
+che ha fermato una classe intera.
+
+## Perché 104 finding (sintesi)
+
+L'analisi completa è in [REPORT_REVIEW.md](../REPORT_REVIEW.md), sezione "Perché 104 finding".
+
+- 104 conta i sintomi, non i problemi gravi. Nell'uso normale solo 3 finding fanno uscire o
+  bloccare l'app: ICH-314 (terminale chiuso), ICH-315 (uscita da Shell) e ICH-334 (Gauge
+  annidato). 16 finding toccano l'utente nell'uso normale.
+- 31 finding non sono difetti visibili oggi: 27 spec mancanti, 2 codici morti e 2 rischi
+  futuri. Unendo i quasi duplicati, i difetti distinti sono 84. 87 finding hanno effort XS o
+  S.
+- 14 classi di causa coprono 95 finding. ratacharm traduce a mano lo stesso confine tra
+  Charming e RatatuiRuby in 44 componenti. Le correzioni precedenti hanno chiuso casi, non
+  classi: il testo non UTF-8 ha avuto tre ondate (ICH-199, ICH-212, ICH-228), e qui tornano
+  altri 9 casi.
+- La suite esegue il 99,84% delle righe, ma 27 mutazioni realistiche la passano: la spec che
+  fallisce sul codice vecchio fissa il caso del bug, non il confine accanto.

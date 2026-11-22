@@ -267,7 +267,7 @@ medium a low (rischio futuro). Scenari, prove e correzioni proposte:
 `$R/...` e `review/result.json` stanno
 nello scratchpad della sessione `3d0dfa1f` e possono non esistere più. Ogni riga ha una issue
 nel progetto Linear Ratacharm (ICH-314…ICH-417), con gravità, effort, ordine e fase: l'ordine
-di lavoro è in [handoff.md](../handoff.md), sezione "Come riprendere il lavoro".
+di lavoro è in [piano.md](piano.md).
 
 Nessun difetto in: escape presi dai dati che arrivano al terminale (ratatui toglie C0 e C1
 dalle celle, Ansi toglie gli OSC); ripristino del terminale all'uscita, con i segnali e dopo

@@ -62,8 +62,8 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     conteggio si confonde con `coalesce_input` e con gli eventi che il Backend scarta.
 11. **2026-11-20 — ICH-322 e ICH-323 in una sola PR** (scelta dell'utente). Le due issue hanno
     label diverse, ma l'utente ha voluto un solo branch `improvments` e una sola PR (#10). È
-    un'eccezione alla regola del passo 3 di [handoff.md](../handoff.md), che mette più issue
-    nello stesso branch solo con la stessa label.
+    un'eccezione alla regola di [CLAUDE.md](../CLAUDE.md) («Workflow di un'issue»), che mette
+    più issue nello stesso branch solo con la stessa label.
 12. **2026-11-20 — AltGr su Windows: le cifre restano chord** (scelta dell'utente, presa due
     volte, ICH-324). crossterm manda lo stesso evento per AltGr e per un vero ctrl+alt
     (`get_char_for_key` in `parse.rs`), quindi ratacharm non li distingue: su Windows
@@ -74,3 +74,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
 13. **2026-11-21 — `ratacharm new` rifiuta `yaml` e `socket`** (scelta dell'utente, ICH-332).
     Un'app con uno di questi nomi parte, ma il suo `lib/NOME.rb` nasconde la libreria a
     `require`. Il rifiuto vale anche con `--force`.
+14. **2026-11-22 — Tre documenti di sessione, un ruolo ciascuno** (scelta dell'utente).
+    `handoff.md` dice solo cosa fare nella prossima sessione. `memory/` tiene i fatti durevoli,
+    con l'indice in [indice.md](indice.md). `CLAUDE.md` tiene le regole di comportamento:
+    struttura delle cartelle, ripresa del lavoro, workflow, uso della memoria e di Hindsight.
+    Motivo: `handoff.md` era diventato il registro di tutto il lavoro, e la sessione successiva
+    doveva cercarci il prossimo passo. I tre documenti sono in italiano (decisione 5).

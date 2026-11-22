@@ -101,7 +101,7 @@ manca, ogni finding chiede la sua correzione. Alcuni finding stanno in due class
   riproducibili su questo host. ENV-4, ENV-5 ed ENV-6 hanno solo la prova dell'agente.
 
 Ne segue un modo di lavorare: correggere ogni classe nel suo punto comune. L'ordine di
-[handoff.md](handoff.md) segue già queste classi: F1 tocca `run_app`, F2 i generatori, F3
+[memory/piano.md](memory/piano.md) segue già queste classi: F1 tocca `run_app`, F2 i generatori, F3
 numeri e aree, F4 il testo.
 
 ### Metodo

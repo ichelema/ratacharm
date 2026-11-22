@@ -70,3 +70,12 @@ la ricetta della skill li ricostruisce.
 
 Il test helper di RatatuiRuby dipende da minitest (`stub`): con RSpec si chiamano
 direttamente le funzioni sopra.
+
+## Spec per un panic o un draw senza fine
+
+- Un panic di ratatui è un `fatal` che ferma tutto rspec. Se sul codice vecchio la spec manda
+  ratatui in panic, disegna in un processo figlio con timeout, come `renderer_spec` e
+  `bar_chart_spec`: `Open3.popen2e(RbConfig.ruby, "-I", <lib>, "-e", script)` e
+  `Process.kill(:KILL, child.pid) unless child.join(30)`.
+- Se il draw non torna (ICH-335), controlla prima il widget su un frame finto e solo dopo
+  `screen_text`.
