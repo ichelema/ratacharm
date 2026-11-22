@@ -41,8 +41,10 @@ module Ratacharm
     #     draw ShowView.new(files: files, bar: bar) # panes: files, and bar 1 column wide
     #   end
     #
-    # A view drawing plain text needs no sync: it reads the offset itself,
-    # RatatuiRuby::Widgets::Paragraph.new(text: log, scroll: [bar.position, 0]).
+    # A view drawing plain text needs no sync: it reads the offset itself and
+    # passes only the rows in view (ratatui's Paragraph scroll is a u16, which
+    # a long log outgrows),
+    # RatatuiRuby::Widgets::Paragraph.new(text: log_lines[bar.position, area.height].join("\n")).
     class Scrollbar < Component
       PAGE = 10
       KEYS = {vertical: [%i[up k], %i[down j]], horizontal: [%i[left h], %i[right l]]}.freeze

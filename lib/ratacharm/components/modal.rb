@@ -25,6 +25,7 @@ module Ratacharm
     class Modal < Component
       # Box rows around the message: borders, blank rows above and below, the gap and the help line.
       CHROME = 6
+      MAX_SCROLL = 65_535 # u16::MAX, ratatui's Paragraph scroll
 
       def initialize(message:, title: "Confirm", help: "y confirms · n/esc cancels",
         width: 44, height: nil, **assigns)
@@ -83,7 +84,10 @@ module Ratacharm
         reserved = (inner.height - 1).clamp(0, 2) # the help line, then the gap above it
         body = RatatuiRuby::Layout::Rect.new(x: inner.x, y: inner.y, width: inner.width, height: inner.height - reserved)
         @page = [body.height, 1].max
-        @max_scroll = [lines - body.height, 0].max
+        # ponytail: ratatui takes the scroll as a u16, so the rows past 65_535 plus the body's
+        # height are out of reach; showing them means cutting the visible rows in Ruby, redoing
+        # ratatui's centered word wrap line by line.
+        @max_scroll = (lines - body.height).clamp(0, MAX_SCROLL)
         @scroll = @scroll.clamp(0, @max_scroll)
 
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, rect)
