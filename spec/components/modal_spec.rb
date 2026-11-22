@@ -64,6 +64,27 @@ module ModalSpec
   class Application < Charming::Application
     routes { root "home#show" }
   end
+
+  # A Modal open from boot on a message taller than ratatui's u16 scroll.
+  module Huge
+    MESSAGE = (1..70_000).map { |n| "file #{n}" }.join("\n").freeze
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      slot(:confirm) { Ratacharm::Components::Modal.new(message: MESSAGE) }
+
+      def show
+        focus.push_scope([:confirm], origin: :modal) unless @open
+        @open = true
+        draw confirm
+      end
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Components::Modal do
@@ -118,6 +139,22 @@ RSpec.describe Ratacharm::Components::Modal do
 
       count = 5
       expect(shown(live)).to eq(["file 2", "file 3", "file 4", "file 5"])
+    end
+
+    # ratatui takes a Paragraph's scroll as a u16: past 65_535 every draw raised RangeError.
+    it "stops a message past 65_535 rows at ratatui's scroll limit, and scrolls back from there" do
+      huge = described_class.new(message: ModalSpec::Huge::MESSAGE)
+      shown(huge)
+      huge.handle_key(key_event("end"))
+
+      screen = rows(screen_text(huge, width: 50, height: 10))
+      expect(screen[-3]).to include("y confirms")
+      expect(screen.last).to start_with("   ╰")
+      expect(shown(huge)).to eq(["file 65536", "file 65537", "file 65538", "file 65539"])
+      {"up" => "file 65535", "down" => "file 65536", "page_up" => "file 65532", "page_down" => "file 65536"}.each do |key, first|
+        expect(huge.handle_key(key_event(key))).to eq(result.handled)
+        expect(shown(huge).first).to eq(first)
+      end
     end
   end
 
@@ -279,6 +316,14 @@ RSpec.describe Ratacharm::Components::Modal do
       expect(frames.length).to eq(4)
       expect(frames[2]).to include("Reset 0?")
       expect(frames.last).to include("log: keep").and not_include("Reset 0?")
+    end
+
+    it "scrolls to the end of a message past 65_535 rows without Charming's ErrorScreen" do
+      frames = run_app(ModalSpec::Huge::Application.new, keystroke("end"), keystroke("up"), width: 50, height: 10)
+
+      expect(frames.join).not_to match(/Error|press any key to continue/)
+      expect(frames[1]).to include("file 65536").and include("y confirms")
+      expect(frames.last).to include("file 65535")
     end
   end
 end
