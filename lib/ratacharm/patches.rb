@@ -83,6 +83,25 @@ module Ratacharm
 
     Charming::Runtime.prepend(SafeRender)
 
+    # charming's error mode drops every event but keys, resizes included: once a
+    # key dismissed the error screen, the action ran at the old screen size and
+    # ControllerHelpers registered the panes there, so clicks hit the wrong
+    # component until the next resize. A resize now updates the screen, without
+    # running an action.
+    module ErrorModeResize
+      private
+
+      def process_error_event(event)
+        if event.is_a?(Charming::Events::ResizeEvent)
+          @screen = Charming::Screen.new(width: event.width, height: event.height)
+          @controller&.update_screen(@screen)
+        end
+        super
+      end
+    end
+
+    Charming::Runtime.prepend(ErrorModeResize)
+
     # Not a charming bug: RatatuiRuby lends its terminal out while a frame draws,
     # so a SIGTSTP trapped inside a view's draw restored nothing and STOP left the
     # shell raw on the alt screen; on SIGCONT the old terminal came back unpainted.

@@ -101,6 +101,48 @@ module RuntimeSpecApps
     end
   end
 
+  # [LEFT] and [RIGHT] side by side, each on half the screen; "x" raises.
+  module ErrorResize
+    class ShowView < Ratacharm::View
+      def panes(area)
+        half = area.width / 2
+        {left: Rect.new(x: 0, y: 0, width: half, height: 1),
+         right: Rect.new(x: half, y: 0, width: area.width - half, height: 1)}
+      end
+
+      def draw(frame, area)
+        left.draw(frame, panes(area)[:left])
+        right.draw(frame, panes(area)[:right])
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "shows=#{shows} pressed=#{pressed}"), Rect.new(x: 0, y: 1, width: area.width, height: 1))
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "x", :explode
+      on_select :left, :press_left
+      on_select :right, :press_right
+      slot(:left) { Ratacharm::Components::Button.new(label: "[LEFT]") }
+      slot(:right) { Ratacharm::Components::Button.new(label: "[RIGHT]") }
+
+      def show
+        @shows = @shows.to_i + 1
+        draw ShowView.new(left: left, right: right, shows: @shows, pressed: @pressed.inspect)
+      end
+
+      def explode = raise("kaboom")
+
+      def press_left(_ = nil) = (@pressed = "LEFT") && show
+
+      def press_right(_ = nil) = (@pressed = "RIGHT") && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
   # No routes at all: Charming's built-in welcome screen.
   module Welcome
     class Application < Charming::Application
@@ -294,6 +336,32 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
       expect(frames.size).to eq(2)
       expect(frames).to all(include("draw failed"))
+    end
+
+    describe "and a resize" do
+      let(:app) { RuntimeSpecApps::ErrorResize::Application.new }
+
+      it "sends clicks to the panes at the new size once a key dismisses it (wider)" do
+        right = run_app(app, keystroke("x"), resize(80, 6), keystroke("z"), click(60, 0), width: 40, height: 6)
+        left = run_app(RuntimeSpecApps::ErrorResize::Application.new, keystroke("x"), resize(80, 6), keystroke("z"), click(30, 0), width: 40, height: 6)
+
+        expect(right.last).to include('pressed="RIGHT"')
+        expect(left.last).to include('pressed="LEFT"')
+      end
+
+      it "sends clicks to the panes at the new size once a key dismisses it (narrower)" do
+        frames = run_app(app, keystroke("x"), resize(40, 6), keystroke("z"), click(25, 0), width: 80, height: 6)
+
+        expect(frames.last).to include('pressed="RIGHT"')
+      end
+
+      it "runs no action and keeps the error screen until a key" do
+        frames = run_app(app, keystroke("x"), resize(80, 6), keystroke("z"), width: 40, height: 6)
+
+        expect(frames.size).to eq(3)
+        expect(frames[1]).to include("kaboom")
+        expect(frames[2]).to include("shows=2").and not_include("kaboom")
+      end
     end
   end
 
