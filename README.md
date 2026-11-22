@@ -508,6 +508,9 @@ Charming already has the fix:
   ring raised `NoMethodError` on every key);
 - an error raised while a Ratacharm view draws shows Charming's error screen
   instead of killing the app;
+- a resize while the error screen shows updates the screen size, so once a key
+  dismisses the error the panes and the mouse use the new size (Charming dropped
+  the resize and clicks hit the wrong component);
 - a SIGTSTP that arrives while a frame draws suspends the app as soon as the
   frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell
   stayed in raw mode on the alternate screen and `fg` showed a blank screen);
