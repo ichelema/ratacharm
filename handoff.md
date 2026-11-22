@@ -26,9 +26,9 @@ Issue: si tracciano nel progetto Linear **Ratacharm** (creato dall'utente il 202
       in [REPORT_REVIEW.md](REPORT_REVIEW.md)
 - [x] F1 chiusa (ICH-314…ICH-324, PR #4…#11). F2 chiusa (ICH-325…ICH-332, PR #12…#16; la
       PR #14 ha chiuso anche ICH-383 e ICH-384 della F7)
-- [ ] F3 in corso: ICH-333 (PR #17), ICH-334 (PR #18), ICH-335 (PR #19), ICH-336 (PR #20)
-      e ICH-337 (PR #21) chiuse
-- Suite al 2026-11-22: 1089 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
+- [ ] F3 in corso: ICH-333 (PR #17), ICH-334 (PR #18), ICH-335 (PR #19), ICH-336 (PR #20),
+      ICH-337 (PR #21) e ICH-338 (PR #22) chiuse
+- Suite al 2026-11-22: 1092 esempi, 0 fallimenti nelle tre configurazioni; standardrb pulito
 
 ## Stato del codice
 
@@ -38,17 +38,18 @@ Linear e nella sua riga RC- di `memory/bug.md`: vedi "Come riprendere il lavoro"
 
 ## Prossimo passo
 
-Correggere le issue ICH-338…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
+Correggere le issue ICH-339…ICH-417 nell'ordine della sezione "Come riprendere il lavoro".
 La fase F2 è chiusa: ICH-325…ICH-332 sono chiuse (ICH-383 e ICH-384, della fase F7, sono
 chiuse con la PR #14). Nella fase F3 sono chiuse ICH-333 (PR #17), ICH-334 (PR #18),
 ICH-335 (PR #19, che ha chiuso anche ICH-585, nata dal suo verify), ICH-336 (PR #20, solo
-spec del Modal) e ICH-337 (PR #21: tetto `MAX_SCROLL = 65_535` su `@max_scroll` del Modal).
-La prossima è ICH-338 (RC-DEP-1, medium, label `Bug`, nessun blocco): in modalità errore
-Charming scarta i resize, quindi dopo la chiusura dell'ErrorScreen i pane hanno la
-dimensione vecchia e il click va al componente sbagliato (`controller_helpers.rb:177`).
-Sta nella classe "Modalità errore di Charming" (percorso d'errore di `Charming::Runtime` in
-`lib/ratacharm/patches.rb`), con ICH-352 e ICH-377. Branch da
-`/trinity:workflow:1_create-worktree master ICH-338 opus` (prefisso `bug`). Nella
+spec del Modal), ICH-337 (PR #21: tetto `MAX_SCROLL = 65_535` su `@max_scroll` del Modal)
+e ICH-338 (PR #22: `Patches::ErrorModeResize` aggiorna `@screen` e il controller sui resize
+in modalità errore, senza dispatch). Nella classe "Modalità errore di Charming" restano
+ICH-352 e ICH-377. La prossima è ICH-339 (RC-NAV-7, low, label `Improvement`, nessun
+blocco, solo spec): nessuna spec clicca una riga di Table, Tree e List scrollati, quindi un
+click che ignora l'offset (`table.rb:133`, `tree.rb:109`, `list.rb:88`) passa la suite.
+Branch da `/trinity:workflow:1_create-worktree master ICH-339 opus` (prefisso
+`improvments`). Nella
 classe "Validazione dei generatori" restano ICH-381 (label `Bug`) e, dalla PR #15, ICH-574
 (un namespace esplicito è rifiutato da screen, view e controller) e ICH-575 (screen e
 controller non confrontano `NOMEState` e `NOMEController` con i file dell'app), entrambe
@@ -71,7 +72,9 @@ issue nel progetto Linear Ratacharm:
 - F4 della review di ICH-314: dopo un resize da inattivo arriva un secondo `ResizeEvent` al
   primo input (un ridisegno in più, low). Nel verify di ICH-337 (rcvt, Linux, anche su
   `master`): dopo un resize il primo tasto (home nel Modal) cambia lo stato ma lo schermo non
-  si ridisegna fino al tasto successivo; forse la stessa causa;
+  si ridisegna fino al tasto successivo; forse la stessa causa. Nel verify di ICH-338 (rcvt,
+  Linux, anche su `master`): dopo un resize durante l'ErrorScreen il primo tasto non lo
+  chiude, serve un secondo tasto;
 - finding 1 della review di ICH-318: il `Timeout.timeout` di `run_app` conta anche il tempo
   in cui il processo è fermo con ctrl+z, quindi dopo `fg` una spec lunga può finire con
   `Timeout::Error`. Basta una nota accanto al timeout o nel README; ICH-321 ha fissato il
