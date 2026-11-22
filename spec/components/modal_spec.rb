@@ -67,10 +67,12 @@ module ModalSpec
 
   # A Modal open from boot on a message taller than ratatui's u16 scroll.
   module Huge
+    MESSAGE = (1..70_000).map { |n| "file #{n}" }.join("\n").freeze
+
     class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
 
-      slot(:confirm) { Ratacharm::Components::Modal.new(message: (1..70_000).map { |n| "file #{n}" }.join("\n")) }
+      slot(:confirm) { Ratacharm::Components::Modal.new(message: MESSAGE) }
 
       def show
         focus.push_scope([:confirm], origin: :modal) unless @open
@@ -141,7 +143,7 @@ RSpec.describe Ratacharm::Components::Modal do
 
     # ratatui takes a Paragraph's scroll as a u16: past 65_535 every draw raised RangeError.
     it "stops a message past 65_535 rows at ratatui's scroll limit, and scrolls back from there" do
-      huge = described_class.new(message: (1..70_000).map { |n| "file #{n}" }.join("\n"))
+      huge = described_class.new(message: ModalSpec::Huge::MESSAGE)
       shown(huge)
       huge.handle_key(key_event("end"))
 
