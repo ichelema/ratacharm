@@ -98,10 +98,13 @@ module Ratacharm
     # restores the terminal.
     def poll(timeout)
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
-      return poll_now(timeout) if @buffered || tty.wait_readable(timeout)
 
-      @resized = true if winsize_changed?
-      RatatuiRuby::Event::None.new
+      winsize_changed? unless @winsize # the size to compare with, before any key
+      return poll_now(timeout) if @buffered || tty.wait_readable(timeout)
+      return RatatuiRuby::Event::None.new unless winsize_changed?
+
+      @resized = true
+      poll_now(0.0)
     end
 
     # ponytail: a hangup between this check and poll_event still spins crossterm
@@ -138,7 +141,10 @@ module Ratacharm
     end
 
     # crossterm learns of SIGWINCH only inside poll_event, which an idle backend
-    # doesn't call: the size comes from the tty instead.
+    # doesn't call: the size comes from the tty instead. poll then lets crossterm
+    # take the resize it queued, while no key waits: when the next key came in
+    # the same wait, crossterm returned the resize and, its epoll being
+    # edge-triggered, never read the key until more bytes came (ICH-589).
     def winsize_changed?
       previous, @winsize = @winsize, tty.winsize
       !previous.nil? && previous != @winsize
