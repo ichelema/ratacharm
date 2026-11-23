@@ -1,62 +1,62 @@
 ---
 name: context7-mcp
-description: This skill should be used only when the user asks about Ruby or Rust, their standard libraries, gems, crates, or their tooling (Bundler, RubyGems, RSpec, RuboCop, YARD, Cargo). Do not use it for C or other libraries that are not Ruby or Rust. For the API of the ratatui_ruby gem (RatatuiRuby widgets, layout, events, terminal and test helpers) use the ratatuiRuby skill instead, which reads the installed version.
+description: Usa questa skill solo quando l'utente chiede di Ruby o di Rust, delle loro standard library, di gem, di crate o dei loro strumenti (Bundler, RubyGems, RSpec, RuboCop, YARD, Cargo). Non usarla per C o per altre librerie che non sono Ruby o Rust. Per l'API della gem ratatui_ruby (widget, layout, eventi, terminale e test helper di RatatuiRuby) usa invece la skill ratatuiRuby, che legge la versione installata.
 ---
 
-When the user asks about Ruby, Rust, a gem, a crate or their tooling, use Context7 to fetch current documentation instead of relying on training data. Do not use Context7 for C or other libraries that are not Ruby or Rust.
+Quando l'utente chiede di Ruby, di Rust, di una gem, di una crate o dei loro strumenti, usa Context7 per ottenere la documentazione attuale, invece di affidarti ai dati di addestramento. Non usare Context7 per C o per altre librerie che non sono Ruby o Rust.
 
-## When to Use This Skill
+## Quando usare questa skill
 
-Activate this skill when the user:
+Usa questa skill quando l'utente:
 
-- Asks setup or configuration questions about Ruby or Rust tooling ("How do I configure Cargo features for...?")
-- Requests code involving gems or crates ("Write a `ratatui` layout with...")
-- Needs Ruby or Rust API references ("What does `ratatui`'s `Paragraph::wrap` do in Rust?")
-- Mentions specific gems, crates or tools (`ratatui_ruby`, `charming`, `ratatui`, `magnus`, `rb-sys`, RSpec, Cargo, etc.)
+- Fa domande di installazione o di configurazione sugli strumenti di Ruby o di Rust ("Come configuro le feature di Cargo per...?")
+- Chiede codice che usa gem o crate ("Scrivi un layout `ratatui` con...")
+- Cerca riferimenti all'API di Ruby o di Rust ("Cosa fa `Paragraph::wrap` di `ratatui` in Rust?")
+- Nomina gem, crate o strumenti precisi (`ratatui_ruby`, `charming`, `ratatui`, `magnus`, `rb-sys`, RSpec, Cargo, ecc.)
 
 ## ratatui_ruby
 
-Use the `ratatuiRuby` skill first for the `ratatui_ruby` API: it reads the installed gem, so it matches `Gemfile.lock`. Use Context7 only for what the skill does not answer.
+Per l'API di `ratatui_ruby` usa prima la skill `ratatuiRuby`: la skill legge la gem installata, quindi corrisponde a `Gemfile.lock`. Usa Context7 solo per ciò a cui la skill non risponde.
 
-For the documentation site ratatui-ruby.dev, call `query-docs` with the library ID `/websites/ratatui-ruby_dev` directly: `resolve-library-id` does not return it. This ID indexes the v1.3 docs, so check the result against the installed gem version.
+Per il sito della documentazione ratatui-ruby.dev, chiama `query-docs` direttamente con il library ID `/websites/ratatui-ruby_dev`: `resolve-library-id` non lo restituisce. Questo ID indicizza la documentazione della v1.3, quindi controlla il risultato sulla versione della gem installata.
 
-## How to Fetch Documentation
+## Come ottenere la documentazione
 
-### Step 1: Resolve the Library ID
+### Passo 1: trova il library ID
 
-Call `resolve-library-id` with:
+Chiama `resolve-library-id` con:
 
-- `libraryName`: The library name extracted from the user's question
-- `query`: What to look up in the library's documentation (improves relevance ranking)
+- `libraryName`: il nome della libreria preso dalla domanda dell'utente
+- `query`: ciò che cerchi nella documentazione della libreria (migliora l'ordine per pertinenza)
 
-### Step 2: Select the Best Match
+### Passo 2: scegli il risultato migliore
 
-From the resolution results, choose based on:
+Tra i risultati, scegli in base a:
 
-- Exact or closest name match to what the user asked for
-- Higher benchmark scores indicate better documentation quality
-- If the user mentioned a version (e.g., "React 19"), prefer version-specific IDs
+- La corrispondenza esatta, o la più vicina, con il nome che l'utente ha chiesto
+- Il benchmark score: un punteggio più alto indica una documentazione di qualità migliore
+- La versione: se l'utente ha nominato una versione (per esempio "React 19"), preferisci gli ID di quella versione
 
-### Step 3: Fetch the Documentation
+### Passo 3: ottieni la documentazione
 
-Call `query-docs` with:
+Chiama `query-docs` con:
 
-- `libraryId`: The selected Context7 library ID (e.g., `/vercel/next.js`)
-- `query`: What to look up in the library's documentation, scoped to a single concept
+- `libraryId`: il library ID di Context7 scelto (per esempio `/vercel/next.js`)
+- `query`: ciò che cerchi nella documentazione della libreria, limitato a un solo concetto
 
-If the user's question spans multiple distinct concepts (e.g. routing and auth and caching), make a separate `query-docs` call per concept with the same library ID, unless the question is about how the concepts interact — combined queries dilute ranking and return shallow results for each topic.
+Se la domanda dell'utente tocca più concetti distinti (per esempio routing, autenticazione e caching), fai una chiamata `query-docs` separata per ogni concetto con lo stesso library ID. Fa eccezione la domanda su come i concetti interagiscono. Le query combinate peggiorano l'ordine per pertinenza e danno risultati superficiali su ogni argomento.
 
-### Step 4: Use the Documentation
+### Passo 4: usa la documentazione
 
-Incorporate the fetched documentation into your response:
+Metti la documentazione ottenuta nella risposta:
 
-- Answer the user's question using current, accurate information
-- Include relevant code examples from the docs
-- Cite the library version when relevant
+- Rispondi alla domanda dell'utente con informazioni attuali e corrette
+- Includi gli esempi di codice pertinenti della documentazione
+- Cita la versione della libreria quando è rilevante
 
-## Guidelines
+## Linee guida
 
-- **Be specific**: Describe what to look up in the library's documentation, but keep each query to a single concept
-- **One topic per query**: Split multi-topic questions into separate `query-docs` calls — resolve the library ID once, then query per concept, unless the question is about how the concepts interact
-- **Version awareness**: When users mention versions ("Next.js 16", "React 19"), use version-specific library IDs if available from the resolution step
-- **Prefer official sources**: When multiple matches exist, prefer official/primary packages over community forks
+- **Sii preciso**: descrivi ciò che cerchi nella documentazione della libreria, ma limita ogni query a un solo concetto
+- **Un argomento per query**: dividi le domande su più argomenti in chiamate `query-docs` separate. Trova il library ID una sola volta, poi fai una query per ogni concetto, a meno che la domanda non riguardi come i concetti interagiscono
+- **Attenzione alla versione**: quando l'utente nomina una versione ("Next.js 16", "React 19"), usa gli ID di quella versione, se il passo di ricerca li restituisce
+- **Preferisci le fonti ufficiali**: quando ci sono più risultati, preferisci i pacchetti ufficiali o principali ai fork della comunità
