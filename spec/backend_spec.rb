@@ -305,6 +305,7 @@ RSpec.describe Ratacharm::Backend do
         # come. The idle backend lets crossterm take its resize while no key waits.
         context "when the idle tty saw a resize" do
           let(:pty) { PTY.open }
+          let(:crossterm_resize) { RatatuiRuby::Event::Resize.new(width: 100, height: 30) }
           let(:resized) { Charming::Events::ResizeEvent.new(width: 100, height: 30) }
           let(:backend) do
             master, slave = pty
@@ -322,7 +323,7 @@ RSpec.describe Ratacharm::Backend do
           end
 
           it "lets crossterm take its own resize at once, and reports the resize once" do
-            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(RatatuiRuby::Event::Resize.new(width: 100, height: 30), none)
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(crossterm_resize, none)
             resize_while_idle
 
             expect(backend.read_event(timeout: 0)).to eq(resized)
@@ -343,8 +344,7 @@ RSpec.describe Ratacharm::Backend do
           # The size to compare with came from the first idle wait: a key before it,
           # then a resize, and that wait took the new size as the old one.
           it "sees a resize that comes before the first idle wait" do
-            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0)
-              .and_return(j, none, RatatuiRuby::Event::Resize.new(width: 100, height: 30), none)
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none, crossterm_resize, none)
             backend # the tty, raw at 80x24
             pty.first.write("j")
 
