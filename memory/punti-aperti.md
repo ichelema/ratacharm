@@ -8,9 +8,8 @@ nel progetto Linear Ratacharm.
    Linux, anche su `master`): dopo un resize il primo tasto (home nel Modal) cambia lo stato ma
    lo schermo non si ridisegna fino al tasto successivo; forse la stessa causa. Nel verify di
    ICH-338 (rcvt, Linux, anche su `master`): dopo un resize durante l'ErrorScreen il primo tasto
-   non lo chiude, serve un secondo tasto. Nel verify di ICH-209 (rcvt, Linux, anche su `master`,
-   3 volte su 3): in un'app generata, palette verso un altro screen, `idle 300`, `resize 50 10`,
-   `idle 500` e poi `q` non chiude l'app. Senza la palette, o senza il resize, `q` la chiude.
+   non lo chiude, serve un secondo tasto. Il caso di `q` dopo palette e resize è diventato
+   ICH-589.
 2. **Timeout di `run_app` e ctrl+z** (low). Finding 1 della review di ICH-318: il
    `Timeout.timeout` di `run_app` conta anche il tempo in cui il processo è fermo con ctrl+z,
    quindi dopo `fg` una spec lunga può finire con `Timeout::Error`. Basta una nota accanto al

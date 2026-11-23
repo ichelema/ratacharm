@@ -34,6 +34,4 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Decisioni che servono all'utente
 
-- Aprire in Linear un'issue per `q` che non chiude l'app dopo palette e resize (punto 1 di
-  [memory/punti-aperti.md](memory/punti-aperti.md), osservato anche su `master`)? L'utente non
-  ha ancora risposto.
+Nessuna.
