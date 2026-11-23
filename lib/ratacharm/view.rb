@@ -20,9 +20,14 @@ module Ratacharm
     def self.reserved?(name) = RESERVED.include?(name) || ruby_method?(name)
 
     # A public method every object has from Ruby itself (Kernel, BasicObject),
-    # not one a library adds at runtime (ActiveSupport's presence, try).
+    # not one a library adds at runtime (ActiveSupport's presence, try), to
+    # Kernel too: Ruby's own are in C or in <internal:kernel> (tap), never in a file.
     def self.ruby_method?(name)
-      Object.public_method_defined?(name) && [Kernel, BasicObject].include?(Object.public_instance_method(name).owner)
+      return false unless Object.public_method_defined?(name)
+
+      method = Object.public_instance_method(name)
+      file = method.source_location&.first
+      [Kernel, BasicObject].include?(method.owner) && (file.nil? || file.start_with?("<internal:"))
     end
 
     def initialize(**assigns)

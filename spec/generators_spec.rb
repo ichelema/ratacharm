@@ -121,8 +121,19 @@ RSpec.describe "ratacharm generators" do
   it "refuses screen names the generated view cannot read" do
     app = generate_app
 
-    expect { Ratacharm::Generators::ScreenGenerator.new("display", [], out: out, destination: app) }
-      .to raise_error(Charming::Generators::Error, /Kernel#display/)
+    # display is Ruby's in C, tap in <internal:kernel>.
+    %w[display tap].each do |name|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{name} is Kernel##{name}, a method of every Ruby object/)
+    end
+    # Private methods the view does not read over (only Kernel's, initialize_*
+    # aside): draw called them without their argument.
+    {"initialize_copy" => "Kernel", "initialize_dup" => "Kernel", "initialize_clone" => "Kernel",
+     "singleton_method_added" => "BasicObject", "singleton_method_removed" => "BasicObject",
+     "singleton_method_undefined" => "BasicObject"}.each do |name, owner|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{name} is #{owner}##{name}, a method of every Ruby object/)
+    end
     # panes is reserved (View::RESERVED) without being a View method.
     %w[draw theme theme_style paint_background panes].each do |name|
       expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
@@ -140,13 +151,40 @@ RSpec.describe "ratacharm generators" do
   # A library can add public methods to every object at runtime (ActiveSupport's
   # presence, once a --database app loads ActiveRecord): the view reads its
   # assign over them, so the name works whether or not the library is loaded here.
+  # A gem can add them to Kernel too (module Kernel; def helper): View.new
+  # refused the assign at runtime.
   it "accepts screen names a library adds to every object" do
     app = generate_app
     Object.define_method(:presence) { self } # what ActiveSupport adds
+    Kernel.define_method(:gem_helper) { self }
 
-    expect { Ratacharm::Generators::ScreenGenerator.new("presence", [], out: out, destination: app) }.not_to raise_error
+    %w[presence gem_helper].each do |name|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }.not_to raise_error
+    end
   ensure
     Object.remove_method(:presence)
+    Kernel.remove_method(:gem_helper)
+  end
+
+  # The view reads over Kernel's private methods (test, format), and session is
+  # a Controller method the _state accessor leaves alone.
+  it "accepts screen names the view reads and the controller keeps" do
+    app = generate_app
+
+    %w[home session test format].each do |name|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }.not_to raise_error
+    end
+  end
+
+  # The controller reads the state through a private <name>_state accessor,
+  # which replaced Charming::Controller's own with_dispatch_state and component_state.
+  it "refuses screen names whose state accessor replaces a controller method" do
+    app = generate_app
+
+    %w[with_dispatch component].each do |name|
+      expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{name} is a name whose accessor #{name}_state would replace Charming::Controller\S*##{name}_state/)
+    end
   end
 
   # app/views/ratacharm/ defines Demo::Ratacharm, and inside `module Demo` the
