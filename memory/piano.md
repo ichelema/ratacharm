@@ -102,9 +102,9 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   `Widgets::Canvas` grezzo con limiti enormi blocca ancora l'app. Il punto è
   `ClippedFrame#safe`, lo stesso del BarChart grezzo (punto 11 di
   [punti-aperti.md](punti-aperti.md)).
-- ICH-589 (dal verify di ICH-209, low): in un'app generata, `q` non chiude l'app dopo la palette
-  e un resize. Forse la stessa causa di ICH-583 e del punto 1 di
-  [punti-aperti.md](punti-aperti.md).
+- ICH-589 (dal verify di ICH-209, low): chiusa il 2026-11-23 con la PR #24, prima di ICH-339
+  per scelta dell'utente. La causa non era la palette: il primo tasto dopo un resize visto da
+  inattivo. ICH-583 ha un'altra causa e resta aperta.
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre

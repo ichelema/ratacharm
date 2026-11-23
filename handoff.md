@@ -6,10 +6,10 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #23 (ICH-209, `eb21abb`). Nessuna issue in corso, nessun
+- Ultimo merge su `master`: PR #24 (ICH-589, `c758b05`). Nessuna issue in corso, nessun
   worktree aperto.
 - Fase F3 in corso: ICH-333…ICH-338 chiuse. Restano ICH-339…ICH-343, tutte in Backlog.
-- Ultima suite, sul branch della PR #23: 1095 esempi, 0 fallimenti nelle tre configurazioni;
+- Ultima suite, sul branch della PR #24: 1102 esempi, 0 fallimenti nelle tre configurazioni;
   `standardrb` pulito.
 
 ## Prossimo passo
