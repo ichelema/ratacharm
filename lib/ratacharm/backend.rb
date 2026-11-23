@@ -18,6 +18,8 @@ module Ratacharm
     KEY_CHARS = {"enter" => "\n", "tab" => "\t", " " => " "}.freeze
     # ioctl that counts the bytes waiting on a tty: macOS/BSD, else Linux.
     FIONREAD = RUBY_PLATFORM.match?(/darwin|bsd/) ? 0x4004667F : 0x541B
+    # ioctl that reads the tty's whole winsize, pixel size included: macOS/BSD, else Linux.
+    TIOCGWINSZ = RUBY_PLATFORM.match?(/darwin|bsd/) ? 0x40087468 : 0x5413
 
     def initialize
       @mouse_motion = :drag
@@ -144,9 +146,13 @@ module Ratacharm
     # doesn't call: the size comes from the tty instead. poll then lets crossterm
     # take the resize it queued, while no key waits: when the next key came in
     # the same wait, crossterm returned the resize and, its epoll being
-    # edge-triggered, never read the key until more bytes came (ICH-589).
+    # edge-triggered, never read the key until more bytes came (ICH-589). The
+    # kernel sends SIGWINCH when any field changes, so the pixel size counts too
+    # (IO#winsize has only rows and columns).
     def winsize_changed?
-      previous, @winsize = @winsize, tty.winsize
+      winsize = [0, 0, 0, 0].pack("S4")
+      tty.ioctl(TIOCGWINSZ, winsize)
+      previous, @winsize = @winsize, winsize
       !previous.nil? && previous != @winsize
     rescue SystemCallError # not a tty, or hung up: the next wait reports it
       false

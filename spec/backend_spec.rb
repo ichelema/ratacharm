@@ -331,6 +331,16 @@ RSpec.describe Ratacharm::Backend do
             expect(RatatuiRuby).to have_received(:poll_event).twice
           end
 
+          # The kernel sends SIGWINCH when any field of the winsize changes, the
+          # pixel size too: crossterm queues that resize as well.
+          it "lets crossterm take a resize that changes only the pixel size" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(crossterm_resize, none)
+            expect(backend.read_event(timeout: 0)).to be_nil
+            pty.first.winsize = [24, 80, 800, 600]
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+          end
+
           it "reports the resize on the next read when crossterm has nothing yet" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(none)
             resize_while_idle
