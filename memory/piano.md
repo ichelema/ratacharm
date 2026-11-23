@@ -71,9 +71,7 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 
 Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
 
-- ICH-209: in F2, tra ICH-330 e ICH-331: stesso controllo dei nomi di `screen_generator.rb`.
-  F2 si è chiusa senza ICH-209. Il 2026-11-22 l'utente ha scelto di farla subito, prima di
-  ICH-339.
+- ICH-209: chiusa il 2026-11-23 con la PR #23, prima di ICH-339 per scelta dell'utente.
 - ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.

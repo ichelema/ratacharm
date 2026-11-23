@@ -8,7 +8,9 @@ nel progetto Linear Ratacharm.
    Linux, anche su `master`): dopo un resize il primo tasto (home nel Modal) cambia lo stato ma
    lo schermo non si ridisegna fino al tasto successivo; forse la stessa causa. Nel verify di
    ICH-338 (rcvt, Linux, anche su `master`): dopo un resize durante l'ErrorScreen il primo tasto
-   non lo chiude, serve un secondo tasto.
+   non lo chiude, serve un secondo tasto. Nel verify di ICH-209 (rcvt, Linux, anche su `master`,
+   3 volte su 3): in un'app generata, palette verso un altro screen, `idle 300`, `resize 50 10`,
+   `idle 500` e poi `q` non chiude l'app. Senza la palette, o senza il resize, `q` la chiude.
 2. **Timeout di `run_app` e ctrl+z** (low). Finding 1 della review di ICH-318: il
    `Timeout.timeout` di `run_app` conta anche il tempo in cui il processo è fermo con ctrl+z,
    quindi dopo `fg` una spec lunga può finire con `Timeout::Error`. Basta una nota accanto al
@@ -25,7 +27,9 @@ nel progetto Linear Ratacharm.
    manda mai. Il README lo dichiara; un errore sui nomi sconosciuti chiuderebbe il caso.
 6. **Flake di `spec/integration/hangup_spec.rb:199`** (stdin non terminale, lettura da
    `/dev/tty`, low). Il 2026-11-20 è fallita 1 volta su 4 suite con `NO_COLOR=1` nella review
-   della PR #10, poi 0 su 10 da sola. Stessa famiglia del punto 7.
+   della PR #10, poi 0 su 10 da sola. Il 2026-11-23, nel worktree di ICH-209, è fallita 1 volta
+   (seed 40595, `JSON::ParserError` sul file di sessione vuoto), poi 0 con lo stesso seed e 0 su
+   5 da sola. Stessa famiglia del punto 7.
 7. **Flake di `spec/integration/hangup_spec.rb:209`** (stdin su un altro terminale, low). Il
    2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
    false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
