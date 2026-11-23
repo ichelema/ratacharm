@@ -62,10 +62,20 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   SIGKILL. Protezione (ICH-314): `Backend#poll` aspetta in Ruby sul tty (fd 0 se è un tty,
   altrimenti `/dev/tty`, come crossterm) e chiama `poll_event(timeout: 0.0)` solo se il tty
   ha byte o se l'ultima chiamata ha dato un evento. Un tty leggibile con 0 byte, o `EIO`
-  dall'ioctl `FIONREAD`, è un hangup: `EOFError`. Mentre è inattivo crossterm non vede
-  SIGWINCH, quindi il resize arriva da `IO#winsize` (crossterm consegna poi un secondo
-  Resize al primo input). Resta la race tra il controllo e `poll_event`, solo durante
-  l'input. `IO#nread` non esiste più in Ruby 4.0.
+  dall'ioctl `FIONREAD`, è un hangup: `EOFError`. Resta la race tra il controllo e
+  `poll_event`, solo durante l'input. `IO#nread` non esiste più in Ruby 4.0.
+- Resize e primo tasto (ICH-589). Dal primo `poll_event` crossterm riceve SIGWINCH e mette
+  il resize in coda. Se la stessa attesa di crossterm vede il segnale e un tasto, il ramo del
+  segnale restituisce il resize senza leggere il tty (`src/event/source/unix/mio.rs:122`). mio
+  è edge-triggered, quindi il tasto resta nel kernel finché non arriva un altro byte, e
+  `Backend#poll_now` dorme con il tty leggibile. Mentre è inattivo crossterm non vede
+  SIGWINCH: `Backend#poll` confronta la struct `winsize` intera (`ioctl` `TIOCGWINSZ`, pixel
+  compresi: il kernel manda SIGWINCH anche per i soli pixel, e `IO#winsize` ha solo righe e
+  colonne) con quella presa alla prima attesa. Se è cambiata, chiama subito `poll_now(0.0)`:
+  crossterm consuma il suo resize mentre nessun tasto aspetta, e il resize arriva una volta
+  sola. Restano due casi: un tasto che arriva entro circa 50 ms dal SIGWINCH, prima del
+  controllo da inattivo, e un resize che torna alla dimensione di prima entro 50 ms. In
+  entrambi il tasto resta non letto fino al byte successivo.
 - crossterm legge al massimo 1 KB per `read()` e il resto solo quando arrivano byte nuovi
   (epoll edge-triggered): oltre 1 KB arretrato, `poll_event` dà `None` con il tty ancora
   leggibile. `Backend#poll_now` allora aspetta il timeout invece di girare al 100% (review

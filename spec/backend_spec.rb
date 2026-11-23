@@ -299,22 +299,79 @@ RSpec.describe Ratacharm::Backend do
           slave&.close
         end
 
-        # crossterm sees SIGWINCH only inside poll_event, which an idle backend doesn't call.
-        it "reports a resize the idle tty saw, once" do
-          master, slave = PTY.open
-          slave.raw! # as crossterm holds it
-          master.winsize = [24, 80]
-          backend = on_tty(described_class.new, slave)
-          allow(backend).to receive(:size).and_return([100, 30])
-          expect(RatatuiRuby).not_to receive(:poll_event)
+        # ICH-589: crossterm queues its own SIGWINCH and, when a key comes next, the
+        # same wait reports both: it returns the resize, leaves the key unread, and
+        # (mio is edge-triggered) never sees the tty ready again until more bytes
+        # come. The idle backend lets crossterm take its resize while no key waits.
+        context "when the idle tty saw a resize" do
+          let(:pty) { PTY.open }
+          let(:crossterm_resize) { RatatuiRuby::Event::Resize.new(width: 100, height: 30) }
+          let(:resized) { Charming::Events::ResizeEvent.new(width: 100, height: 30) }
+          let(:backend) do
+            master, slave = pty
+            slave.raw! # as crossterm holds it
+            master.winsize = [24, 80]
+            on_tty(described_class.new, slave).tap { allow(it).to receive(:size).and_return([100, 30]) }
+          end
 
-          expect(backend.read_event(timeout: 0)).to be_nil
-          master.winsize = [30, 100]
-          expect(backend.read_event(timeout: 0)).to be_nil
-          expect(backend.read_event(timeout: 0)).to eq(Charming::Events::ResizeEvent.new(width: 100, height: 30))
-          expect(backend.read_event(timeout: 0)).to be_nil
-        ensure
-          [master, slave].each { it&.close }
+          before { allow(RatatuiRuby).to receive(:resize_terminal) }
+          after { pty.each(&:close) }
+
+          def resize_while_idle
+            expect(backend.read_event(timeout: 0)).to be_nil
+            pty.first.winsize = [30, 100]
+          end
+
+          it "lets crossterm take its own resize at once, and reports the resize once" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(crossterm_resize, none)
+            resize_while_idle
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0)).to be_nil # crossterm's leftovers: none
+            expect(RatatuiRuby).to have_received(:poll_event).twice
+          end
+
+          # The kernel sends SIGWINCH when any field of the winsize changes, the
+          # pixel size too: crossterm queues that resize as well.
+          it "lets crossterm take a resize that changes only the pixel size" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(crossterm_resize, none)
+            expect(backend.read_event(timeout: 0)).to be_nil
+            pty.first.winsize = [24, 80, 800, 600]
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+          end
+
+          it "reports the resize on the next read when crossterm has nothing yet" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(none)
+            resize_while_idle
+
+            expect(backend.read_event(timeout: 0)).to be_nil
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0)).to be_nil
+            expect(RatatuiRuby).to have_received(:poll_event).once
+          end
+
+          # The size to compare with came from the first idle wait: a key before it,
+          # then a resize, and that wait took the new size as the old one.
+          it "sees a resize that comes before the first idle wait" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none, crossterm_resize, none)
+            backend # the tty, raw at 80x24
+            pty.first.write("j")
+
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
+            pty.last.read_nonblock(1) # crossterm read the key
+            expect(backend.read_event(timeout: 0)).to be_nil
+            pty.first.winsize = [30, 100]
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+          end
+
+          it "hands over a key crossterm read meanwhile, then the resize" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none)
+            resize_while_idle
+
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+          end
         end
 
         # crossterm reads the tty only in raw mode: a tty with echo on is the

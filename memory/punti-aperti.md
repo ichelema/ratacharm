@@ -3,13 +3,11 @@
 Controlli non ancora fatti e difetti sospetti che non sono ancora issue: sono candidati a issue
 nel progetto Linear Ratacharm.
 
-1. **Resize e ridisegno** (low). F4 della review di ICH-314: dopo un resize da inattivo arriva
-   un secondo `ResizeEvent` al primo input (un ridisegno in più). Nel verify di ICH-337 (rcvt,
-   Linux, anche su `master`): dopo un resize il primo tasto (home nel Modal) cambia lo stato ma
-   lo schermo non si ridisegna fino al tasto successivo; forse la stessa causa. Nel verify di
-   ICH-338 (rcvt, Linux, anche su `master`): dopo un resize durante l'ErrorScreen il primo tasto
-   non lo chiude, serve un secondo tasto. Il caso di `q` dopo palette e resize è diventato
-   ICH-589.
+1. **Resize e ridisegno** (low). Nel verify di ICH-337 (rcvt, Linux, anche su `master`): dopo
+   un resize il primo tasto (home nel Modal) cambia lo stato ma lo schermo non si ridisegna
+   fino al tasto successivo. Non ricontrollato dopo ICH-589, che ha corretto il secondo
+   `ResizeEvent` al primo input (F4 della review di ICH-314) e il primo tasto perso dopo un
+   resize, anche sull'ErrorScreen (verify di ICH-338).
 2. **Timeout di `run_app` e ctrl+z** (low). Finding 1 della review di ICH-318: il
    `Timeout.timeout` di `run_app` conta anche il tempo in cui il processo è fermo con ctrl+z,
    quindi dopo `fg` una spec lunga può finire con `Timeout::Error`. Basta una nota accanto al
