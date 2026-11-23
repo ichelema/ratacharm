@@ -64,8 +64,9 @@ module HangupSpec
 
     def signal(name) = Process.kill(name, @pid)
 
-    # Like dragging the window: the kernel sends SIGWINCH to the app.
-    def resize(rows, cols) = (@reader.winsize = [rows, cols])
+    # Like dragging the window: the kernel sends SIGWINCH to the app. Rows and
+    # columns, optionally with the pixel width and height.
+    def resize(*winsize) = (@reader.winsize = winsize)
 
     # CPU time the app has used so far (Linux /proc).
     def cpu_seconds
@@ -192,13 +193,16 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
   # ICH-589: after the first key crossterm queues its own SIGWINCH; the next key
   # came in the same wait, crossterm returned only the resize and never read the
   # key, so the app stayed open until another byte came.
-  it "reads the first key after a resize the idle app saw" do
-    with_persist_app do |app|
-      app.resize(30, 100)
-      sleep(0.3) # the idle wait sees the new size
-      app.write("\x03") # unbound ctrl+c quits
+  # A window that keeps its cells and changes its pixel size sends SIGWINCH too.
+  [[30, 100], [24, 80, 800, 600]].each do |winsize|
+    it "reads the first key after a resize the idle app saw (#{winsize.join("x")})" do
+      with_persist_app do |app|
+        app.resize(*winsize)
+        sleep(0.3) # the idle wait sees the new size
+        app.write("\x03") # unbound ctrl+c quits
 
-      expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
+        expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
+      end
     end
   end
 
