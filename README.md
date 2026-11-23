@@ -547,7 +547,8 @@ Charming already has the fix:
 - A key pressed within about 50 ms of a terminal resize can stay unread until
   the next key: crossterm 0.29 reports the resize and leaves the key on the
   terminal. The app hands crossterm the resize as soon as it sees the new size,
-  at most 50 ms later.
+  at most 50 ms later. The same holds after a resize that returns to the old
+  size within 50 ms, which the app never sees.
 
 ## Examples
 

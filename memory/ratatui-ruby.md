@@ -69,10 +69,13 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   segnale restituisce il resize senza leggere il tty (`src/event/source/unix/mio.rs:122`). mio
   è edge-triggered, quindi il tasto resta nel kernel finché non arriva un altro byte, e
   `Backend#poll_now` dorme con il tty leggibile. Mentre è inattivo crossterm non vede
-  SIGWINCH: `Backend#poll` confronta `IO#winsize` con la dimensione presa alla prima attesa
-  e, se è cambiata, chiama subito `poll_now(0.0)`. crossterm consuma il suo resize mentre
-  nessun tasto aspetta, e il resize arriva una volta sola. Resta una finestra di circa 50
-  ms: un tasto che arriva tra il SIGWINCH e il controllo da inattivo si perde ancora.
+  SIGWINCH: `Backend#poll` confronta la struct `winsize` intera (`ioctl` `TIOCGWINSZ`, pixel
+  compresi: il kernel manda SIGWINCH anche per i soli pixel, e `IO#winsize` ha solo righe e
+  colonne) con quella presa alla prima attesa. Se è cambiata, chiama subito `poll_now(0.0)`:
+  crossterm consuma il suo resize mentre nessun tasto aspetta, e il resize arriva una volta
+  sola. Restano due casi: un tasto che arriva entro circa 50 ms dal SIGWINCH, prima del
+  controllo da inattivo, e un resize che torna alla dimensione di prima entro 50 ms. In
+  entrambi il tasto resta non letto fino al byte successivo.
 - crossterm legge al massimo 1 KB per `read()` e il resto solo quando arrivano byte nuovi
   (epoll edge-triggered): oltre 1 KB arretrato, `poll_event` dà `None` con il tty ancora
   leggibile. `Backend#poll_now` allora aspetta il timeout invece di girare al 100% (review
