@@ -126,8 +126,8 @@ RSpec.describe "ratacharm generators" do
       expect { Ratacharm::Generators::ScreenGenerator.new(name, [], out: out, destination: app) }
         .to raise_error(Charming::Generators::Error, /#{name} is Kernel##{name}, a method of every Ruby object/)
     end
-    # Private methods the view does not read over (only Kernel's, initialize_*
-    # aside): draw called them without their argument.
+    # Private methods the view does not read over (View.kernel_private? is
+    # false): draw called them without their argument.
     {"initialize_copy" => "Kernel", "initialize_dup" => "Kernel", "initialize_clone" => "Kernel",
      "singleton_method_added" => "BasicObject", "singleton_method_removed" => "BasicObject",
      "singleton_method_undefined" => "BasicObject"}.each do |name, owner|

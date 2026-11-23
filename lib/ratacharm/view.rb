@@ -30,6 +30,13 @@ module Ratacharm
       [Kernel, BasicObject].include?(method.owner) && (file.nil? || file.start_with?("<internal:"))
     end
 
+    # A private method of Kernel the view reads an assign over (select, test),
+    # initialize_copy and the like aside. Other private methods every object
+    # has (singleton_method_added) win over the assign.
+    def self.kernel_private?(name)
+      name.match?(/\A[a-z_]\w*\z/) && Kernel.private_method_defined?(name) && !name.start_with?("initialize")
+    end
+
     def initialize(**assigns)
       reserved = assigns.keys.select { |name| View.reserved?(name) }
       raise ArgumentError, "#{self.class}: View methods cannot be assign names (#{reserved.join(", ")})" if reserved.any?
@@ -73,8 +80,7 @@ module Ratacharm
     # over method_missing, so such an assign read as the method. Called
     # without arguments the name now reads the assign; with them, the method.
     def read_over_object(name)
-      kernel = name.match?(/\A[a-z_]\w*\z/) && Kernel.private_method_defined?(name) && !name.start_with?("initialize")
-      return unless kernel || Object.public_method_defined?(name) # Ruby's own public ones are reserved
+      return unless View.kernel_private?(name) || Object.public_method_defined?(name) # Ruby's own public ones are reserved
 
       define_singleton_method(name) { |*args, &block| (args.empty? && block.nil?) ? @assigns[name] : super(*args, &block) }
     end
