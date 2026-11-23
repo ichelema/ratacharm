@@ -34,6 +34,20 @@ RSpec.describe Ratacharm::View do
     Object.remove_method(:presence)
   end
 
+  # A gem can add them to Kernel too (module Kernel; def helper): only the
+  # methods Ruby itself defines, in C (display) or <internal:kernel> (tap), stay reserved.
+  it "reads assigns named like public methods a gem adds to Kernel" do
+    Kernel.define_method(:gem_helper) { |fallback = nil| fallback || :library }
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{gem_helper} #{gem_helper(:kept)}"), area)
+    end.new(gem_helper: "online")
+
+    expect(screen_text(view, width: 12, height: 1)).to eq("online kept \n")
+    expect { described_class.new(tap: "x", display: "y") }.to raise_error(ArgumentError, /\(tap, display\)/)
+  ensure
+    Kernel.remove_method(:gem_helper)
+  end
+
   it "refuses View method names and the methods every object has as assigns" do
     expect { described_class.new(panes: {}, title: "x") }.to raise_error(ArgumentError, /panes/)
     expect { described_class.new(hash: "a1b2c3d", method: "GET", display: "compact", title: "x") }

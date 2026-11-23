@@ -15,18 +15,24 @@ module Ratacharm
       # The view reads the state through an assign named after the screen
       # (`home.title` inside draw(frame, area)), so the name cannot be one of
       # Ruby's own public methods of every object (display, hash; the view reads
-      # over those a library adds, like ActiveSupport's presence), a View
-      # method, private ones included (theme_style), a parameter of draw, nor a
-      # keyword (case, self).
+      # over those a library adds, like ActiveSupport's presence), a private
+      # one the view cannot read over (singleton_method_added, initialize_copy),
+      # a View method, private ones included (theme_style), a parameter of
+      # draw, nor a keyword (case, self). The controller's <name>_state accessor
+      # cannot replace a Charming::Controller method.
       def initialize(name, args, **options)
         super
         method = self.name.snake_name.to_sym
+        accessor = :"#{method}_state"
         view_methods = Ratacharm::View::RESERVED + Ratacharm::View.instance_methods(false) + Ratacharm::View.private_instance_methods(false)
+        unread_private = Object.private_method_defined?(method) && !Ratacharm::View.kernel_private?(method)
         reason =
           if view_methods.include?(method) then "a Ratacharm::View method"
-          elsif Ratacharm::View.ruby_method?(method) then "#{Object.instance_method(method).owner}##{method}, a method of every Ruby object"
+          elsif Ratacharm::View.ruby_method?(method) || unread_private then "#{Object.instance_method(method).owner}##{method}, a method of every Ruby object"
           elsif %i[frame area].include?(method) then "a parameter of the view's draw(frame, area)"
           elsif Ripper.lex(method.to_s).dig(0, 1) == :on_kw then "a Ruby keyword"
+          elsif Charming::Controller.method_defined?(accessor) || Charming::Controller.private_method_defined?(accessor)
+            "a name whose accessor #{accessor} would replace #{Charming::Controller.instance_method(accessor).owner}##{accessor}"
           end
         raise Charming::Generators::Error, "Invalid screen name: #{method} is #{reason}; choose another name" if reason
       end

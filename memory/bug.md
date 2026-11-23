@@ -382,3 +382,9 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-VIS-10 | low | chart_spec non intercetta tre mutazioni realistiche di Chart: base delle barre con dataset misti, guardia sui limiti degeneri, '2.0' → '2' | `spec/components/chart_spec.rb:138` | aperto (ICH-404) |
 | RC-VIS-11 | low | image_spec non intercetta un'Image che disegna sotto il pane quando questo è più basso di rows (regressione di IMG-2) | `spec/components/image_spec.rb:28` | aperto (ICH-415) |
 | RC-VIS-12 | low | progressbar_spec non intercetta un gradient con una cella in più (round invece di floor) | `spec/components/progressbar_spec.rb:83` | aperto (ICH-402) |
+
+## Altre issue
+
+| ID | Gravità | Bug | File | Stato |
+|---|---|---|---|---|
+| ICH-209 | low | `generate screen` accetta nomi il cui codice generato fallisce: privati di ogni oggetto che la View non legge (`initialize_copy`, `singleton_method_added`), accessor `<nome>_state` che sostituisce un metodo di `Charming::Controller` (`with_dispatch`, `component`), metodi pubblici che una gem aggiunge a `Kernel` (`View.new` solleva). `active_record` era già rifiutato | `generators/screen_generator.rb:21`, `view.rb:24` | aperto (PR #23) |
