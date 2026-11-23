@@ -127,6 +127,14 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     `generate screen` rifiuta questi nomi (`initialize_copy`, `singleton_method_added`) e i
     nomi il cui accessor `<nome>_state` sostituisce un metodo di `Charming::Controller`
     (`with_dispatch`, `component`; ICH-209). Charming lascia vincere i metodi in silenzio.
+    Limite accettato (review della PR #23): un metodo pubblico che una gem aggiunge a
+    `Kernel` in C, o come alias di un metodo di Ruby (`alias_method :x, :display`), resta
+    riservato: `View.new` solleva, e il generatore lo rifiuta se la gem è caricata. Ruby 4.0
+    non dice chi ha registrato un metodo, e un alias creato da una gem di `then` è identico a
+    `yield_self`. Accettare gli alias senza file è stato scartato: con
+    `Kernel.alias_method(:hash, :object_id)` toglieva la riserva a `hash`, e la view
+    sollevava `TypeError` come chiave di un `Hash`. La soluzione esatta è un elenco preso da
+    un processo Ruby pulito della stessa build.
 26. **DSL `layout`.** `render_with_layout` di Charming avvolge solo i body a stringa: `draw`
     lo saltava. `ControllerHelpers#compose` avvolge la view in un `Ratacharm::Layout` con
     gli stessi assign di `layout_assigns` (view + `content`, `screen`, `controller`).
