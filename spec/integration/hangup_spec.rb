@@ -193,6 +193,15 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
   # ICH-589: after the first key crossterm queues its own SIGWINCH; the next key
   # came in the same wait, crossterm returned only the resize and never read the
   # key, so the app stayed open until another byte came.
+  it "reads a key after an idle wait without a resize" do
+    with_persist_app do |app|
+      sleep(0.3)
+      app.write("\x03") # unbound ctrl+c quits
+
+      expect(app.gone_within?(2)).to be(true), "the key never landed:\n#{app.output.inspect}"
+    end
+  end
+
   # A window that keeps its cells and changes its pixel size sends SIGWINCH too.
   [[30, 100], [24, 80, 800, 600]].each do |winsize|
     it "reads the first key after a resize the idle app saw (#{winsize.join("x")})" do
