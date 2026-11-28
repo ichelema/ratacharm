@@ -66,6 +66,26 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `master`.
 - **Inizio**: leggi l'issue in Linear e, se viene dalla revisione completa, la sua sezione in
   `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e sulla classe dell'issue.
+- **Memoria nel piano**: il piano di `2_work-issue` ha una sezione «Memoria consultata». Contiene:
+  - la query del recall (regola «Inizio») e i fatti utili trovati, con la data, oppure «nessun
+    fatto utile». Vale anche un recall fatto prima nella stessa sessione, se la query copriva le
+    issue;
+  - i file di `memory/` aperti e cosa dicono per queste issue: la riga dell'issue in
+    [memory/bug.md](memory/bug.md), se c'è; [memory/test.md](memory/test.md) quando la spec deve
+    fermare un panic o un draw senza fine; [memory/ratatui-ruby.md](memory/ratatui-ruby.md) e
+    [memory/integrazione-charming.md](memory/integrazione-charming.md) quando l'issue tocca
+    RatatuiRuby o il runtime Charming;
+  - le pagine del bank che toccano l'issue, di solito «Decisions» e «Conventions» (sezione
+    «Hindsight», «Pagine»).
+
+  Copia questi fatti nel prompt dei subagenti: i subagenti non leggono Hindsight.
+- **Prima di una domanda all'utente**: cerca la risposta in
+  [memory/decisioni.md](memory/decisioni.md), nella pagina «Decisions» del bank e con un recall
+  sul tema della domanda. Se una decisione registrata risponde già per questo caso, applicala e
+  dillo all'utente in una riga, con la fonte. Se la memoria non risponde, o il caso è diverso da
+  quello deciso, chiedi e scrivi nella domanda cosa hai trovato, oppure «niente in memoria». Le
+  domande che una regola di questo file impone, per esempio prima di chiudere un'issue scoperta
+  durante il lavoro, restano domande.
 - **Branch**: `<prefisso>/ICH-<n>-<modello>`. `1_create-worktree` sceglie il prefisso dal tipo
   dell'issue: bug → `bug`, miglioramento o refactoring → `improvments`. Usa la label solo se il
   tipo manca. Chiede il prefisso quando né il tipo né la label lo indicano, per esempio con
@@ -97,6 +117,12 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   bundle exec standardrb
   ```
 
+- **Fallimento inatteso**: quando una spec, una delle tre configurazioni della suite o
+  `standardrb` falliscono per un motivo che il diff non spiega, prima del debug apri
+  [memory/punti-aperti.md](memory/punti-aperti.md), [memory/test.md](memory/test.md) e, per un
+  panic o un errore di RatatuiRuby, [memory/ratatui-ruby.md](memory/ratatui-ruby.md). Poi fai un
+  recall sul sintomo (nome della spec, messaggio d'errore, configurazione). Se il fallimento è
+  già noto, segui quello che dice la memoria.
 - **PR** verso `master`, con un `Fixes ICH-<n>` per ogni issue, ognuno sulla sua riga, e i
   conteggi delle tre suite. Il merge lo fa l'utente.
 - **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
@@ -170,11 +196,22 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   con `curl` in GET, descritta nella skill.
 - Recall e retain automatici sono spenti: li chiami tu.
 - **Recall** (`mcp__hindsight__recall`) all'inizio di ogni issue, con una query sul componente
-  e sulla classe dell'issue:
+  e sulla classe dell'issue. Il piano di `2_work-issue` ne riporta l'esito (regola «Memoria nel
+  piano»):
 
   ```json
   {"query": "<componente e classe dell'issue>", "budget": "high", "tags": ["claude-code", "repo:ratacharm"], "tags_match": "any"}
   ```
+
+  Fai un recall anche prima di una domanda all'utente e davanti a un fallimento inatteso (regole
+  «Prima di una domanda all'utente» e «Fallimento inatteso»), con una query sul tema della
+  domanda o sul sintomo.
+
+- **Pagine**: all'avvio l'hook mostra solo «Apprendimenti ricorrenti e criticità». Le altre
+  pagine del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») si
+  leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con
+  `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM: come
+  il recall, è un consiglio da controllare sul codice.
 
 - **Retain** (`mcp__hindsight__retain`) dopo il merge (passo 3 della chiusura): causa radice,
   correzione (file e metodo), decisioni, approcci scartati e trappole delle spec, con l'OS su cui
@@ -187,6 +224,9 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
     valido su un solo branch; per un fatto valido in tutti i progetti usa solo `claude-code`.
     Nessun altro tag.
 - Non salvare segreti, stato della sessione, output grezzo dei tool o regole già scritte qui.
-- Per una sintesi su lavoro e decisioni passate usa `mcp__hindsight__reflect`.
+- **Reflect** (`mcp__hindsight__reflect`) solo al passo 4 della chiusura, quando una classe resta
+  senza issue aperte e valuti la spec di contratto: mette insieme cause radice, correzioni e
+  confini delle issue della classe. Costa una decina di chiamate LLM: per un fatto singolo
+  bastano recall e pagine.
 - La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non
   risponde, prosegui e dillo in una riga.

@@ -80,3 +80,11 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     struttura delle cartelle, ripresa del lavoro, workflow, uso della memoria e di Hindsight.
     Motivo: `handoff.md` era diventato il registro di tutto il lavoro, e la sessione successiva
     doveva cercarci il prossimo passo. I tre documenti sono in italiano (decisione 5).
+15. **2026-11-28 — Quando consultare la memoria** (scelta dell'utente). `CLAUDE.md` chiede la
+    memoria in quattro momenti: la sezione «Memoria consultata» nel piano di `2_work-issue`,
+    prima di una domanda all'utente, davanti a un fallimento inatteso e, con `reflect`, al passo
+    4 della chiusura, sulla spec di contratto di una classe. Le pagine del bank si leggono con
+    `search_pages` e `get_page`. Motivo: nelle 18 sessioni con `2_work-issue` il recall c'è
+    solo in 9; nelle 32 sessioni dal 2026-11-17 `memory/test.md` e
+    `memory/integrazione-charming.md` non risultano mai letti; `reflect` non è mai stato usato.
+    Le stesse regole valgono in notcursesruby e in Ethereal.
