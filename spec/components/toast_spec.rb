@@ -61,14 +61,15 @@ module ToastSpec
     on_select :button, :press
     slot(:button) { Ratacharm::Components::Button.new(label: "press") }
 
-    def show
-      draw(OverView.new(toast: toast, button: button, button_at: button_at, toast_in: method(:toast_in),
-        tally: "t#{@dismissed.to_i} b#{@pressed.to_i}"))
-    end
+    def show = draw(OverView.new(toast: toast, button: button, button_at: button_at, toast_in: method(:toast_in), tally: tally))
 
     def dismiss = (@dismissed = @dismissed.to_i + 1) && show
 
     def press(_ = nil) = (@pressed = @pressed.to_i + 1) && show
+
+    private
+
+    def tally = "t#{@dismissed.to_i} b#{@pressed.to_i}"
   end
 
   # The layout keeps its content 25 columns wide: past a narrower screen.
@@ -120,6 +121,50 @@ module ToastSpec
       def button_at = Rect.new(x: 4, y: 1, width: 6, height: 1)
 
       def toast_in(area) = area.with(x: -5)
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
+  # The toast is the layout's own slot, in the columns from 20 on, and decides
+  # a second pane: the Button has a pane and is drawn only while the toast's
+  # box has columns on the screen.
+  module Sized
+    class Layout < Ratacharm::Layout
+      def panes(area) = {toast: (box(area) if shown?(area)), **(shown?(area) ? {button: button_at} : {}), **super}
+
+      def draw(frame, area)
+        super
+        return unless shown?(area)
+
+        button.draw(frame, button_at)
+        toast.draw(frame, side(area))
+      end
+
+      private
+
+      def side(area) = area.with(x: 20, width: 10)
+
+      def box(area) = toast.rect(side(area))
+
+      def shown?(area) = box(area).width.positive?
+
+      def button_at = Rect.new(x: 0, y: 4, width: 5, height: 1)
+    end
+
+    class TallyView < Ratacharm::View
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: tally), area.with(y: area.bottom - 1, height: 1))
+      end
+    end
+
+    class HomeController < OverController
+      layout Layout
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "saved") }
+
+      def show = draw(TallyView.new(tally: tally))
     end
 
     class Application < Charming::Application
@@ -348,6 +393,16 @@ RSpec.describe Ratacharm::Components::Toast do
 
         expect(drawn(on_box, 0..8, 0..2)).to eq([box, "t27 b0"])
         expect(drawn(beside, 0..8, 0..2)).to eq([box, "t0 b1"])
+      end
+
+      # The layout's probe read the panes with the screen of the previous draw:
+      # after the resize the layout drew a Button it had got no assign for (NameError).
+      it "sizes a layout's own toast pane on the current screen right after a resize" do
+        frames = run_app(ToastSpec::Sized::Application.new, resize(25, 6), click(21, 1), click(0, 4), width: 20, height: 6)
+
+        expect(rows(frames.first)).to all(satisfy { |row| !row.include?("press") })
+        expect(drawn(frames, 20..24, 0..2)).to eq([["╭───╮", "│ s │", "╰───╯"], "t1 b1"])
+        expect(rows(frames.last)[4]).to start_with("press")
       end
     end
   end
