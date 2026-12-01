@@ -87,6 +87,14 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("\e[38;9mx")).to eq([[["x", nil]]])
   end
 
+  # A 38, 48 or 58 without a known selector assigned nil: it cleared the color in use.
+  it "keeps the color in use on a malformed extended color" do
+    kept = [:red, :green, "31", [:underlined]]
+
+    expect(underline_spans("\e[31;42;4;58;5;31mx\e[38;9;48;9;58;9my\e[58mz\e[59mw"))
+      .to eq([["x", kept], ["y", kept], ["z", kept], ["w", [:red, :green, nil, [:underlined]]]])
+  end
+
   # Fewer than three components raised ArgumentError.
   it "reads the empty or missing components of a truecolor as 0" do
     expect(spans("\e[38;2;255;;mx")).to eq([[["x", ["#ff0000", nil, []]]]])
