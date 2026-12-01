@@ -320,7 +320,7 @@ RSpec.describe Ratacharm::Components::Toast do
       # The box drawn at *xs* x *ys* and the tally, from the last frame.
       def drawn(frames, xs, ys)
         lines = rows(frames.last)
-        [lines[ys].map { |line| line[xs] }, lines.last[0, 6]]
+        [lines[ys].map { |line| line[xs] }, lines.last[/t\d+ b\d+/]]
       end
 
       it "is dismissed by a click on every drawn cell under a layout wider than the screen, by none beside it" do
@@ -329,7 +329,7 @@ RSpec.describe Ratacharm::Components::Toast do
         beside = run_app(app.new, resize(20, 6), clicks(10..10, 0..3), clicks(11..19, 3..3), width: 25, height: 6)
 
         expect(drawn(on_box, 11..19, 0..2)).to eq([box, "t27 b0"])
-        expect(drawn(beside, 11..19, 0..2)).to eq([box, "t0 b1 "])
+        expect(drawn(beside, 11..19, 0..2)).to eq([box, "t0 b1"])
       end
 
       it "is dismissed by a click on every drawn cell of an area past the bottom edge, by none beside it" do
@@ -338,7 +338,7 @@ RSpec.describe Ratacharm::Components::Toast do
         beside = run_app(app.new, clicks(10..10, 2..5), clicks(11..19, 2..2), width: 20, height: 6)
 
         expect(drawn(on_box, 11..19, 3..5)).to eq([box, "t27 b0"])
-        expect(drawn(beside, 11..19, 3..5)).to eq([box, "t0 b1 "])
+        expect(drawn(beside, 11..19, 3..5)).to eq([box, "t0 b1"])
       end
 
       it "is dismissed by a click on every drawn cell of an area with a negative origin, by none beside it" do
@@ -347,7 +347,7 @@ RSpec.describe Ratacharm::Components::Toast do
         beside = run_app(app.new, clicks(9..9, 0..3), clicks(0..8, 3..3), width: 20, height: 6)
 
         expect(drawn(on_box, 0..8, 0..2)).to eq([box, "t27 b0"])
-        expect(drawn(beside, 0..8, 0..2)).to eq([box, "t0 b1 "])
+        expect(drawn(beside, 0..8, 0..2)).to eq([box, "t0 b1"])
       end
     end
   end
