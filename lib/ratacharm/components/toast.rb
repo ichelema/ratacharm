@@ -18,6 +18,8 @@ module Ratacharm
     # that clears the notice). Register `rect(area)` as its pane, listed last
     # so it wins over the panes underneath: a click on the box, or escape
     # while it has focus (the pane joins the focus ring), → Result.cancelled.
+    # Give `rect` the area the draw gets: the pane is the drawn box, also
+    # where that area reaches past the screen (a layout's wide content_area).
     # The border takes the focus style while focused.
     #
     #   slot(:toast) { Toast.new(message: -> { @notice }, kind: :success) }
@@ -63,7 +65,10 @@ module Ratacharm
       end
 
       # The box inside *area*: at the anchored corner, clipped to the area.
+      # The corner is that of the area's visible part, the one the draw gets
+      # (Component.visible_area), so the pane is the drawn box.
       def rect(area)
+        area = Component.visible_area(area, @screen_area)
         lines = message.split("\n")
         text_width = @width || lines.map { |line| RatatuiRuby::Text.width(line) }.max || 0
         width = [text_width + CHROME, area.width].min
