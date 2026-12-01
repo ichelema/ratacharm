@@ -105,19 +105,59 @@ RSpec.describe Ratacharm::Component do
     expect(component.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))).to be_nil
   end
 
-  it "hands every component (subclasses included) the non-negative part of its area" do
+  it "hands every component (subclasses included) the part of its area on the screen" do
     seen = []
     parent = Class.new(described_class) { define_method(:draw) { |_frame, area| seen << area.to_h.values_at(:x, :y, :width, :height) } }
     child = Class.new(parent) { define_method(:draw) { |frame, area| super(frame, area) } }
 
-    draw_text(width: 4, height: 2) do |frame, _|
-      child.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: -1, height: 3))
+    draw_text(width: 16, height: 6) do |frame, _|
+      child.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 10, y: 2, width: 10, height: 10))
+      parent.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: -1, height: 3))
       parent.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 4, height: -2))
       parent.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: -2, y: -1, width: 3, height: 2))
       parent.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 1, y: 1, width: 2, height: 1))
+      parent.new.draw(frame, RatatuiRuby::Layout::Rect.new(x: 20, y: 8, width: 3, height: 3))
     end
 
-    expect(seen).to eq([[2, 2, 0, 3], [0, 0, 4, 0], [0, 0, 1, 1], [1, 1, 2, 1]])
+    expect(seen).to eq([[10, 2, 6, 4], [2, 2, 0, 3], [0, 0, 4, 0], [0, 0, 1, 1], [1, 1, 2, 1], [16, 6, 0, 0]])
+  end
+
+  describe ".visible_area" do
+    def rect(x, y, width, height) = RatatuiRuby::Layout::Rect.new(x: x, y: y, width: width, height: height)
+
+    def visible(area, screen = nil) = described_class.visible_area(rect(*area), screen && rect(0, 0, *screen)).to_h.values_at(:x, :y, :width, :height)
+
+    it "moves a negative origin to 0, keeping the right and bottom edges, and turns negative sizes into 0" do
+      expect(visible([-3, -2, 10, 6])).to eq([0, 0, 7, 4])
+      expect(visible([-1, 0, 5, 3])).to eq([0, 0, 4, 3])
+      expect(visible([0, -1, 5, 3])).to eq([0, 0, 5, 2])
+      expect(visible([2, 2, -1, 3])).to eq([2, 2, 0, 3])
+      expect(visible([0, 0, 4, -2])).to eq([0, 0, 4, 0])
+      expect(visible([-5, -5, 3, 2])).to eq([0, 0, 0, 0])
+    end
+
+    it "keeps a valid area as it is without a screen, however far it reaches" do
+      expect(visible([0, 0, 5, 3])).to eq([0, 0, 5, 3])
+      expect(visible([30, 40, 5, 3])).to eq([30, 40, 5, 3])
+    end
+
+    it "cuts the area at the screen's right and bottom edges, each axis on its own" do
+      screen = [6, 4]
+      expect(visible([2, 1, 4, 3], screen)).to eq([2, 1, 4, 3]) # exactly to both edges
+      expect(visible([2, 1, 5, 3], screen)).to eq([2, 1, 4, 3]) # one column past
+      expect(visible([2, 1, 4, 4], screen)).to eq([2, 1, 4, 3]) # one row past
+      expect(visible([5, 3, 3, 3], screen)).to eq([5, 3, 1, 1]) # the last cell
+      expect(visible([-2, 1, 20, 2], screen)).to eq([0, 1, 6, 2])
+      expect(visible([1, -2, 2, 20], screen)).to eq([1, 0, 2, 4])
+      expect(visible([-2, -1, 20, 20], screen)).to eq([0, 0, 6, 4])
+    end
+
+    it "leaves an empty Rect, never nil, on the edge an area off the screen starts from" do
+      screen = [6, 4]
+      expect(visible([6, 0, 3, 2], screen)).to eq([6, 0, 0, 2]) # starts on the right edge
+      expect(visible([0, 4, 3, 2], screen)).to eq([0, 4, 3, 0]) # starts on the bottom edge
+      expect(visible([9, 7, 3, 2], screen)).to eq([6, 4, 0, 0]) # all off screen
+    end
   end
 
   it "starts unfocused and focusable" do

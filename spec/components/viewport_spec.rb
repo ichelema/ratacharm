@@ -137,6 +137,49 @@ RSpec.describe Ratacharm::Components::Viewport do
     end
   end
 
+  describe "in a pane past the screen's edge" do
+    # A 16x6 screen with the pane drawn at the origin, rows without trailing blanks.
+    def on_screen(component, width: 16, height: 10)
+      draw_text(width: 16, height: 6) { |frame, _| component.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: height)) }
+        .lines.map(&:rstrip)
+    end
+
+    def last_text(component, **pane) = on_screen(component, **pane).last[0, 15].rstrip
+
+    let(:twenty) { described_class.new(content: numbered(20).join("\n")) }
+
+    it "scrolls to the last line the screen shows: at_bottom? only once it shows" do
+      on_screen(twenty)
+      13.times { twenty.handle_key(key(:down)) }
+      expect([last_text(twenty), twenty.at_bottom?]).to eq(["line 19", false])
+
+      twenty.handle_key(key(:end))
+      expect([last_text(twenty), twenty.at_bottom?]).to eq(["line 20", true])
+
+      twenty.handle_key(key(:up))
+      expect([last_text(twenty), twenty.at_bottom?]).to eq(["line 19", false])
+    end
+
+    it "measures a pane one row past the bottom edge as the rows on the screen" do
+      on_screen(twenty, height: 7)
+      twenty.handle_key(key(:end))
+
+      expect(last_text(twenty, height: 7)).to eq("line 20")
+    end
+
+    it "keeps the newest line on the screen with follow: true" do
+      log = described_class.new(content: numbered(20).join("\n"), follow: true)
+      expect(last_text(log)).to eq("line 20")
+
+      log.content = numbered(21).join("\n")
+      expect(last_text(log)).to eq("line 21")
+    end
+
+    it "draws the scrollbar on the last column the screen shows" do
+      expect(on_screen(twenty, width: 30, height: 6).map { |row| row[15] }.join).to eq("▲█║║║▼")
+    end
+  end
+
   it "keeps the scrollbar out of the text's last column" do
     rows = (1..6).map { |n| format("row%02d-ABCDEFGHIJ", n) } # 16 columns
     wide = described_class.new(content: rows.join("\n"))

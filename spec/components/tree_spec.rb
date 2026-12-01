@@ -167,6 +167,23 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(drawn).to eq(["    n25", "    n26", "    n27", "    n28", ">   n29", "    n30"])
   end
 
+  it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
+    walk = lambda do |pane_height|
+      tree = described_class.new(nodes: (1..30).map { |i| {label: "n#{i}"} })
+      drawn = -> { draw_text(width: 10, height: 6) { |frame, _| tree.draw(frame, rect(0, 0, 10, pane_height)) } }
+      drawn.call
+      %i[page_down page_down end up up up up up up page_up].map { |name| tree.handle_key(key(name)) && [tree.selected_index, drawn.call] }
+    end
+
+    expect(walk.call(10)).to eq(walk.call(6))
+  end
+
+  it "draws its scrollbar on the last column the screen shows" do
+    drawn = draw_text(width: 10, height: 6) { |frame, _| long.draw(frame, rect(0, 0, 30, 6)) }
+
+    expect(drawn.lines.map { |line| line.chomp[-1] }.join).to eq("▲█║║║▼")
+  end
+
   it "takes Charming's cursor_index: and keymap: options, and tolerates the others" do
     picked = described_class.new(nodes: [{label: "a"}, {label: "b"}], cursor_index: 5, keymap: nil, height: 3)
 

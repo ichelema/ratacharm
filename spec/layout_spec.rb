@@ -85,6 +85,36 @@ module LayoutSpec
     slot(:select) { Tag.new(text: "pick") }
   end
 
+  # A header row over the tag, split with ratatui's Layout.split, which raises
+  # RangeError on a negative Rect.
+  class SplitView < Ratacharm::View
+    def panes(area) = {tag: rows(area).last}
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "head"), rows(area).first)
+      tag.draw(frame, rows(area).last)
+    end
+
+    private
+
+    def rows(area)
+      RatatuiRuby::Layout::Layout.split(area, direction: :vertical,
+        constraints: [RatatuiRuby::Layout::Constraint.length(1), RatatuiRuby::Layout::Constraint.fill(1)])
+    end
+  end
+
+  # PickerLayout over a real Select: open, it is taller than a short screen.
+  class DropdownController < HomeController
+    layout PickerLayout
+    slot(:select) { Ratacharm::Components::Select.new(options: %w[o1 o2 o3 o4 o5 o6]) }
+
+    def show = draw(SplitView.new(tag: tag))
+  end
+
+  class DropdownApplication < Charming::Application
+    routes { root "dropdown#show" }
+  end
+
   # A Charming string layout: it wraps `render`, `draw` skips it.
   class StringLayout < Charming::View
     def render = "framed #{yield_content}"
@@ -263,6 +293,43 @@ RSpec.describe Ratacharm::Layout do
     end
 
     expect(screen_text(build_controller(stacked).dispatch(:show), width: 10, height: 2).lines.map(&:rstrip)).to eq(%w[*side main])
+  end
+
+  describe "content_area" do
+    # The areas the content view gets from the layout's draw and panes.
+    def handed(content_area, area: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 30, height: 6))
+      seen = {}
+      content = Class.new(Ratacharm::View) do
+        define_method(:draw) { |_frame, given| seen[:draw] = given }
+        define_method(:panes) { |given| (seen[:panes] = given) && {} }
+      end.new
+      layout = Class.new(described_class) { define_method(:content_area, &content_area) }.new(content: content)
+
+      draw_text(width: 30, height: 6) { |frame, _| layout.draw(frame, area) }
+      layout.panes(area)
+      seen
+    end
+
+    it "hands the view no negative size when the chrome leaves no room: in draw and in panes" do
+      seen = handed(->(area) { area.with(y: area.y + 7, height: area.height - 7) })
+
+      expect(seen[:draw]).to have_attributes(x: 0, y: 7, width: 30, height: 0)
+      expect(seen[:panes]).to have_attributes(x: 0, y: 7, width: 30, height: 0)
+    end
+
+    it "hands the view a valid content_area as it is, also where it reaches past the layout's area" do
+      wide = RatatuiRuby::Layout::Rect.new(x: 25, y: 0, width: 10, height: 6)
+      seen = handed(->(_area) { wide })
+
+      expect(seen[:draw]).to eq(wide)
+      expect(seen[:panes]).to eq(wide)
+    end
+
+    it "keeps a view that splits its area on screen while an open dropdown leaves it no room" do
+      frames = run_app(LayoutSpec::DropdownApplication.new, keystroke("enter"), width: 30, height: 6)
+
+      expect(frames.last.lines.map(&:rstrip)).to eq(["o1 ▴", "> o1", "  o2", "  o3", "  o4", "  o5"])
+    end
   end
 
   it "keeps the layout's own helpers over slots of the same name" do

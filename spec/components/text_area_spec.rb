@@ -288,6 +288,14 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(draw_with_cursor(short, width: 4, height: 5)).to eq(["1   \n2   \n3   \n4   \n    \n", [1, 3]])
     end
 
+    it "keeps the cursor on the screen in a pane taller or wider than the screen" do
+      tall = described_class.new(value: ten_lines)
+      expect(draw_with_cursor(tall, width: 8, height: 3, area: rect(0, 0, 8, 10))).to eq(["line8   \nline9   \nline10  \n", [6, 2]])
+
+      wide = described_class.new(value: "y" * 30)
+      expect(draw_with_cursor(wide, width: 10, height: 1, area: rect(0, 0, 40, 1))).to eq(["yyyyyyyyy \n", [9, 0]])
+    end
+
     it "scrolls horizontally to keep the cursor visible" do
       area = described_class.new(value: "short\n#{"y" * 30}")
       expect(draw_with_cursor(area, width: 10, height: 2)).to eq(["          \nyyyyyyyyy \n", [9, 1]])
@@ -303,7 +311,7 @@ RSpec.describe Ratacharm::Components::TextArea do
     end
 
     it "draws the terminal cursor only while focused" do
-      frame = instance_spy(Ratacharm::ClippedFrame)
+      frame = instance_spy(Ratacharm::ClippedFrame, area: rect(0, 0, 10, 2))
 
       described_class.new(value: "abc").draw(frame, rect(0, 0, 10, 2))
       expect(frame).not_to have_received(:set_cursor_position)
@@ -316,7 +324,7 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(screen_text(area, width: 0, height: 0)).to eq("")
       expect(draw_with_cursor(area, width: 1, height: 1)).to eq([" \n", [0, 0]])
 
-      frame = instance_spy(Ratacharm::ClippedFrame)
+      frame = instance_spy(Ratacharm::ClippedFrame, area: rect(0, 0, 10, 2))
       # negative sizes: `area.height - 4` panes on a 2-row terminal
       [rect(0, 0, 10, 0), rect(0, 2, 10, 0), rect(0, 0, 0, 3), rect(2, 2, -1, -2), rect(0, 0, 1, -1)].each do |pane|
         expect { area.draw(frame, pane) }.not_to raise_error

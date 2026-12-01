@@ -102,7 +102,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        @area = area.intersection(frame.area) # ratatui draws the bar on the visible part only
+        @area = area
         # ratatui counts positions, not lines: 0..max_position, none without content (no bar).
         state = RatatuiRuby::ScrollbarState.new(content_length.zero? ? 0 : max_position + 1)
         state.position = position

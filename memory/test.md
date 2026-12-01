@@ -79,3 +79,7 @@ direttamente le funzioni sopra.
   `Process.kill(:KILL, child.pid) unless child.join(30)`.
 - Se il draw non torna (ICH-335), controlla prima il widget su un frame finto e solo dopo
   `screen_text`.
+- Un frame finto passato al draw di un componente deve rispondere ad `area`: il prepend
+  `Component::VisibleArea` chiama `frame.area` (PR #26). Per uno spy usa
+  `instance_spy(Ratacharm::ClippedFrame, area: <Rect dello schermo>)`; per un `Object.new`
+  definisci `def frame.area`.
