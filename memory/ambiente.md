@@ -30,6 +30,11 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `lib/charming/welcome/show_view.rb` (2026-11-17). Per la suite con il fork da un worktree
   usa un `Gemfile` temporaneo fuori dal repo, con `gemspec path: "<worktree>"` e
   `gem "charming", path: "<fork>"`, passato con `BUNDLE_GEMFILE` (ICH-325, 2026-11-20).
+- Senza `Gemfile.lock` il plugin `ruby-lsp` di Claude Code non parte: `ruby-lsp` 0.26.11 esce
+  con codice 78 ("Project contains a Gemfile, but no Gemfile.lock"), e un worktree nuovo non
+  ha il lock. Sul clone Linux l'hook locale `.git/hooks/post-checkout`, non versionato, esegue
+  `bundle install --local` quando il lock manca; git lo esegue anche dopo `git worktree add`.
+  Su Windows l'hook non c'è (2026-12-01).
 
 ## Comandi
 
