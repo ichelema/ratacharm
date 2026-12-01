@@ -105,6 +105,15 @@ RSpec.describe Ratacharm::Components::Table do
     expect(long.selected_index).to eq(0)
   end
 
+  it "keeps the window when the rows exactly fill the pane and the cursor moves up" do
+    long = described_class.new(rows: numbered(30), header: ["h"])
+    long.handle_key(key(:end))
+    lines(long, width: 10, height: 7) # the header and rows 25-30
+
+    long.handle_key(key(:up))
+    expect(lines(long, width: 10, height: 7)).to eq(["  h", "  row 25", "  row 26", "  row 27", "  row 28", "> row 29", "  row 30"])
+  end
+
   it "pages by the rows drawn whole when they are taller than one line" do
     tall = described_class.new(
       rows: (0...30).map { |i| RatatuiRuby::Widgets::Row.new(cells: ["r#{i}"], height: 2, bottom_margin: 1) },

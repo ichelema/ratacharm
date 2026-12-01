@@ -128,6 +128,15 @@ RSpec.describe Ratacharm::Components::List do
     expect(rows(long, height: 6)).to eq(["  x", "  y", "> z", "", "", ""])
   end
 
+  it "keeps the window when the items exactly fill the pane and the cursor moves up" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+
+    long.handle_key(key(:up))
+    expect(rows(long, height: 6)).to eq(["  item 25", "  item 26", "  item 27", "  item 28", "> item 29", "  item 30"])
+  end
+
   it "expands hard tabs in labels to 8-column stops" do
     columns = described_class.new(items: ["name\tsize", "a.txt\t12"])
 
