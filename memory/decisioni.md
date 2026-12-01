@@ -96,3 +96,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     schermo), dichiarare il limite nella doc, e la firma `rect(area, screen)` (sotto un Layout
     la view non conosce lo schermo). `Layout` continua a passare un `content_area` valido
     invariato, anche oltre l'area del layout.
+17. **2026-12-01 — Truecolor incompleto: il componente mancante vale 0** (scelta dell'utente,
+    ICH-345, PR #29). Vale una regola sola per 38, 48 e 58, anche quando mancano tutti e tre i
+    componenti: `\e[38;2m` dà il nero `#000000`. Scartato: ignorare il colore, che i criteri
+    dell'issue permettevano. libghostty-vt ignora questi SGR (review della PR #29): la regola
+    segue ECMA-48 e i test richiesti dall'issue, non quel terminale. Il commento con questa
+    decisione non è su Linear: la scrittura è stata rifiutata dai permessi della sessione.
