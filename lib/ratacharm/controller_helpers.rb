@@ -73,7 +73,8 @@ module Ratacharm
     # Right before drawing: the view gets the app theme (a `theme` assign it
     # brought wins), and every Component assign picks up its `focused`
     # flag plus the app theme, so components show focus and theme colors without
-    # per-controller wiring. The focused flag goes to the component the focused
+    # per-controller wiring, and the screen's area, for the panes a component
+    # computes (Toast#rect). The focused flag goes to the component the focused
     # slot resolves to, under any assign name; a slot without a component
     # matches the assign of the same name. Other bodies (lambdas) pass through.
     def sync_view(view)
@@ -88,6 +89,7 @@ module Ratacharm
 
         value.focused = target ? value.equal?(target) : name == current
         value.app_theme = app_theme
+        value.screen_area = screen_area
       end
     end
 
