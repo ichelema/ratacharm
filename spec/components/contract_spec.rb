@@ -29,7 +29,7 @@ RSpec.describe "Component contract" do
     "Chart" => [-> { c::Chart.new(series: [1, 3, 2, 5, 4]) }, true],
     "EmptyState" => [-> { c::EmptyState.new }, false],
     "Filepicker" => [-> { c::Filepicker.new(root: __dir__) }, true],
-    "Form" => [-> { c::Form.new(fields: (1..8).map { |n| {name: :"f#{n}", label: "Field #{n}"} }) }, true],
+    "Form" => [-> { c::Form.new(fields: (1..8).map { |n| {name: :"f#{n}", label: "Field #{n}", input: c::TextInput.new(value: "value #{n} " * 5)} }) }, true],
     "Gauge" => [-> { c::Gauge.new }, false],
     "HelpOverlay" => [-> { c::HelpOverlay.new(bindings: {"q" => :quit, "j" => :down, "k" => :up}) }, false],
     "Image" => [-> { c::Image.new(source: kitty, rows: 2, cols: 2) }, false],
