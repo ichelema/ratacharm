@@ -35,6 +35,14 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   ha il lock. Sul clone Linux l'hook locale `.git/hooks/post-checkout`, non versionato, esegue
   `bundle install --local` quando il lock manca; git lo esegue anche dopo `git worktree add`.
   Su Windows l'hook non c'è (2026-12-01).
+- Una sessione entrata in un worktree con `EnterWorktree` è isolata lì: rifiuta
+  `git worktree add` verso un altro path di `.claude/worktrees/`, i comandi git composti e le
+  funzioni di shell, e i subagenti che lancia ereditano l'isolamento (ogni loro Bash in un
+  worktree di review viene rifiutato). Nel loop di review crea i worktree di review e lancia i
+  reviewer con la sessione fuori dal worktree di implementazione (`ExitWorktree` con `keep`);
+  rientra solo per i fix (PR #26, 2026-12-01).
+- Prima di `git worktree remove` ferma il `ruby-lsp` figlio della sessione che ha il worktree
+  come directory corrente (`/proc/*/cwd`): `ExitWorktree` non lo chiude (2026-12-01).
 
 ## Comandi
 
