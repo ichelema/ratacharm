@@ -47,15 +47,20 @@ module Ratacharm
     # Panes and content_area may size from slot components, so the probe reads
     # them on demand, over view assigns as the layout will, but not over its
     # own methods (Kernel's private ones aside) nor Charming's layout assigns.
+    # They come with the screen's area, as sync_view hands it to the layout's
+    # assigns: the probe and the layout compute the same panes (Toast#rect).
     def layout_slots(probe)
       controller = self
+      area = screen_area
       self.class.slot_definitions.each_key do |name|
         own = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
         next if LAYOUT_ASSIGNS.include?(name) || (own && !Kernel.private_method_defined?(name))
 
-        probe.define_singleton_method(name) { controller.component_for(name) }
+        probe.define_singleton_method(name) do
+          controller.component_for(name).tap { |component| component.screen_area = area if component.is_a?(Ratacharm::Component) }
+        end
       end
-      probe.panes(screen_area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && app_slot?(name) }
+      probe.panes(area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && app_slot?(name) }
     end
 
     # The controller's `layout` when it is a Ratacharm::Layout.
