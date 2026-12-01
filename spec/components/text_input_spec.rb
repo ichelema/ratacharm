@@ -288,7 +288,7 @@ RSpec.describe Ratacharm::Components::TextInput do
 
     it "draws the terminal cursor only while focused" do
       input = described_class.new(value: "abc")
-      frame = instance_spy(Ratacharm::ClippedFrame)
+      frame = instance_spy(Ratacharm::ClippedFrame, area: rect(0, 0, 10, 1))
 
       input.draw(frame, rect(0, 0, 10, 1))
       expect(frame).not_to have_received(:set_cursor_position)
@@ -301,7 +301,7 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(screen_text(input, width: 0, height: 0)).to eq("")
       expect(draw_with_cursor(input, width: 1)).to eq([" \n", [0, 0]])
 
-      frame = instance_spy(Ratacharm::ClippedFrame)
+      frame = instance_spy(Ratacharm::ClippedFrame, area: rect(0, 0, 10, 1))
       [rect(0, 0, 0, 1), rect(0, 1, 10, 0)].each do |area|
         expect { input.draw(frame, area) }.not_to raise_error
       end

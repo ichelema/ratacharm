@@ -178,9 +178,12 @@ module Ratacharm
     end
 
     # Charming hit-testing wants its own Rect (cover?/inset); pane rects come
-    # from ratatui's Layout.split, so convert. Panes have no border/padding of
-    # their own here — inner_rect equals rect.
+    # from ratatui's Layout.split, so convert. The target is the pane's part
+    # on the screen, the area its component draws in (Component.visible_area),
+    # so pane-local clicks land on the drawn cells. Panes have no
+    # border/padding of their own here — inner_rect equals rect.
     def mouse_target(name, rect)
+      rect = Ratacharm::Component.visible_area(rect, screen_area)
       charming_rect = Charming::Layout::Rect.new(
         x: rect.x, y: rect.y, width: rect.width, height: rect.height
       )

@@ -106,6 +106,7 @@ RSpec.describe Ratacharm::Components::Canvas do
       # code's draw never returns, so the fake frame comes before screen_text.
       def widget_for(canvas)
         frame = Object.new
+        def frame.area = RatatuiRuby::Layout::Rect.new(width: 10, height: 5)
         def frame.render_widget(widget, _area) = (@widget = widget)
         canvas.draw(frame, RatatuiRuby::Layout::Rect.new(width: 10, height: 5))
         frame.instance_variable_get(:@widget)

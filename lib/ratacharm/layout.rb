@@ -26,15 +26,16 @@ module Ratacharm
   #
   # Charming's string layouts keep wrapping `render`; `draw` skips them.
   class Layout < View
+    # Never a negative content_area (tall chrome): Layout.split in the view rejects it.
     def draw(frame, area)
-      content.draw(frame, content_area(area))
+      content.draw(frame, Component.visible_area(content_area(area)))
     end
 
     # Where the screen's view goes: the whole area unless overridden.
     def content_area(area) = area
 
     def panes(area)
-      content.respond_to?(:panes) ? content.panes(content_area(area)) : {}
+      content.respond_to?(:panes) ? content.panes(Component.visible_area(content_area(area))) : {}
     end
   end
 end

@@ -66,14 +66,13 @@ module Ratacharm
       private
 
       # LineGauge has one filled style, so repaint the cells it filled: on the
-      # visible part of the pane (where ClippedFrame drew it), after the label
-      # and one space, floor(line width * ratio) cells — ratatui's math.
+      # visible part of the pane (draw gets no other), after the label and one
+      # space, floor(line width * ratio) cells — ratatui's math.
       def paint_gradient(frame, area)
-        visible = area.intersection(frame.area)
-        return if visible.nil? || visible.empty?
+        return if area.empty?
 
         start = label_width + 1
-        width = visible.width - start
+        width = area.width - start
         return unless width.positive?
 
         colors = Charming::UI::Gradient.steps(@gradient.first, @gradient.last, width).first((width * ratio).floor)
@@ -83,7 +82,7 @@ module Ratacharm
               spans: colors.map { |color| RatatuiRuby::Text::Span.new(content: complete, style: {fg: color}) }
             )
           ),
-          RatatuiRuby::Layout::Rect.new(x: visible.x + start, y: visible.y, width: colors.length, height: 1)
+          RatatuiRuby::Layout::Rect.new(x: area.x + start, y: area.y, width: colors.length, height: 1)
         )
       end
 

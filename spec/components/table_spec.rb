@@ -114,6 +114,18 @@ RSpec.describe Ratacharm::Components::Table do
     expect(lines(long, width: 10, height: 7)).to eq(["  h", "  row 25", "  row 26", "  row 27", "  row 28", "> row 29", "  row 30"])
   end
 
+  it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
+    walk = lambda do |pane_height|
+      long = described_class.new(rows: numbered(30), header: ["h"])
+      pane = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 10, height: pane_height)
+      drawn = -> { draw_text(width: 10, height: 6) { |frame, _| long.draw(frame, pane) } }
+      drawn.call
+      %i[page_down page_down end up up up up up up page_up].map { |name| long.handle_key(key(name)) && [long.selected_index, drawn.call] }
+    end
+
+    expect(walk.call(10)).to eq(walk.call(6))
+  end
+
   it "pages by the rows drawn whole when they are taller than one line" do
     tall = described_class.new(
       rows: (0...30).map { |i| RatatuiRuby::Widgets::Row.new(cells: ["r#{i}"], height: 2, bottom_margin: 1) },
