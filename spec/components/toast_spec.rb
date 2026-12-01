@@ -255,6 +255,15 @@ RSpec.describe Ratacharm::Components::Toast do
       expect([cell(toast, 9, 1).bg, cell(toast, 13, 1).bg]).to eq([:red, nil])
     end
 
+    # The draw gets the frame's visible part: the screen the controller handed
+    # over, older than the frame while a resize is on its way, bounds the pane only.
+    it "paints at the corner of the frame's visible part, also past the screen the controller handed over" do
+      toast.screen_area = area.with(width: 12)
+
+      expect(rows(over_backdrop(toast)).first(3)).to eq(["xxxxxxxxxx╭────────╮", "xxxxxxxxxx│ Saved! │", "xxxxxxxxxx╰────────╯"])
+      expect(toast.rect(area).to_ary).to eq([2, 0, 10, 3])
+    end
+
     it "clips lines longer than a fixed text width" do
       expect(rows(over_backdrop(described_class.new(message: "a long message", width: 4), width: 8, height: 3))).to eq([
         "╭──────╮",
