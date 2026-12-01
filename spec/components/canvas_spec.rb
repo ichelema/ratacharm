@@ -166,6 +166,13 @@ RSpec.describe Ratacharm::Components::Canvas do
       end
     end
 
+    it "maps clicks onto the part of a pane the screen shows, for a pane past its edges" do
+      draw_text(width: 20, height: 6) { |frame, _| canvas.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 30, height: 10)) }
+
+      x, y = canvas.handle_mouse(pane_click(19, 5)).value # the last cell on the screen: 20 x 6 cells over the bounds
+      expect([x, y.round(2)]).to eq([97.5, 8.33])
+    end
+
     # Drawing a dot at the point a click returns must light the clicked cell.
     it "returns a point ratatui draws in the clicked cell, for every cell and marker" do
       %i[braille dot half_block].each do |marker|
