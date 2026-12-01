@@ -105,6 +105,14 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(tree.rows.length).to eq(4) # label-path keyed expansion survives
   end
 
+  it "selects the clicked row through the scroll offset" do
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # scrolled to n25-n30
+
+    expect(long.handle_mouse(pane_mouse(0))).to eq(result.handled)
+    expect(long.selected_node[:label]).to eq("n25")
+  end
+
   it "expand_all! opens every branch" do
     expect(deep.rows.length).to eq(2)
     deep.expand_all!
@@ -148,6 +156,15 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(long.selected_index).to eq(24)
     long.handle_key(key(:home))
     expect(long.selected_index).to eq(0)
+  end
+
+  it "keeps the window when the rows exactly fill the pane and the cursor moves up" do
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # scrolled to n25-n30
+
+    long.handle_key(key(:up))
+    drawn = screen_text(long, width: 10, height: 6).lines.map { |line| line.chomp[0...-1].rstrip } # without the scrollbar column
+    expect(drawn).to eq(["    n25", "    n26", "    n27", "    n28", ">   n29", "    n30"])
   end
 
   it "takes Charming's cursor_index: and keymap: options, and tolerates the others" do
