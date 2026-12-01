@@ -47,15 +47,20 @@ module Ratacharm
     # Panes and content_area may size from slot components, so the probe reads
     # them on demand, over view assigns as the layout will, but not over its
     # own methods (Kernel's private ones aside) nor Charming's layout assigns.
+    # They come with the screen's area, as sync_view hands it to the layout's
+    # assigns: the probe and the layout compute the same panes (Toast#rect).
     def layout_slots(probe)
       controller = self
+      area = screen_area
       self.class.slot_definitions.each_key do |name|
         own = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
         next if LAYOUT_ASSIGNS.include?(name) || (own && !Kernel.private_method_defined?(name))
 
-        probe.define_singleton_method(name) { controller.component_for(name) }
+        probe.define_singleton_method(name) do
+          controller.component_for(name).tap { |component| component.screen_area = area if component.is_a?(Ratacharm::Component) }
+        end
       end
-      probe.panes(screen_area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && app_slot?(name) }
+      probe.panes(area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && app_slot?(name) }
     end
 
     # The controller's `layout` when it is a Ratacharm::Layout.
@@ -73,7 +78,8 @@ module Ratacharm
     # Right before drawing: the view gets the app theme (a `theme` assign it
     # brought wins), and every Component assign picks up its `focused`
     # flag plus the app theme, so components show focus and theme colors without
-    # per-controller wiring. The focused flag goes to the component the focused
+    # per-controller wiring, and the screen's area, for the panes a component
+    # computes (Toast#rect). The focused flag goes to the component the focused
     # slot resolves to, under any assign name; a slot without a component
     # matches the assign of the same name. Other bodies (lambdas) pass through.
     def sync_view(view)
@@ -88,6 +94,7 @@ module Ratacharm
 
         value.focused = target ? value.equal?(target) : name == current
         value.app_theme = app_theme
+        value.screen_area = screen_area
       end
     end
 

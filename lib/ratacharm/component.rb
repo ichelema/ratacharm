@@ -50,6 +50,9 @@ module Ratacharm
 
     attr_accessor :focused
     attr_writer :app_theme
+    # The screen's area, from ControllerHelpers#draw before it reads the view's
+    # panes: a component that computes its own pane (Toast#rect) clips to it.
+    attr_writer :screen_area
 
     def initialize(theme: nil, **assigns)
       super(**assigns)
