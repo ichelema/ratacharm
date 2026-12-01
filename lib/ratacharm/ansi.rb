@@ -115,7 +115,7 @@ module Ratacharm
       when 59 then state[:underline_color] = nil
       when 38, 48, 58
         color, consumed = extended_color(codes, index)
-        state[EXTENDED[code]] = color
+        state[EXTENDED[code]] = color if color
         return consumed
       end
       1
@@ -124,7 +124,7 @@ module Ratacharm
     # 38;5;n (indexed) or 38;2;r;g;b (truecolor) → [color, parameters consumed];
     # the same for 48 and 58. A truecolor component cut off by the end of the
     # sequence is 0. An unknown color-space selector is consumed with the
-    # 38/48/58 and ignored.
+    # 38/48/58 and ignored: nil, and the color in use stays.
     def extended_color(codes, index)
       case codes[index + 1]
       when 5 then [codes[index + 2].to_i.clamp(0, 255).to_s, 3]
