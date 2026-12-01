@@ -20,6 +20,7 @@ module Ratacharm
       21 => %i[bold], 22 => %i[bold dim], 23 => %i[italic], 24 => %i[underlined],
       25 => %i[slow_blink rapid_blink], 27 => %i[reversed], 28 => %i[hidden], 29 => %i[crossed_out]
     }.freeze
+    EXTENDED = {38 => :fg, 48 => :bg, 58 => :underline_color}.freeze
 
     module_function
 
@@ -79,17 +80,18 @@ module Ratacharm
       [parts.join, column]
     end
 
-    def blank_state = {fg: nil, bg: nil, modifiers: []}
+    def blank_state = {fg: nil, bg: nil, underline_color: nil, modifiers: []}
 
     def style_of(state)
-      return nil if state[:fg].nil? && state[:bg].nil? && state[:modifiers].empty?
+      return nil if state[:fg].nil? && state[:bg].nil? && state[:underline_color].nil? && state[:modifiers].empty?
 
-      RatatuiRuby::Style::Style.new(fg: state[:fg], bg: state[:bg], modifiers: state[:modifiers].dup)
+      RatatuiRuby::Style::Style.new(**state, modifiers: state[:modifiers].dup)
     end
 
-    # Applies one SGR parameter list ("1;38;5;202") to the running state.
+    # Applies one SGR parameter list ("1;38;5;202") to the running state. An
+    # empty parameter is 0 (ECMA-48), also the last one: "1;" is bold, then reset.
     def apply(params, state)
-      codes = params.split(";").map(&:to_i)
+      codes = params.split(";", -1).map(&:to_i)
       codes = [0] if codes.empty?
       index = 0
       while index < codes.length
@@ -110,20 +112,23 @@ module Ratacharm
       when 49 then state[:bg] = nil
       when 90..97 then state[:fg] = BRIGHT[code - 90]
       when 100..107 then state[:bg] = BRIGHT[code - 100]
-      when 38, 48
+      when 59 then state[:underline_color] = nil
+      when 38, 48, 58
         color, consumed = extended_color(codes, index)
-        state[(code == 38) ? :fg : :bg] = color
+        state[EXTENDED[code]] = color
         return consumed
       end
       1
     end
 
-    # 38;5;n (indexed) or 38;2;r;g;b (truecolor) → [color, parameters consumed].
-    # An unknown color-space selector is consumed with the 38/48 and ignored.
+    # 38;5;n (indexed) or 38;2;r;g;b (truecolor) → [color, parameters consumed];
+    # the same for 48 and 58. A truecolor component cut off by the end of the
+    # sequence is 0. An unknown color-space selector is consumed with the
+    # 38/48/58 and ignored.
     def extended_color(codes, index)
       case codes[index + 1]
       when 5 then [codes[index + 2].to_i.clamp(0, 255).to_s, 3]
-      when 2 then [format("#%02x%02x%02x", *codes[index + 2, 3].map { |c| c.to_i.clamp(0, 255) }), 5]
+      when 2 then [format("#%02x%02x%02x", *Array.new(3) { |i| codes[index + 2 + i].to_i.clamp(0, 255) }), 5]
       when nil then [nil, 1]
       else [nil, 2]
       end

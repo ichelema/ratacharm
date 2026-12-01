@@ -33,6 +33,14 @@ RSpec.describe Ratacharm::Components::Paragraph do
     expect(cell(paragraph, 4, 0).fg).to be_nil
   end
 
+  # Ansi.text raised ArgumentError: the draw ended on the error screen.
+  it "draws a truecolor SGR with empty or missing components" do
+    paragraph = described_class.new(text: "\e[38;2;255;;mred\e[0m \e[48;2;0;128mgreen")
+
+    expect(rows(screen_text(paragraph, width: 10, height: 1))).to eq(["red green "])
+    expect([cell(paragraph, 0, 0).fg, cell(paragraph, 4, 0).bg]).to eq(["#ff0000", "#008000"])
+  end
+
   it "re-reads a callable text on every draw and replaces it with text=" do
     count = 1
     paragraph = described_class.new(text: -> { "n=#{count}" })
