@@ -74,6 +74,8 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
 
 - ICH-209: chiusa il 2026-11-23 con la PR #23, prima di ICH-339 per scelta dell'utente.
+- ICH-629 (dalla review della PR #26): il 2026-12-01 l'utente ha scelto di farla subito, prima
+  di ICH-344.
 - ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.
