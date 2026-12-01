@@ -88,3 +88,11 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     solo in 9; nelle 32 sessioni dal 2026-11-17 `memory/test.md` e
     `memory/integrazione-charming.md` non risultano mai letti; `reflect` non è mai stato usato.
     Le stesse regole valgono in notcursesruby e in Ethereal.
+16. **2026-12-01 — ICH-629: lo schermo al Toast** (scelta dell'utente, PR #27). Tra le tre
+    correzioni dell'issue l'utente ha scelto di dare lo schermo a `Toast#rect`. Il controller
+    lo passa a ogni componente (`Component#screen_area=`) prima di leggere i pane; la firma
+    `rect(area)` non cambia. Scartate: tagliare allo schermo il `content_area` di `Layout`
+    (cambia la decisione della PR #26 e non copre una view che calcola da sola un'area fuori
+    schermo), dichiarare il limite nella doc, e la firma `rect(area, screen)` (sotto un Layout
+    la view non conosce lo schermo). `Layout` continua a passare un `content_area` valido
+    invariato, anche oltre l'area del layout.

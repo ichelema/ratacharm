@@ -60,3 +60,8 @@ nel progetto Linear Ratacharm.
     il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
     funzionano. Corretti gli assign con il nome di un metodo che una libreria aggiunge a
     `Object` (`presence`, vedi [bug.md](bug.md), GEN-10).
+16. **Sequenza di escape incompleta** (low). Nel verify di ICH-629 (rcvt, Linux, 2026-12-01,
+    uguale su `master` a `2da04dc`): dopo i byte `\e[<0;`, inizio di un report del mouse senza
+    la fine, l'app ignora ctrl+c e `q` inviati subito dopo e resta aperta fino al limite di
+    tempo. Con una sequenza completa (`\e[<0;99;99M`) l'app esce pulita. Non controllato: se i
+    tasti successivi tornano a funzionare, e se la causa è il parser di crossterm.

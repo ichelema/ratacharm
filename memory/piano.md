@@ -25,7 +25,8 @@ stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il pr
 - F1 chiusa: ICH-314…ICH-324, PR #4…#11.
 - F2 chiusa: ICH-325…ICH-332, PR #12…#16. La PR #14 ha chiuso anche ICH-383 e ICH-384 della F7.
 - F3 chiusa: ICH-333…ICH-343, PR #17…#22, #25 e #26. Le PR #23 e #24 hanno chiuso ICH-209 e
-  ICH-589, fuori dalla revisione. La review della PR #26 ha aperto ICH-629.
+  ICH-589, fuori dalla revisione. La review della PR #26 ha aperto ICH-629, chiusa con la
+  PR #27.
 - F4 in corso.
 
 ## Le issue in Linear
@@ -74,8 +75,8 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
 
 - ICH-209: chiusa il 2026-11-23 con la PR #23, prima di ICH-339 per scelta dell'utente.
-- ICH-629 (dalla review della PR #26): il 2026-12-01 l'utente ha scelto di farla subito, prima
-  di ICH-344.
+- ICH-629 (dalla review della PR #26): chiusa il 2026-12-01 con la PR #27, prima di ICH-344
+  per scelta dell'utente.
 - ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.
@@ -126,7 +127,7 @@ Una modifica nel punto comune chiude più issue della classe.
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:39`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
-| Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#mouse_target` e da `Layout` (PR #26) | ICH-341, ICH-342, ICH-343 | ICH-369, ICH-370 (tendina aperta); ICH-629 (bersaglio del Toast calcolato sull'area intera) |
+| Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#mouse_target` e da `Layout` (PR #26), e da `Toast#rect` con lo schermo dato dal controller (PR #27) | ICH-341, ICH-342, ICH-343, ICH-629 | ICH-369, ICH-370 (tendina aperta) |
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List#rewind` (`lib/ratacharm/components/list.rb:145`) come helper unico | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
 
