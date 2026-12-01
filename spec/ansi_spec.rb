@@ -18,6 +18,7 @@ RSpec.describe Ratacharm::Ansi do
   it "maps SGR attributes and basic/bright colors onto ratatui styles" do
     expect(spans("\e[1;31mred\e[0m plain")).to eq([[["red", [:red, nil, [:bold]]], [" plain", nil]]])
     expect(spans("\e[97;104mx")).to eq([[["x", [:white, :light_blue, []]]]])
+    expect(spans("\e[37mx")).to eq([[["x", [:gray, nil, []]]]])
     expect(spans("\e[37;90mx")).to eq([[["x", [:dark_gray, nil, []]]]])
     expect(spans("\e[2;3;4;7;9mx")).to eq([[["x", [nil, nil, %i[dim italic underlined reversed crossed_out]]]]])
   end
@@ -30,6 +31,11 @@ RSpec.describe Ratacharm::Ansi do
   it "resets attributes and colors selectively" do
     expect(spans("\e[1;2mb\e[22mn")).to eq([[["b", [nil, nil, %i[bold dim]]], ["n", nil]]])
     expect(spans("\e[31;42mx\e[39my\e[49mz")).to eq([[["x", [:red, :green, []]], ["y", [nil, :green, []]], ["z", nil]]])
+  end
+
+  # tput sgr0 ends with the empty form.
+  it "reads an SGR without parameters as a full reset" do
+    expect(spans("\e[31mr\e[mp")).to eq([[["r", [:red, nil, []]], ["p", nil]]])
   end
 
   it "carries SGR state across lines, like a terminal" do
