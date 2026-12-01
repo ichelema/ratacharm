@@ -105,6 +105,14 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(tree.rows.length).to eq(4) # label-path keyed expansion survives
   end
 
+  it "selects the clicked row through the scroll offset" do
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # scrolled to n25-n30
+
+    expect(long.handle_mouse(pane_mouse(0))).to eq(result.handled)
+    expect(long.selected_node[:label]).to eq("n25")
+  end
+
   it "expand_all! opens every branch" do
     expect(deep.rows.length).to eq(2)
     deep.expand_all!
