@@ -43,7 +43,7 @@ skill `trinity:linear`. Fasi, ordine, classi di causa e vincoli sono in
 ### Comandi
 
 L'utente lancia i comandi della tabella: il modello non può invocarli. Proponi il comando con i
-suoi argomenti e fermati. `<modello>` è il suffisso scelto allo step 1, per esempio `opus`: i
+suoi argomenti e fermati. `<modello>` è il suffisso scelto allo step 1, per esempio `fable`: i
 comandi successivi lo usano per trovare il worktree, quindi resta lo stesso anche se la sessione
 usa un altro modello.
 
@@ -55,7 +55,7 @@ usa un altro modello.
 | 4 | `/trinity:workflow:2_work-verify ICH-<n> <modello>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
 | 5 | `/trinity:workflow:3_independent-review ICH-<n> <modello>` | Review avversaria in sola lettura |
 | 6 | Merge della PR | Lo fa l'utente |
-| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327-opus`) ed esegue la «Chiusura dopo il merge» |
+| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327-fable`) ed esegue la «Chiusura dopo il merge» |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
@@ -93,7 +93,7 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 - **Più issue in un branch** solo se hanno la stessa label. È una regola del progetto, più
   stretta del comando, che chiede solo lo stesso prefisso. Decidi il gruppo prima dello step 1:
   parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
-  elenco di issue a ogni comando (`master ICH-326 ICH-327 opus` → `bug/ICH-326-327-opus`): i
+  elenco di issue a ogni comando (`master ICH-326 ICH-327 fable` → `bug/ICH-326-327-fable`): i
   comandi successivi cercano il branch con il nome ricavato dalle issue.
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
   un'issue di sola spec, la spec deve fallire sul mutante descritto nell'issue. Per un panic o

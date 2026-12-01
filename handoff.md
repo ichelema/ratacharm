@@ -21,14 +21,14 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
    sola spec su `ansi_spec`. La sua riga «Nella stessa PR» cita ICH-345 e ICH-346, che hanno la
    label `Bug`: la regola del progetto vuole la stessa label in un branch.
 3. Proponi all'utente il comando qui sotto e fermati: lo lancia lui. Il branch atteso è
-   `improvments/ICH-344-opus`.
+   `improvments/ICH-344-fable`.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-344 opus
+   /trinity:workflow:1_create-worktree master ICH-344 fable
    ```
 
 4. Dopo ICH-344 vengono ICH-345 e ICH-346 insieme (label `Bug`, stessa riga «Nella stessa PR»;
-   ICH-345 blocca ICH-346), con `master ICH-345 ICH-346 opus`. Poi continua nell'ordine di
+   ICH-345 blocca ICH-346), con `master ICH-345 ICH-346 fable`. Poi continua nell'ordine di
    [memory/piano.md](memory/piano.md), da ICH-347.
 
 ## Decisioni che servono all'utente
