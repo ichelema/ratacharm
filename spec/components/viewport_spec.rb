@@ -350,6 +350,14 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(Ratacharm::Ansi).to have_received(:line).once
   end
 
+  it "converts an unchanged line again when the underline color it inherits changes" do
+    log = described_class.new(content: "\e[4;58;5;31mx\ny")
+
+    expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_31)
+    log.content = "\e[4;58;5;35mx\ny"
+    expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_35)
+  end
+
   it "measures only the new lines when a wrapped log grows" do
     log = described_class.new(content: numbered(50).join("\n"), wrap: true, follow: true)
     shown(log, width: 10, height: 5)
