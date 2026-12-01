@@ -138,6 +138,15 @@ RSpec.describe Ratacharm::Components::Table do
     expect(long.selected_row).to eq(["row 14"])
   end
 
+  it "selects the clicked row through the scroll offset" do
+    long = described_class.new(rows: numbered(30), header: ["h"])
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # the header and rows 26-30
+
+    expect(long.handle_mouse(click_at(1))).to eq(result.handled) # the first row under the header
+    expect(long.selected_row).to eq(["row 26"])
+  end
+
   it "maps clicks through taller rows and a header margin" do
     tall = described_class.new(
       rows: %w[a b c].map { |name| RatatuiRuby::Widgets::Row.new(cells: [name], height: 2) },

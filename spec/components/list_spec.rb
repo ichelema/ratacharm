@@ -68,6 +68,15 @@ RSpec.describe Ratacharm::Components::List do
     expect(long.selected_item).to eq("item 9")
   end
 
+  it "selects the clicked row through the scroll offset" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+
+    expect(long.handle_mouse(click_at(0))).to eq(result.handled)
+    expect(long.selected_item).to eq("item 25")
+  end
+
   it "activates the clicked item when activate_on_click is set" do
     activating = described_class.new(items: %w[a b c], activate_on_click: true)
 
