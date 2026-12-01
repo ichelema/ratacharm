@@ -85,7 +85,7 @@ module Ratacharm
     def style_of(state)
       return nil if state[:fg].nil? && state[:bg].nil? && state[:underline_color].nil? && state[:modifiers].empty?
 
-      RatatuiRuby::Style::Style.new(**state, modifiers: state[:modifiers].dup)
+      RatatuiRuby::Style::Style.new(fg: state[:fg], bg: state[:bg], underline_color: state[:underline_color], modifiers: state[:modifiers].dup)
     end
 
     # Applies one SGR parameter list ("1;38;5;202") to the running state. An
