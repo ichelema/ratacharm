@@ -54,7 +54,7 @@ documentato). "e2e" = riprodotto con il runtime reale sul terminale di test. I p
 | IMG-1 | con `NO_COLOR` l'`Image` non mostra nulla: crossterm toglie il colore con l'id (COV-08) | `components/image.rb` | corretto (testo di fallback) |
 | IMG-2 | `Image` con più di 297 righe o colonne: `TypeError` opaco al draw; ogni draw costruisce tutto il blocco (NAV-25) | `components/image.rb` | corretto (`ensure_in_range!`, solo le celle visibili) |
 | DRAW-6 | un rect di dimensione negativa (`area.width - 4` su un terminale stretto) arriva a ratatui: `RangeError`, l'ErrorScreen non si chiude con ctrl+c (EX-01) | `renderer.rb` | corretto (`ClippedFrame#clip`) |
-| DRAW-7 | un componente disegnato su un'area negativa o con origine negativa solleva un errore (StatusBar, EmptyState, HelpOverlay, Image, Sparkline, TextInput/TextArea) | `component.rb`, `text_input.rb`, `text_area.rb` | corretto (`Component::NonNegativeArea`) |
+| DRAW-7 | un componente disegnato su un'area negativa o con origine negativa solleva un errore (StatusBar, EmptyState, HelpOverlay, Image, Sparkline, TextInput/TextArea) | `component.rb`, `text_input.rb`, `text_area.rb` | corretto (`Component::NonNegativeArea`, dalla PR #26 `Component::VisibleArea`) |
 | TEXT-1 | `Ansi.text` e Paragraph perdono i `\t` (Embed, Paragraph, ErrorScreen) | `ansi.rb` | corretto (tab stop ogni 8 colonne) |
 | CLI-1 | gli errori della CLI dicono `Usage: charming ...` (GEN-09) | `cli.rb` | corretto |
 | PKG-01 | il gemspec dichiara MIT e impacchetta `LICENSE.txt`, che manca | `LICENSE.txt` | corretto (al merge) |
