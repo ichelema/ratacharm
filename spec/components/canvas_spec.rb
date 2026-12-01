@@ -106,6 +106,7 @@ RSpec.describe Ratacharm::Components::Canvas do
       # code's draw never returns, so the fake frame comes before screen_text.
       def widget_for(canvas)
         frame = Object.new
+        def frame.area = RatatuiRuby::Layout::Rect.new(width: 10, height: 5)
         def frame.render_widget(widget, _area) = (@widget = widget)
         canvas.draw(frame, RatatuiRuby::Layout::Rect.new(width: 10, height: 5))
         frame.instance_variable_get(:@widget)
@@ -163,6 +164,13 @@ RSpec.describe Ratacharm::Components::Canvas do
       [[0, 100], [100, 100], [0, 0], [100, 0]].zip(corners).each do |(corner_x, corner_y), (x, y)|
         expect([(x - corner_x).abs <= 10, (y - corner_y).abs <= 20]).to eq([true, true])
       end
+    end
+
+    it "maps clicks onto the part of a pane the screen shows, for a pane past its edges" do
+      draw_text(width: 20, height: 6) { |frame, _| canvas.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 30, height: 10)) }
+
+      x, y = canvas.handle_mouse(pane_click(19, 5)).value # the last cell on the screen: 20 x 6 cells over the bounds
+      expect([x, y.round(2)]).to eq([97.5, 8.33])
     end
 
     # Drawing a dot at the point a click returns must light the clicked cell.

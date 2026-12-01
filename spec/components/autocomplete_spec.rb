@@ -278,7 +278,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     it "places the terminal cursor on the input only while focused" do
       typed = described_class.new(suggestions: suggestions, value: "ru")
       area = RatatuiRuby::Layout::Rect.new(x: 2, y: 1, width: 10, height: 4)
-      frame = instance_spy(Ratacharm::ClippedFrame)
+      frame = instance_spy(Ratacharm::ClippedFrame, area: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 12, height: 5))
 
       typed.draw(frame, area)
       expect(frame).not_to have_received(:set_cursor_position)

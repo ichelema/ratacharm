@@ -137,6 +137,18 @@ RSpec.describe Ratacharm::Components::List do
     expect(rows(long, height: 6)).to eq(["  item 25", "  item 26", "  item 27", "  item 28", "> item 29", "  item 30"])
   end
 
+  it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
+    walk = lambda do |pane_height|
+      long = described_class.new(items: numbered(30))
+      pane = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 14, height: pane_height)
+      drawn = -> { draw_text(width: 14, height: 6) { |frame, _| long.draw(frame, pane) } }
+      drawn.call
+      %i[page_down page_down end up up up up up up page_up].map { |name| long.handle_key(key(name)) && [long.selected_index, drawn.call] }
+    end
+
+    expect(walk.call(10)).to eq(walk.call(6))
+  end
+
   it "expands hard tabs in labels to 8-column stops" do
     columns = described_class.new(items: ["name\tsize", "a.txt\t12"])
 

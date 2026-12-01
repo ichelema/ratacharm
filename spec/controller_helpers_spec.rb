@@ -112,8 +112,52 @@ module ControllerHelpersSpec
     def show = draw(DetailsView.new(list: list))
   end
 
+  # Panes from the spec: Rects, or nil/false for hidden ones.
+  class PlacedView < Ratacharm::View
+    def panes(_area) = {list: list_at, name: name_at}
+
+    def draw(frame, _area)
+      list.draw(frame, list_at) if list_at
+      name.draw(frame, name_at) if name_at
+    end
+  end
+
+  class PlacedController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    slot(:list) { Ratacharm::Components::List.new(items: %w[a b c]) }
+    slot(:name) { Ratacharm::Components::TextInput.new(value: "abcdefgh") }
+  end
+
   class Application < Charming::Application
     routes { root "home#show" }
+  end
+
+  # A list pane from view math (`area.height - 6`) that starts above a short screen.
+  module Offscreen
+    class ShowView < Ratacharm::View
+      def panes(area) = {list: Rect.new(x: 0, y: area.height - 6, width: 12, height: 6)}
+
+      def draw(frame, area)
+        list.draw(frame, panes(area)[:list])
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "picked=#{picked}"), Rect.new(x: 13, y: 0, width: 13, height: 1))
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      on_select :list, :pick
+      slot(:list) { Ratacharm::Components::List.new(items: %w[alpha beta gamma delta epsilon zeta]) }
+
+      def show = draw(ShowView.new(list: list, picked: @picked))
+
+      def pick(item) = (@picked = item) && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
   end
 
   class ThemedApplication < Charming::Application
@@ -286,6 +330,56 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
     expect { controller.dispatch(:show) }.not_to output.to_stdout
     expect(controller.mouse_targets.map { |target| target[:name] }).to eq(%i[button])
+  end
+
+  describe "panes partly off the screen" do
+    def rect(x, y, width, height) = ControllerHelpersSpec::Rect.new(x: x, y: y, width: width, height: height)
+
+    def placed(list_at, name_at = nil, width: 80, height: 24)
+      build_controller(ControllerHelpersSpec::PlacedController, app: ControllerHelpersSpec::Application.new,
+        screen: Charming::Screen.new(width: width, height: height)).tap do |controller|
+        controller.define_singleton_method(:show) { draw(ControllerHelpersSpec::PlacedView.new(list: list, name: name, list_at: list_at, name_at: name_at)) }
+        controller.dispatch(:show)
+      end
+    end
+
+    def target(controller, name) = controller.mouse_targets.find { |target| target[:name] == name }
+
+    it "registers the part at non-negative coordinates as the pane's rect and inner_rect" do
+      target = target(placed(rect(-3, -2, 10, 6)), :list)
+
+      expect(target[:rect]).to have_attributes(x: 0, y: 0, width: 7, height: 4)
+      expect(target[:inner_rect]).to have_attributes(x: 0, y: 0, width: 7, height: 4)
+    end
+
+    it "registers the part on the screen of a pane past its right and bottom edges" do
+      target = target(placed(rect(20, 2, 10, 6), width: 26, height: 4), :list)
+
+      expect(target[:rect]).to have_attributes(x: 20, y: 2, width: 6, height: 2)
+      expect(target[:inner_rect]).to have_attributes(x: 20, y: 2, width: 6, height: 2)
+    end
+
+    it "still skips hidden panes, nil or false" do
+      expect(placed(nil, false).mouse_targets).to be_empty
+    end
+
+    it "hits the drawn column of a pane that starts left of the screen" do
+      controller = placed(nil, rect(-3, 1, 12, 1), width: 26, height: 4)
+      expect(screen_text(controller.dispatch(:show), width: 26, height: 4).lines[1]).to start_with("abcdefgh ")
+
+      controller.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 2, y: 1)) # on the drawn "c"
+      controller.dispatch_key(key_event("X"))
+
+      expect(controller.component_for(:name).value).to eq("abXcdefgh")
+    end
+
+    it "hits the drawn row of a pane that starts above the screen, end to end" do
+      app = ControllerHelpersSpec::Offscreen::Application.new
+      frames = run_app(app, click(1, 0), release(1, 0), keystroke("enter"), width: 26, height: 4)
+
+      expect(frames.first.lines.first).to start_with("> alpha")
+      expect(frames.last.lines.first).to include("picked=alpha")
+    end
   end
 
   it "draws lambda bodies too, with no panes" do

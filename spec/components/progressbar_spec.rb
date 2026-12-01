@@ -127,6 +127,20 @@ RSpec.describe Ratacharm::Components::Progressbar do
         .to eq(Charming::UI::Gradient.steps(*gradient, 8).first(4) + [:dark_gray] * 4)
     end
 
+    it "paints the gradient over the gauge in a pane away from the origin" do
+      bar = described_class.new(total: 2, label: "", gradient: gradient).update(1)
+      pane = RatatuiRuby::Layout::Rect.new(x: 5, y: 1, width: 10, height: 1)
+
+      rows = headless(20, 3) do
+        RatatuiRuby.draw { |frame| bar.draw(Ratacharm::ClippedFrame.new(frame), pane) }
+        (0..1).map { |y| (0..14).map { |x| RatatuiRuby.get_cell_at(x, y).fg } }
+      end
+
+      # 9 columns of line after the empty label and its space, 4 filled; nothing on the row above
+      expect(rows[1]).to eq([nil] * 6 + Charming::UI::Gradient.steps(*gradient, 9).first(4) + [:dark_gray] * 5)
+      expect(rows[0].compact).to be_empty
+    end
+
     it "paints nothing outside the pane, on tiny or label-only areas" do
       bar = described_class.new(total: 2, gradient: gradient).complete!
 

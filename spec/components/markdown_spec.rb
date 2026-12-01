@@ -158,6 +158,16 @@ RSpec.describe Ratacharm::Components::Markdown do
       expect(shown(markdown, height: 12).first).to eq("• item 12")
     end
 
+    it "stops at the last line the screen shows in a pane taller than the screen" do
+      tall = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 20, height: 12)
+      long = described_class.new(content: list)
+      on_screen = -> { rows(draw_text(width: 20, height: 5) { |frame, _| long.draw(frame, tall) }) }
+      on_screen.call
+      long.handle_key(key("end"))
+
+      expect(on_screen.call).to eq((26..30).map { |n| "• item #{n}" })
+    end
+
     it "scrolls Viewport::WHEEL lines per wheel notch" do
       expect(markdown.handle_mouse(wheel(65))).to eq(result.handled)
       expect(shown(markdown).first).to eq("• item #{Ratacharm::Components::Viewport::WHEEL + 1}")

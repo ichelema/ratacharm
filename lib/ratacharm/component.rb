@@ -21,22 +21,31 @@ module Ratacharm
     FOCUS_STYLE = {fg: :yellow, modifiers: [:bold]}.freeze
 
     # View math on a tiny terminal (`area.height - 4`, `area.width - 30`) gives
-    # negative sizes and origins, which ratatui's native Rect methods reject:
-    # every component's draw gets the part of the area at non-negative
-    # coordinates instead (empty when nothing is left).
-    module NonNegativeArea
+    # negative sizes and origins, which ratatui's native Rect methods reject,
+    # and a pane may reach past the screen, where nothing is drawn: every
+    # component's draw gets the part of its area on the screen (see
+    # .visible_area), so it measures and lays out what ratatui shows.
+    module VisibleArea
       def draw(frame, area)
-        return super if area.x >= 0 && area.y >= 0 && area.width >= 0 && area.height >= 0
-
-        x = [area.x, 0].max
-        y = [area.y, 0].max
-        super(frame, area.with(x: x, y: y, width: [area.right - x, 0].max, height: [area.bottom - y, 0].max))
+        super(frame, Component.visible_area(area, frame.area))
       end
     end
 
     def self.inherited(subclass)
       super
-      subclass.prepend(NonNegativeArea)
+      subclass.prepend(VisibleArea)
+    end
+
+    # The part of *area* at non-negative coordinates and, given *screen* (a
+    # frame's area, at the origin), on it: the origin moves in, the far edges
+    # stay. Always a Rect: empty, on the edge the area left from, when nothing
+    # is left. Pane rects (ControllerHelpers) and a Layout's content_area go
+    # through it too, so the mouse and the views get the area components draw in.
+    # A class method: an instance method would shadow a `visible_area:` assign.
+    def self.visible_area(area, screen = nil)
+      x = area.x.clamp(0..screen&.right)
+      y = area.y.clamp(0..screen&.bottom)
+      area.with(x: x, y: y, width: area.right.clamp(x..screen&.right) - x, height: area.bottom.clamp(y..screen&.bottom) - y)
     end
 
     attr_accessor :focused

@@ -142,6 +142,9 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
   negative size, a negative origin or reaches past the screen is laid out
   again in the visible part of the rect (shifted, not cropped), or draws
   nothing when no part is visible. ratatui panics or raises on these rects.
+  A Ratacharm component's `draw` likewise gets only the visible part of its
+  rect, so it scrolls and lays out what the screen shows, and a pane's mouse
+  target is that same part.
 - Ratacharm components and views passed to `render_widget` draw themselves.
 - Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped, also inside the
   children of Block, Layout, Overlay and Center: ratatui panics on them.
