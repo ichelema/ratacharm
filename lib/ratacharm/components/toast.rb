@@ -66,18 +66,7 @@ module Ratacharm
 
       # The box inside *area*: at the anchored corner of its visible part
       # (Component.visible_area, as the draw gets it), clipped to that part.
-      def rect(area)
-        area = Component.visible_area(area, @screen_area)
-        lines = message.split("\n")
-        text_width = @width || lines.map { |line| RatatuiRuby::Text.width(line) }.max || 0
-        width = [text_width + CHROME, area.width].min
-        height = [lines.size + 2, area.height].min
-        right, bottom = ANCHORS.fetch(@anchor)
-        RatatuiRuby::Layout::Rect.new(
-          x: area.x + (area.width - width) * right, y: area.y + (area.height - height) * bottom,
-          width: width, height: height
-        )
-      end
+      def rect(area) = anchored(Component.visible_area(area, @screen_area))
 
       def handle_key(event)
         Result.cancelled if Charming.key_of(event) == :escape
@@ -88,8 +77,11 @@ module Ratacharm
         Result.cancelled if event.respond_to?(:click?) && event.click?
       end
 
+      # *area* is the frame's visible part already (Component::VisibleArea):
+      # the screen the controller handed over bounds the pane only, so a frame
+      # that grew before the resize event is painted at its own corner.
       def draw(frame, area)
-        box = rect(area)
+        box = anchored(area)
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, box)
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
@@ -101,6 +93,19 @@ module Ratacharm
       end
 
       private
+
+      # The box at the anchored corner of *area*, clipped to it.
+      def anchored(area)
+        lines = message.split("\n")
+        text_width = @width || lines.map { |line| RatatuiRuby::Text.width(line) }.max || 0
+        width = [text_width + CHROME, area.width].min
+        height = [lines.size + 2, area.height].min
+        right, bottom = ANCHORS.fetch(@anchor)
+        RatatuiRuby::Layout::Rect.new(
+          x: area.x + (area.width - width) * right, y: area.y + (area.height - height) * bottom,
+          width: width, height: height
+        )
+      end
 
       def border_style
         focused ? focus_style : theme_style(kind, ACCENTS.fetch(kind))
