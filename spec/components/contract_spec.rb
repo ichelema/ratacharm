@@ -47,7 +47,7 @@ RSpec.describe "Component contract" do
     "Scrollbar" => [-> { c::Scrollbar.new(content_length: 50) }, true],
     "Select" => [-> { c::Select.new(options: long) }, true],
     "Sidebar" => [-> { c::Sidebar.new(routes: []) }, true],
-    "Sparkline" => [-> { c::Sparkline.new(data: (1..40).to_a) }, false],
+    "Sparkline" => [-> { c::Sparkline.new(values: (1..40).to_a) }, false],
     "Spinner" => [-> { c::Spinner.new }, false],
     "StatusBar" => [-> { c::StatusBar.new(left: "left", right: "right") }, false],
     "Stopwatch" => [-> { c::Stopwatch.new }, false],
