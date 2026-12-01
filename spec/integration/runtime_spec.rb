@@ -84,16 +84,19 @@ module RuntimeSpecApps
     end
   end
 
-  # An action that raises on "x".
+  # An action that raises on "x", and on "y" with a truncated truecolor SGR in the message.
   module Errors
     class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
 
       key "x", :explode
+      key "y", :explode_sgr
 
       def show = draw(Ratacharm::View.new.tap { |v| v.define_singleton_method(:draw) { |f, a| f.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "fine"), a) } })
 
       def explode = raise("kaboom")
+
+      def explode_sgr = raise("\e[38;2;255mboom")
     end
 
     class Application < Charming::Application
@@ -329,6 +332,13 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
       frames = run_app(app, keystroke("x"), keystroke("z"), keystroke("x"), keystroke("q"), quit: false, width: 50, height: 14)
 
       expect(frames.map { |frame| frame.include?("kaboom") }).to eq([false, true, false, true])
+    end
+
+    # Ansi.text raised on the SGR while drawing the error screen: the app exited.
+    it "shows an error whose message holds a truncated truecolor SGR" do
+      frames = run_app(app, keystroke("y"), keystroke("q"), quit: false, width: 50, height: 14)
+
+      expect(frames.last).to include("boom")
     end
 
     it "shows draw errors on the first frame and after a dismissal instead of crashing" do

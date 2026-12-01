@@ -10,6 +10,13 @@ RSpec.describe Ratacharm::Ansi do
     end
   end
 
+  # [[content, [fg, bg, underline color, modifiers] | nil], …] of a one-line string.
+  def underline_spans(string)
+    described_class.text(string).first.spans.map do |span|
+      [span.content, span.style && [span.style.fg, span.style.bg, span.style.underline_color, span.style.modifiers]]
+    end
+  end
+
   it "turns plain text into unstyled lines" do
     expect(spans("one\ntwo")).to eq([[["one", nil]], [["two", nil]]])
     expect(spans("")).to eq([[]])
@@ -26,6 +33,7 @@ RSpec.describe Ratacharm::Ansi do
   it "maps 256-color and truecolor sequences" do
     expect(spans("\e[38;5;202ma\e[48;2;1;2;3mb"))
       .to eq([[["a", ["202", nil, []]], ["b", ["202", "#010203", []]]]])
+    expect(spans("\e[38;2;300;0;0mx")).to eq([[["x", ["#ff0000", nil, []]]]]) # clamped to 255
   end
 
   it "resets attributes and colors selectively" do
@@ -37,6 +45,12 @@ RSpec.describe Ratacharm::Ansi do
   it "reads an SGR without parameters as a full reset" do
     expect(spans("\e[31mr\e[mp")).to eq([[["r", [:red, nil, []]], ["p", nil]]])
     expect(spans("\e[1;31;42mr\e[mp")).to eq([[["r", [:red, :green, [:bold]]], ["p", nil]]])
+  end
+
+  # ECMA-48: an empty parameter is 0. The last one was dropped.
+  it "reads an empty parameter as 0, also the last one" do
+    expect(spans("\e[1;31;42;mx")).to eq([[["x", nil]]])
+    expect(spans("\e[1;;31mx")).to eq([[["x", [:red, nil, []]]]])
   end
 
   it "carries SGR state across lines, like a terminal" do
@@ -71,6 +85,41 @@ RSpec.describe Ratacharm::Ansi do
 
   it "ignores malformed extended colors instead of raising" do
     expect(spans("\e[38;9mx")).to eq([[["x", nil]]])
+  end
+
+  # A 38, 48 or 58 without a known selector assigned nil: it cleared the color in use.
+  it "keeps the color in use on a malformed extended color" do
+    kept = [:red, :green, "31", [:underlined]]
+
+    expect(underline_spans("\e[31;42;4;58;5;31mx\e[38;9;48;9;58;9my\e[58mz\e[59mw"))
+      .to eq([["x", kept], ["y", kept], ["z", kept], ["w", [:red, :green, nil, [:underlined]]]])
+  end
+
+  # Fewer than three components raised ArgumentError.
+  it "reads the empty or missing components of a truecolor as 0" do
+    expect(spans("\e[38;2;255;;mx")).to eq([[["x", ["#ff0000", nil, []]]]])
+    expect(spans("\e[38;2;255;0mx")).to eq([[["x", ["#ff0000", nil, []]]]])
+    expect(spans("\e[48;2;0;128mx")).to eq([[["x", [nil, "#008000", []]]]])
+    expect(spans("\e[38;2;255mx")).to eq([[["x", ["#ff0000", nil, []]]]])
+    expect(spans("\e[38;2mx")).to eq([[["x", ["#000000", nil, []]]]])
+    expect(spans("\e[38;2;1;2;3;1mx")).to eq([[["x", ["#010203", nil, [:bold]]]]]) # the next parameter still applies
+  end
+
+  # SGR 58 took one parameter: the rest read as blink, red or resets.
+  it "reads SGR 58 as the underline color only" do
+    expect(underline_spans("\e[58;5;31mx")).to eq([["x", [nil, nil, "31", []]]])
+    expect(underline_spans("\e[1;58;2;0;0;0mx")).to eq([["x", [nil, nil, "#000000", [:bold]]]])
+    expect(underline_spans("\e[58;5;31;1mx")).to eq([["x", [nil, nil, "31", [:bold]]]])
+    expect(underline_spans("\e[58;2;255mx")).to eq([["x", [nil, nil, "#ff0000", []]]])
+  end
+
+  it "resets only the underline color on SGR 59, and it too on a full reset" do
+    expect(underline_spans("\e[4;58;5;31mx\e[59my"))
+      .to eq([["x", [nil, nil, "31", [:underlined]]], ["y", [nil, nil, nil, [:underlined]]]])
+    expect(underline_spans("\e[31;42;58;5;33mx\e[59my"))
+      .to eq([["x", [:red, :green, "33", []]], ["y", [:red, :green, nil, []]]])
+    expect(underline_spans("\e[58;5;31mx\e[59my\e[58;5;31mz\e[0mw"))
+      .to eq([["x", [nil, nil, "31", []]], ["y", nil], ["z", [nil, nil, "31", []]], ["w", nil]])
   end
 
   it "strips every escape for plain text" do

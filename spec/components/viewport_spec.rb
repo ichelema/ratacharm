@@ -316,6 +316,14 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(cell(wrapped, 0, 1, width: 5, height: 2).fg).to eq(:blue)
   end
 
+  # Ansi.line raised ArgumentError: the draw ended on the error screen.
+  it "draws a truecolor SGR with empty or missing components" do
+    truncated = described_class.new(content: "\e[38;2;255;;mred\e[0m\n\e[48;2;0;128mgreen")
+
+    expect(shown(truncated, height: 2)).to eq(%w[red green])
+    expect([cell(truncated, 0, 0, height: 2).fg, cell(truncated, 0, 1, height: 2).bg]).to eq(["#ff0000", "#008000"])
+  end
+
   it "shows content that responds to render (a Charming component or view), as Charming does" do
     source = Struct.new(:text) { def render = text }.new("\e[33mfirst\e[0m\nsecond")
     viewport = described_class.new(content: source)
@@ -340,6 +348,14 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(shown(log, height: 3)).to eq(%w[a b c])
     expect(cell(log, 0, 2, height: 3).fg).to eq(:green)
     expect(Ratacharm::Ansi).to have_received(:line).once
+  end
+
+  it "converts an unchanged line again when the underline color it inherits changes" do
+    log = described_class.new(content: "\e[4;58;5;31mx\ny")
+
+    expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_31)
+    log.content = "\e[4;58;5;35mx\ny"
+    expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_35)
   end
 
   it "measures only the new lines when a wrapped log grows" do
