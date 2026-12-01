@@ -36,6 +36,7 @@ RSpec.describe Ratacharm::Ansi do
   # tput sgr0 ends with the empty form.
   it "reads an SGR without parameters as a full reset" do
     expect(spans("\e[31mr\e[mp")).to eq([[["r", [:red, nil, []]], ["p", nil]]])
+    expect(spans("\e[1;31;42mr\e[mp")).to eq([[["r", [:red, :green, [:bold]]], ["p", nil]]])
   end
 
   it "carries SGR state across lines, like a terminal" do
