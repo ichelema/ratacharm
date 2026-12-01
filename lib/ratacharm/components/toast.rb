@@ -64,9 +64,8 @@ module Ratacharm
         @kind = ACCENTS.key?(kind) ? kind : :info
       end
 
-      # The box inside *area*: at the anchored corner, clipped to the area.
-      # The corner is that of the area's visible part, the one the draw gets
-      # (Component.visible_area), so the pane is the drawn box.
+      # The box inside *area*: at the anchored corner of its visible part
+      # (Component.visible_area, as the draw gets it), clipped to that part.
       def rect(area)
         area = Component.visible_area(area, @screen_area)
         lines = message.split("\n")

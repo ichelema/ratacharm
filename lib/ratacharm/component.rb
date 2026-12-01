@@ -49,10 +49,10 @@ module Ratacharm
     end
 
     attr_accessor :focused
-    # ControllerHelpers#draw hands over the screen's area before the view's
-    # panes are read: a component that computes its pane (Toast#rect) gets the
-    # part on the screen its draw gets.
-    attr_writer :app_theme, :screen_area
+    attr_writer :app_theme
+    # The screen's area, from ControllerHelpers#draw before it reads the view's
+    # panes: a component that computes its own pane (Toast#rect) clips to it.
+    attr_writer :screen_area
 
     def initialize(theme: nil, **assigns)
       super(**assigns)
