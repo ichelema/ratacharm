@@ -33,7 +33,7 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("\e[31;42mx\e[39my\e[49mz")).to eq([[["x", [:red, :green, []]], ["y", [nil, :green, []]], ["z", nil]]])
   end
 
-  # tput sgr0 ends with the empty form.
+  # tput sgr0 emits the empty form.
   it "reads an SGR without parameters as a full reset" do
     expect(spans("\e[31mr\e[mp")).to eq([[["r", [:red, nil, []]], ["p", nil]]])
     expect(spans("\e[1;31;42mr\e[mp")).to eq([[["r", [:red, :green, [:bold]]], ["p", nil]]])
