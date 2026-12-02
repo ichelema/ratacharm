@@ -81,7 +81,7 @@ RSpec.describe Ratacharm::Ansi do
   it "drops non-SGR escapes and carriage returns" do
     expect(spans("\e]0;title\aok\e[2K!\r")).to eq([[["ok!", nil]]])
     expect(spans("\e]8;;http://x\e\\link\e]8;;\e\\")).to eq([[["link", nil]]])
-    expect(spans("a\e@b\eMc\eZd\e\\e\e]f")).to eq([[["abcdef", nil]]]) # C1 controls as two bytes
+    expect(spans("a\e@b\eMc\eZd\e\\x\e]y")).to eq([[["abcdxy", nil]]]) # C1 controls as two bytes
     expect(spans("a\e[12")).to eq([[["a\e[12", nil]]]) # a CSI cut off before its final byte stays
   end
 
@@ -98,7 +98,7 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("a\e(0b\e(~c\e Fd\e/Be")).to eq([[["abcde", nil]]])
     expect(spans("a\e$(Cb\e#8c")).to eq([[["abc", nil]]]) # two intermediates, DECALN
     expect(spans("a\e0b\e?c\e=d\e>e")).to eq([[["abcde", nil]]])
-    expect(spans("a\e`b\e~c\end")).to eq([[["abcd", nil]]])
+    expect(spans("a\e`b\e~c\enx")).to eq([[["abcx", nil]]])
   end
 
   # Only the introducer went: the payload stayed in the text.
