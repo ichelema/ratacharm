@@ -67,4 +67,47 @@ RSpec.describe Ratacharm::Components::Image do
     ENV["NO_COLOR"] = ""
     expect(screen_text(image, width: 6, height: 1)).not_to include("a cat")
   end
+
+  context "with the fallback text, on a terminal without graphics" do
+    def plain(fallback)
+      described_class.new(
+        source: Charming::Image::Source.new(data: "x", terminal: Charming::Image::Terminal.new(env: {})),
+        rows: 1, cols: 1, fallback: fallback
+      )
+    end
+
+    def fg(component, x, width:)
+      headless(width, 1) do
+        Ratacharm::Renderer.new.render(component)
+        RatatuiRuby.get_cell_at(x, 0).fg
+      end
+    end
+
+    # ratatui raised TypeError on every frame: the app stayed on the error screen.
+    it "draws a fallback read as bytes as UTF-8, and stray bytes as U+FFFD" do
+      binary = "[canción.wav]".b.freeze # Dir.children in a C locale
+      ascii = String.new("[canci\xC3\xB3n.wav]", encoding: Encoding::US_ASCII) # File.read in a C locale
+
+      expect(screen_text(plain(binary), width: 13, height: 1)).to eq("[canción.wav]\n")
+      expect(screen_text(plain(ascii), width: 13, height: 1)).to eq("[canción.wav]\n")
+      expect(screen_text(plain("x\xFFy".b), width: 3, height: 1)).to eq("x\u{FFFD}y\n")
+    end
+
+    # The escapes showed as text: "[31mno image[0m".
+    it "turns the ANSI styling of the fallback into cell styles" do
+      image = plain("\e[31mno image\e[0m plain")
+
+      expect(screen_text(image, width: 14, height: 1)).to eq("no image plain\n")
+      expect([0, 7, 9].map { |x| fg(image, x, width: 14) }).to eq([:red, :red, nil])
+    end
+
+    # ratatui drops "\t": the fallback showed "ab" for "a\tb".
+    it "expands the tabs of the fallback to the next 8-column stop, line by line" do
+      expect(screen_text(plain("界\tx\nc\td"), width: 9, height: 2)).to eq("界      x\nc       d\n")
+    end
+
+    it "wraps a long fallback at word boundaries" do
+      expect(screen_text(plain("one two three"), width: 9, height: 2)).to eq("one two  \nthree    \n")
+    end
+  end
 end

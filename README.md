@@ -153,12 +153,13 @@ String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text that is not valid
 UTF-8 still draws in string bodies and in `ActivityIndicator`, `Autocomplete`,
 `Badge`, `BarChart`, `Block`, `Breadcrumbs`, `Button`, `Chart`, `EmptyState`,
-`Filepicker`, `Form`, `Gauge`, `HelpOverlay`, `LineGauge`, `List`, `Markdown`,
-`Modal`, `MultiSelectList`, `Paragraph`, `Progressbar`, `Select`, `Sidebar`,
-`Spinner`, `StatusBar`, `Stopwatch`, `Table`, `Tabs`, `TextArea`, `TextInput`,
-`Timer`, `Toast`, `Tree`, `Viewport` and a Charming `Form::Select` or
-`Form::Multiselect` inside `Embed`: byte reads (`File.binread`, HTTP bodies,
-`File.read` in a C locale) are read as UTF-8, and stray bytes show as U+FFFD.
+`Filepicker`, `Form`, `Gauge`, `HelpOverlay`, `Image` (fallback text),
+`LineGauge`, `List`, `Markdown`, `Modal`, `MultiSelectList`, `Paragraph`,
+`Progressbar`, `Select`, `Sidebar`, `Spinner`, `StatusBar`, `Stopwatch`,
+`Table`, `Tabs`, `TextArea`, `TextInput`, `Timer`, `Toast`, `Tree`, `Viewport`
+and a Charming `Form::Select` or `Form::Multiselect` inside `Embed`: byte reads
+(`File.binread`, HTTP bodies, `File.read` in a C locale) are read as UTF-8, and
+stray bytes show as U+FFFD.
 
 ### Panes: mouse and Tab stops
 
