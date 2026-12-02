@@ -51,7 +51,7 @@ module Ratacharm
 
       def draw(frame, area)
         unless graphics?
-          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: @fallback.to_s, wrap: true), area)
+          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(@fallback), wrap: true), area)
           return
         end
 
