@@ -6,10 +6,12 @@ module Ratacharm
   # SGR runs as styled Text::Spans. Every other escape (cursor moves, OSC titles,
   # hyperlinks) is dropped: ratatui owns the cells.
   module Ansi
-    SGR = /\e\[[0-9;]*m/
     SGR_SPLIT = /(\e\[[0-9;]*m)/
-    # OSC (…BEL or …ST), any other CSI, and two-byte escapes.
-    OTHER_ESCAPES = /\e\][^\a\e]*(?:\a|\e\\)|\e\[[0-?]*[ -\/]*[@-~]|\e[@-Z\\-_]/
+    # OSC (…BEL or …ST); DCS, APC, PM and SOS strings up to their ST, payload
+    # included; any CSI (in strip the SGRs too); nF escapes (ESC ( B); two-byte
+    # escapes (ESC 7, ESC c). The strings come before the two-byte escapes, which
+    # take only the introducer of a string without ST: the rest of the line stays.
+    OTHER_ESCAPES = /\e\][^\a\e]*(?:\a|\e\\)|\e[P_^X][^\e]*\e\\|\e\[[0-?]*[ -\/]*[@-~]|\e[ -\/]+[0-~]|\e[0-Z\\-~]/
     BASIC = %i[black red green yellow blue magenta cyan gray].freeze
     BRIGHT = %i[dark_gray light_red light_green light_yellow light_blue light_magenta light_cyan white].freeze
     MODIFIERS = {
@@ -52,9 +54,11 @@ module Ratacharm
       text(charming_style.render("x")).flat_map(&:spans).find { |span| span.content.include?("x") }&.style
     end
 
-    # Plain text with every escape removed (for widths and hit-testing).
+    # Plain text with every escape removed (for widths and hit-testing). One
+    # pass over the text as it is: a pass for the SGRs first left an escape cut
+    # off before one next to the text after it, and took that text with it.
     def strip(string)
-      string.to_s.gsub(SGR, "").gsub(OTHER_ESCAPES, "")
+      string.to_s.gsub(OTHER_ESCAPES, "")
     end
 
     def line(string, state)

@@ -61,7 +61,7 @@ nel progetto Linear Ratacharm.
     funzionano. Corretti gli assign con il nome di un metodo che una libreria aggiunge a
     `Object` (`presence`, vedi [bug.md](bug.md), GEN-10).
 16. **SGR con i due punti** (low). Review della PR #29: `\e[58:5:31m`, `\e[58:2::r:g:bm` e
-    `\e[4:3m` non passano dalla regex `SGR` di `ansi.rb` (`[0-9;]`). `OTHER_ESCAPES` li toglie
+    `\e[4:3m` non passano dalla regex `SGR_SPLIT` di `ansi.rb` (`[0-9;]`). `OTHER_ESCAPES` li toglie
     interi: il testo resta pulito ma perde lo stile. È la forma più usata dalle app che
     scrivono il colore della sottolineatura. C'era già prima della PR #29; ICH-346 chiede solo
     la forma con `;`.
