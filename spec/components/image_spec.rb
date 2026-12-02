@@ -61,14 +61,14 @@ RSpec.describe Ratacharm::Components::Image do
   end
 
   it "falls back to the text with NO_COLOR set: crossterm drops the colour carrying the image id" do
-    image = described_class.new(source: source, rows: 1, cols: 3, fallback: "a cat")
+    image = described_class.new(source: source, rows: 1, cols: 3, fallback: "a café".b) # bytes: this path converts them too
 
     ENV["NO_COLOR"] = "1"
     expect(Charming::Escape.collecting { image.register_transmit }).to be_empty
-    expect(screen_text(image, width: 6, height: 1)).to eq("a cat \n")
+    expect(screen_text(image, width: 6, height: 1)).to eq("a café\n")
 
     ENV["NO_COLOR"] = ""
-    expect(screen_text(image, width: 6, height: 1)).not_to include("a cat")
+    expect(screen_text(image, width: 6, height: 1)).not_to include("café")
   end
 
   context "with the fallback text, on a terminal without graphics" do
