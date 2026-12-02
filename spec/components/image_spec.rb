@@ -76,13 +76,6 @@ RSpec.describe Ratacharm::Components::Image do
       )
     end
 
-    def fg(component, x, width:)
-      headless(width, 1) do
-        Ratacharm::Renderer.new.render(component)
-        RatatuiRuby.get_cell_at(x, 0).fg
-      end
-    end
-
     # ratatui raised TypeError on every frame: the app stayed on the error screen.
     it "draws a fallback read as bytes as UTF-8, and stray bytes as U+FFFD" do
       binary = "[canción.wav]".b.freeze # Dir.children in a C locale
@@ -95,10 +88,13 @@ RSpec.describe Ratacharm::Components::Image do
 
     # The escapes showed as text: "[31mno image[0m".
     it "turns the ANSI styling of the fallback into cell styles" do
-      image = plain("\e[31mno image\e[0m plain")
+      text, colors = headless(14, 1) do
+        Ratacharm::Renderer.new.render(plain("\e[31mno image\e[0m plain"))
+        [RatatuiRuby.get_buffer_content, [0, 7, 9].map { |x| RatatuiRuby.get_cell_at(x, 0).fg }]
+      end
 
-      expect(screen_text(image, width: 14, height: 1)).to eq("no image plain\n")
-      expect([0, 7, 9].map { |x| fg(image, x, width: 14) }).to eq([:red, :red, nil])
+      expect(text).to eq("no image plain\n")
+      expect(colors).to eq([:red, :red, nil])
     end
 
     # ratatui drops "\t": the fallback showed "ab" for "a\tb".
