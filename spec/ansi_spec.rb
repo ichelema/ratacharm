@@ -113,6 +113,13 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("a\ePpayload rest")).to eq([[["apayload rest", nil]]])
     expect(spans("a\e_one \eP1$r\e\\b")).to eq([[["aone b", nil]]])
     expect(spans("a\ePx\e]0;t\e\\b")).to eq([[["axb", nil]]]) # the ST ends the OSC
+    expect(spans("a\ePone\ab\e_two\ac")).to eq([[["aone\abtwo\ac", nil]]]) # BEL ends an OSC only
+  end
+
+  # Ansi.text converts line by line: there the string has no ST on its line.
+  it "drops a string over several lines in strip, and only its introducer in the lines" do
+    expect(described_class.strip("a\ePone\ntwo\e\\b")).to eq("ab")
+    expect(spans("a\ePone\ntwo\e\\b")).to eq([[["aone", nil]], [["twob", nil]]])
   end
 
   it "ignores malformed extended colors instead of raising" do
