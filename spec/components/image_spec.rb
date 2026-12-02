@@ -7,6 +7,14 @@ RSpec.describe Ratacharm::Components::Image do
   let(:source) { Charming::Image::Source.new(data: "fake-png-bytes", terminal: kitty_terminal) }
   let(:image) { described_class.new(source: source, rows: 2, cols: 3) }
 
+  # An Image on a terminal without graphics.
+  def plain(fallback = "")
+    described_class.new(
+      source: Charming::Image::Source.new(data: "x", terminal: Charming::Image::Terminal.new(env: {})),
+      rows: 1, cols: 1, fallback: fallback
+    )
+  end
+
   # Image reads NO_COLOR itself (spec_helper pins only Charming's colour
   # depth): run each example without it, whatever the shell exports.
   around do |example|
@@ -48,11 +56,6 @@ RSpec.describe Ratacharm::Components::Image do
   end
 
   it "does nothing on terminals without graphics support" do
-    plain = described_class.new(
-      source: Charming::Image::Source.new(data: "x", terminal: Charming::Image::Terminal.new(env: {})),
-      rows: 1, cols: 1
-    )
-
     escapes = Charming::Escape.collecting { plain.register_transmit }
     expect(escapes).to be_empty
   end
@@ -69,13 +72,6 @@ RSpec.describe Ratacharm::Components::Image do
   end
 
   context "with the fallback text, on a terminal without graphics" do
-    def plain(fallback)
-      described_class.new(
-        source: Charming::Image::Source.new(data: "x", terminal: Charming::Image::Terminal.new(env: {})),
-        rows: 1, cols: 1, fallback: fallback
-      )
-    end
-
     # ratatui raised TypeError on every frame: the app stayed on the error screen.
     it "draws a fallback read as bytes as UTF-8, and stray bytes as U+FFFD" do
       binary = "[canción.wav]".b.freeze # Dir.children in a C locale
