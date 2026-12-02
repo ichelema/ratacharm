@@ -150,8 +150,8 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
   children of Block, Layout, Overlay and Center: ratatui panics on them.
 
 String bodies (Charming's welcome and error screens, Charming string views)
-still work: their ANSI styling becomes ratatui spans. Text that is not valid
-UTF-8 still draws in string bodies and in `ActivityIndicator`, `Autocomplete`,
+still work: their ANSI styling becomes ratatui spans. Text read as bytes still
+draws in string bodies and in `ActivityIndicator`, `Autocomplete`,
 `Badge`, `BarChart`, `Block`, `Breadcrumbs`, `Button`, `Chart`, `EmptyState`,
 `Filepicker`, `Form`, `Gauge`, `HelpOverlay`, `Image` (fallback text),
 `LineGauge`, `List`, `Markdown`, `Modal`, `MultiSelectList`, `Paragraph`,
