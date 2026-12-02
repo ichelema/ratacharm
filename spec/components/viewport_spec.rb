@@ -324,6 +324,14 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect([cell(truncated, 0, 0, height: 2).fg, cell(truncated, 0, 1, height: 2).bg]).to eq(["#ff0000", "#008000"])
   end
 
+  # ESC ( B, ESC 7 and ESC 8 stayed in the text: "error(B done" and "7progress 50%8".
+  it "drops the escapes of a tput log that are not CSI" do
+    log = described_class.new(content: "\e[31merror\e(B\e[m done\n\e7progress 50%\e8")
+
+    expect(shown(log, width: 14, height: 2)).to eq(["error done", "progress 50%"])
+    expect([cell(log, 0, 0, width: 14, height: 2).fg, cell(log, 6, 0, width: 14, height: 2).fg]).to eq([:red, nil])
+  end
+
   it "shows content that responds to render (a Charming component or view), as Charming does" do
     source = Struct.new(:text) { def render = text }.new("\e[33mfirst\e[0m\nsecond")
     viewport = described_class.new(content: source)

@@ -81,6 +81,45 @@ RSpec.describe Ratacharm::Ansi do
   it "drops non-SGR escapes and carriage returns" do
     expect(spans("\e]0;title\aok\e[2K!\r")).to eq([[["ok!", nil]]])
     expect(spans("\e]8;;http://x\e\\link\e]8;;\e\\")).to eq([[["link", nil]]])
+    expect(spans("a\e@b\eMc\eZd\e\\x\e]y")).to eq([[["abcdxy", nil]]]) # C1 controls as two bytes
+    expect(spans("a\e[12")).to eq([[["a\e[12", nil]]]) # a CSI cut off before its final byte stays
+  end
+
+  # ESC ( B, ESC 7, ESC 8 and ESC c stayed in the text: ratatui drew "(B", "7", "8" and "c".
+  it "drops the escapes of a tput log that are not CSI" do
+    expect(spans("\e[31merror\e(B\e[m done")).to eq([[["error", [:red, nil, []]], [" done", nil]]]) # tput setaf 1, tput sgr0
+    expect(spans("\e7progress 50%\e8")).to eq([[["progress 50%", nil]]]) # tput sc, tput rc
+    expect(spans("\ecafter reset")).to eq([[["after reset", nil]]])
+  end
+
+  # ECMA-35: nF is ESC, intermediates (0x20-0x2F) and a final (0x30-0x7E); Fp and
+  # Fs are ESC and one byte (0x30-0x3F, 0x60-0x7E).
+  it "drops the nF, Fp and Fs escapes, from the first byte of each range to the last" do
+    expect(spans("a\e(0b\e(~c\e Fd\e/Be")).to eq([[["abcde", nil]]])
+    expect(spans("a\e$(Cb\e#8c")).to eq([[["abc", nil]]]) # two intermediates, DECALN
+    expect(spans("a\e0b\e?c\e=d\e>e")).to eq([[["abcde", nil]]])
+    expect(spans("a\e`b\e~c\enx")).to eq([[["abcx", nil]]])
+  end
+
+  # Only the introducer went: the payload stayed in the text.
+  it "drops DCS, APC, PM and SOS strings up to their ST, payload included" do
+    expect(spans("a\eP1$r0m\e\\b")).to eq([[["ab", nil]]]) # a DECRQSS reply
+    expect(spans("a\e_Ga=T;AAAA\e\\img")).to eq([[["aimg", nil]]]) # a Kitty image transmit
+    expect(spans("a\e^note\e\\b\eXnote\e\\c")).to eq([[["abc", nil]]])
+  end
+
+  # As an OSC without its terminator. ECMA-48 has no ESC in a payload: the next escape ends it.
+  it "drops only the introducer of a string without ST, not the rest of the line" do
+    expect(spans("a\ePpayload rest")).to eq([[["apayload rest", nil]]])
+    expect(spans("a\e_one \eP1$r\e\\b")).to eq([[["aone b", nil]]])
+    expect(spans("a\ePx\e]0;t\e\\b")).to eq([[["axb", nil]]]) # the ST ends the OSC
+    expect(spans("a\ePone\ab\e_two\ac")).to eq([[["aone\abtwo\ac", nil]]]) # BEL ends an OSC only
+  end
+
+  # Ansi.text converts line by line: there the string has no ST on its line.
+  it "drops a string over several lines in strip, and only its introducer in the lines" do
+    expect(described_class.strip("a\ePone\ntwo\e\\b")).to eq("ab")
+    expect(spans("a\ePone\ntwo\e\\b")).to eq([[["aone", nil]], [["twob", nil]]])
   end
 
   it "ignores malformed extended colors instead of raising" do
@@ -124,6 +163,14 @@ RSpec.describe Ratacharm::Ansi do
 
   it "strips every escape for plain text" do
     expect(described_class.strip("\e[1;31mred\e[0m\e]0;t\a!")).to eq("red!")
+    expect(described_class.strip("bold\e(B plain")).to eq("bold plain")
+    expect(described_class.strip("\e7a\e8\ec\eP1$r0m\e\\b\e_Ga=T;AAAA\e\\")).to eq("ab")
+  end
+
+  # strip took the SGRs first: "\e(" and the "B" left next to it read as one escape.
+  it "strips the escapes of the text as it is, not of what its SGRs leave side by side" do
+    expect(described_class.strip("cut \e(\e[31mBeta\e[0m")).to eq("cut \e(Beta")
+    expect(described_class.strip("cut \e\e[31mbeta")).to eq("cut \ebeta")
   end
 
   it "reads a Charming UI::Style back as the ratatui style it paints" do
