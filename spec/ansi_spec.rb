@@ -167,6 +167,12 @@ RSpec.describe Ratacharm::Ansi do
     expect(described_class.strip("\e7a\e8\ec\eP1$r0m\e\\b\e_Ga=T;AAAA\e\\")).to eq("ab")
   end
 
+  # strip took the SGRs first: "\e(" and the "B" left next to it read as one escape.
+  it "strips the escapes of the text as it is, not of what its SGRs leave side by side" do
+    expect(described_class.strip("cut \e(\e[31mBeta\e[0m")).to eq("cut \e(Beta")
+    expect(described_class.strip("cut \e\e[31mbeta")).to eq("cut \ebeta")
+  end
+
   it "reads a Charming UI::Style back as the ratatui style it paints" do
     style = described_class.style(Charming::UI.style.foreground(:red).bold)
 
