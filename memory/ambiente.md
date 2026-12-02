@@ -43,6 +43,10 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   rientra solo per i fix (PR #26, 2026-12-01).
 - Prima di `git worktree remove` ferma il `ruby-lsp` figlio della sessione che ha il worktree
   come directory corrente (`/proc/*/cwd`): `ExitWorktree` non lo chiude (2026-12-01).
+- Sul clone Linux l'hook Blast Radius mette in coda ogni comando con un `rm -rf` fuori da
+  `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. La pulizia
+  di `.review-tmp` nel worktree di review resta quindi in attesa; `git worktree remove` da solo
+  passa (2026-12-02).
 
 ## Comandi
 

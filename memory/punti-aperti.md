@@ -68,3 +68,6 @@ nel progetto Linear Ratacharm.
 17. **ErrorScreen e SGR troncato** (low). Review della PR #29: l'esempio «shows an error whose
     message holds a truncated truecolor SGR» di `runtime_spec` controlla solo `boom`. Un
     `not_include("[38;2")` fisserebbe anche che l'SGR non arriva sullo schermo come testo.
+18. **SGR dentro un payload DCS** (low). Seconda review della PR #30: `a\ePx\e[31mred\e\\b` dà
+    `axredb` sia in `Ansi.strip` sia in `Ansi.text`, con `redb` in rosso. Il reviewer lo ha
+    controllato con una prova diretta; nessun esempio di `ansi_spec` lo fissa.
