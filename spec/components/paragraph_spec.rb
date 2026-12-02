@@ -41,6 +41,14 @@ RSpec.describe Ratacharm::Components::Paragraph do
     expect([cell(paragraph, 0, 0).fg, cell(paragraph, 4, 0).bg]).to eq(["#ff0000", "#008000"])
   end
 
+  # ESC ( B, ESC 7 and ESC 8 stayed in the text: "error(B done" and "7progress 50%8".
+  it "drops the escapes of a tput log that are not CSI" do
+    paragraph = described_class.new(text: "\e[31merror\e(B\e[m done\n\e7progress 50%\e8")
+
+    expect(rows(screen_text(paragraph, width: 12, height: 2))).to eq(["error done  ", "progress 50%"])
+    expect([cell(paragraph, 0, 0, width: 12).fg, cell(paragraph, 6, 0, width: 12).fg]).to eq([:red, nil])
+  end
+
   it "re-reads a callable text on every draw and replaces it with text=" do
     count = 1
     paragraph = described_class.new(text: -> { "n=#{count}" })
