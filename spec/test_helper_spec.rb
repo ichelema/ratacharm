@@ -19,6 +19,8 @@ module TestHelperSpec
     key "ctrl+square_close", :mark
     key "e", :effects
     key "b", :boom
+    key "y", :bytes
+    key "u", :errno
 
     def show = draw(CountView.new(marks: @marks.to_i))
 
@@ -36,6 +38,10 @@ module TestHelperSpec
     end
 
     def boom = raise(ArgumentError, "kaboom")
+
+    def bytes = raise("caf\xC3\xA9 \xFF".b)
+
+    def errno = raise(Errno::EACCES, "caf\xE9.txt".dup.force_encoding(Encoding::US_ASCII))
   end
 
   class Application < Charming::Application
@@ -255,6 +261,16 @@ RSpec.describe Ratacharm::TestHelper do
         .to raise_error(ArgumentError, /\Akaboom\n\nLast frame:\n.*kaboom/m) { |error| expect(error.backtrace.first).to include("boom") }
       expect(now - started).to be < 1
       expect(RatatuiRuby.terminal_active?).to be_falsy
+    end
+
+    # A message read as bytes met the box drawing of the frame: run_app raised
+    # Encoding::CompatibilityError instead, and the app's error was lost. A C
+    # locale's Latin-1 file name came out as a message that is not valid UTF-8.
+    it "raises the app's error whose message is not UTF-8, read as UTF-8 next to the last frame" do
+      expect { run_app(TestHelperSpec::Application.new, keystroke("y"), width: 50, height: 14) }
+        .to raise_error(RuntimeError, /\Acafé \u{FFFD}\n\nLast frame:\n.*café \u{FFFD}/m)
+      expect { run_app(TestHelperSpec::Application.new, keystroke("u"), width: 50, height: 14) }
+        .to raise_error(Errno::EACCES, /\APermission denied - caf\u{FFFD}\.txt\n\nLast frame:\n.*caf\u{FFFD}\.txt/m)
     end
 
     it "stops an app that binds ctrl+c with Timeout::Error after timeout:, also on the ErrorScreen" do

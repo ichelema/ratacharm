@@ -305,7 +305,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-HOS-1 | medium | Canvas con limiti enormi: il draw non torna mai, l'app ignora TERM e INT e il terminale resta rotto | `components/canvas.rb:56` | corretto (ICH-335, PR #19, `1f1a480`): con un limite NaN, infinito o con `abs >= 1e300` Canvas non passa forme a ratatui e ignora il mouse (ICH-585) |
 | RC-HOS-3 | medium | Ansi.utf8 non converte ISO-8859-1, Windows-1252 né Shift_JIS: Select, Sidebar, Tree e StatusBar sollevano, TextInput e TextArea perdono caratteri | `ansi.rb:43` | aperto (ICH-353) |
 | RC-HOS-4 | medium | Tendina aperta sopra un altro pane: il click su un'opzione visibile va al componente nascosto sotto | `controller_helpers.rb:128` | aperto (ICH-369) |
-| RC-HOS-5 | medium | Un errore con un messaggio non UTF-8 fa uscire l'app: l'ErrorScreen di Charming solleva e nessuna patch lo copre | `/Dati/Sviluppo/Vendor/charming/lib/charming/presentation/ui/width.rb:33` | aperto (ICH-352) |
+| RC-HOS-5 | medium | Un errore con un messaggio non UTF-8 fa uscire l'app: l'ErrorScreen di Charming solleva e nessuna patch lo copre | `/Dati/Sviluppo/Vendor/charming/lib/charming/presentation/ui/width.rb:33` | aperto (ICH-352, PR #34) |
 | RC-INP-2 | medium | Autocomplete e Select sull'ultima riga: la lista non si vede, e invio sceglie un suggerimento mai mostrato | `components/autocomplete.rb:111` | aperto (ICH-370) |
 | RC-INP-3 | medium | Select e Form::Multiselect tengono un offset di scroll vecchio: le opzioni restano nascoste sopra righe vuote | `components/select.rb:100` | aperto (ICH-364) |
 | RC-INP-4 | medium | Autocomplete invia una copia convertita del suggerimento: i byte non UTF-8 diventano U+FFFD | `components/autocomplete.rb:38` | aperto (ICH-354) |
