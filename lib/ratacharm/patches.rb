@@ -164,5 +164,24 @@ module Ratacharm
     end
 
     Charming::Components::Form::Multiselect.prepend(Utf8MultiselectValue)
+
+    # charming's ErrorScreen measures the error's message and backtrace with
+    # UTF-8 regexps: a message read as bytes (BINARY), or an Errno and a
+    # backtrace in a C locale (US-ASCII with UTF-8 bytes), raised inside the
+    # runtime's rescue, and the app quit instead of showing the error. The
+    # screen reads them as UTF-8, U+FFFD where they are not; the log still
+    # gets the original message.
+    module Utf8ErrorScreen
+      private
+
+      def wrapped_message = Charming::UI::TextWrapper.new(width: inner_width).wrap(Ansi.utf8(error.message.to_s))
+
+      def shorten(line) = super(Ansi.utf8(line))
+
+      # Stripped from the converted lines: Dir.pwd is BINARY in a C locale.
+      def root = Ansi.utf8(super)
+    end
+
+    Charming::Components::ErrorScreen.prepend(Utf8ErrorScreen)
   end
 end
