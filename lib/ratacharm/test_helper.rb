@@ -96,7 +96,8 @@ module Ratacharm
           HeadlessRuntime.new(application, backend: backend, renderer: renderer).tap(&:run).failure
         end
         # Same class and backtrace; an error class that overrides message keeps its own.
-        raise error.exception("#{error.message}\n\nLast frame:\n#{renderer.frames.last}") if error
+        # The message reads as UTF-8: one read as bytes could not join the frame.
+        raise error.exception("#{Ansi.utf8(error.message)}\n\nLast frame:\n#{renderer.frames.last}") if error
       end
       renderer.frames
     end
