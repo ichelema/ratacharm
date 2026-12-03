@@ -159,4 +159,28 @@ RSpec.describe Ratacharm::Patches do
       expect(Charming::Audio::System.new(host_os: "mingw32", path: "").terminate(44)).to be_nil
     end
   end
+
+  describe "Utf8ErrorScreen" do
+    def error_screen(error, root:)
+      panel = Charming::Components::ErrorScreen.new(error: error, root: root, theme: Charming::UI::Theme.default).render
+      Ratacharm::Ansi.strip(panel)
+    end
+
+    # In a C locale, under a folder that is not ASCII, Dir.pwd is BINARY and the
+    # backtrace lines are US-ASCII with UTF-8 bytes: the error screen raised on them.
+    it "shows the backtrace of an app in a folder that is not ASCII, in a C locale" do
+      error = RuntimeError.new("kaboom")
+      error.set_backtrace(["/srv/caff\xC3\xA8/app/home.rb:3:in 'explode'".dup.force_encoding(Encoding::US_ASCII)])
+
+      screen = error_screen(error, root: "/srv/caff\xC3\xA8".b)
+
+      expect(screen).to include("app/home.rb:3:in 'explode'").and not_include("caff")
+    end
+
+    it "shows a UTF-8 message as it is" do
+      screen = error_screen(RuntimeError.new("café ✓"), root: "/srv")
+
+      expect(screen).to include("café ✓").and not_include("\u{FFFD}")
+    end
+  end
 end

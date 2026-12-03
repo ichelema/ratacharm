@@ -84,19 +84,26 @@ module RuntimeSpecApps
     end
   end
 
-  # An action that raises on "x", and on "y" with a truncated truecolor SGR in the message.
+  # An action that raises on "x", on "y" with a truncated truecolor SGR in the message, on "b"
+  # with a message read as bytes, and on "e" with an Errno on a file name read in a C locale.
   module Errors
     class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
 
       key "x", :explode
       key "y", :explode_sgr
+      key "b", :explode_bytes
+      key "e", :explode_errno
 
       def show = draw(Ratacharm::View.new.tap { |v| v.define_singleton_method(:draw) { |f, a| f.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "fine"), a) } })
 
       def explode = raise("kaboom")
 
       def explode_sgr = raise("\e[38;2;255mboom")
+
+      def explode_bytes = raise("caf\xC3\xA9 \xFF".b)
+
+      def explode_errno = raise(Errno::EACCES, "caf\xC3\xA9.txt".dup.force_encoding(Encoding::US_ASCII))
     end
 
     class Application < Charming::Application
@@ -339,6 +346,29 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
       frames = run_app(app, keystroke("y"), keystroke("q"), quit: false, width: 50, height: 14)
 
       expect(frames.last).to include("boom")
+    end
+
+    # Charming's error screen measured the message with UTF-8 regexps, which raised
+    # inside the rescue on a message that is not UTF-8: the app exited.
+    it "shows an error whose message is bytes, a stray byte as U+FFFD, until a key; q quits" do
+      frames = run_app(app, keystroke("b"), keystroke("z"), keystroke("b"), keystroke("q"), quit: false, width: 50, height: 14)
+
+      expect(frames.map { |frame| frame.include?("café \u{FFFD}") }).to eq([false, true, false, true])
+    end
+
+    it "shows an Errno whose message holds a file name read in a C locale" do
+      frames = run_app(app, keystroke("e"), keystroke("q"), quit: false, width: 50, height: 14)
+
+      expect(frames.last).to include("Errno::EACCES").and include("Permission denied - café.txt")
+    end
+
+    it "logs the message as it was raised" do
+      log = StringIO.new(+"".b)
+      app.logger = Logger.new(log)
+
+      run_app(app, keystroke("b"), keystroke("q"), quit: false, width: 50, height: 14)
+
+      expect(log.string).to include("RuntimeError: caf\xC3\xA9 \xFF".b)
     end
 
     it "shows draw errors on the first frame and after a dismissal instead of crashing" do
