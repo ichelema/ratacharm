@@ -533,6 +533,11 @@ Charming already has the fix:
   sent from outside.
 - On Charming's error screen only keys work: `q` quits, any other key closes the
   screen.
+- An app under a non-ASCII folder can still exit before the error screen when
+  the error's message is non-ASCII in another encoding than its backtrace: a
+  message read as bytes, or, in a C locale, a UTF-8 message or an Errno on a
+  non-ASCII file name. Charming's log line joins message and backtrace, and
+  raises.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns
