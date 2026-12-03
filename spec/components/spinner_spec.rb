@@ -55,6 +55,19 @@ RSpec.describe Ratacharm::Components::Spinner do
     expect(screen_text(described_class.new(label: "\xC3\xA9t\xC3\xA9".b), width: 6, height: 1)).to eq("- été \n") # ENV, File.binread
   end
 
+  # ratatui dropped the frame's span as well: " go", and no animation.
+  it "draws frames read in a C locale or as bytes as UTF-8, and hands back the app's own frames" do
+    read = String.new("\xE2\xA0\x8B", encoding: Encoding::US_ASCII).freeze # File.read in a C locale
+    frames = [read, "\xE2\xA0\x99".b.freeze, "\xFF".b.freeze].freeze
+    spinner = described_class.new(frames: frames, label: "go")
+
+    expect(screen_text(spinner, width: 5, height: 1)).to eq("⠋ go \n")
+    expect(spinner.frame).to equal(read)
+    expect(screen_text(spinner.tick, width: 5, height: 1)).to eq("⠙ go \n")
+    expect(screen_text(spinner.tick, width: 5, height: 1)).to eq("\u{FFFD} go \n")
+    expect(spinner.frames).to equal(frames)
+  end
+
   it "advances one frame per tick, wrapping, and returns itself" do
     spinner = described_class.new(frames: %w[a b c])
 
