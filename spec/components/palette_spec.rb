@@ -225,7 +225,7 @@ RSpec.describe Ratacharm::Components::Palette do
 
       stray = described_class.new(commands: [{label: "tea"}, {label: "a\xFFb".b}])
       expect(screen_text(stray, width: 60, height: 9)).to include("│  a\u{FFFD}b ")
-      stray.handle_paste(paste_event("b"))
+      stray.handle_paste(paste_event("\u{FFFD}"))
       expect(screen_text(stray, width: 60, height: 9)).to include("│▸ a\u{FFFD}b ").and not_include("tea")
     end
 
