@@ -6,8 +6,9 @@ module Ratacharm
     # CommandPaletteModal chrome: a query TextInput over the commands ranked by
     # Charming's FuzzyMatcher (subsequence matches, contiguous runs and word
     # starts first). Commands are {label:, value:} hashes; labels of any type
-    # are shown and matched via to_s. The Shell concern builds them from its
-    # `command` DSL and runs the value.
+    # are shown and matched via to_s, byte reads read as UTF-8 (Ansi.utf8): the
+    # command handed back is the app's own. The Shell concern builds them from
+    # its `command` DSL and runs the value.
     #
     # Keys: typing, paste, left/right, backspace/delete edit the query (an edit
     # puts the highlight back on the best match); up/down/home/end move the
@@ -53,7 +54,7 @@ module Ratacharm
       def filtered
         return commands if query.empty?
 
-        Charming::Components::FuzzyMatcher.filter(query, commands) { |command| command[:label].to_s }
+        Charming::Components::FuzzyMatcher.filter(query, commands) { |command| Ansi.utf8(command[:label].to_s) }
       end
 
       def captures_text?
@@ -145,7 +146,7 @@ module Ratacharm
           @state.select(@highlight)
           frame.render_stateful_widget(
             RatatuiRuby::Widgets::List.new(
-              items: rows.map { |command| command[:label].to_s },
+              items: rows.map { |command| Ansi.utf8(command[:label].to_s) },
               highlight_symbol: "▸ ", highlight_style: theme_style(:selected)
             ),
             list, @state
