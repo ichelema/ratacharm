@@ -6,29 +6,29 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #31 (ICH-348, `5a47e09`). Nessuna issue in corso, nessuna PR
-  aperta.
+- Ultimo merge su `master`: PR #32 (ICH-349 e ICH-350, `5424296`). Nessuna issue in corso,
+  nessuna PR aperta.
 - Nessun worktree aperto. ICH-632 è in Backlog, fuori dall'ordine.
-- Fase F3 chiusa. Fase F4 in corso: restano ICH-349…ICH-355, tutte in Backlog.
-- Ultima suite, sul branch della PR #31 (`201659d`): 1205 esempi, 0 fallimenti nelle tre
+- Fase F3 chiusa. Fase F4 in corso: restano ICH-351…ICH-355, tutte in Backlog.
+- Ultima suite, sul branch della PR #32 (`568e642`): 1207 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. Le prossime issue sono **ICH-349** (`[036]`, RC-VIS-2, Audio) e **ICH-350** (`[037]`,
-   RC-VIS-6, Spinner), insieme: hanno la stessa label `Bug`, ognuna cita l'altra nella riga
-   «Nella stessa PR», e nessuna è bloccata. Toccano `audio.rb` e `Spinner#line` in
-   `spinner.rb`, le loro spec e, per Audio, una voce del README; non toccano `ansi.rb`.
+2. La prossima issue è **ICH-351** (`[038]`, RC-OVL-1, Palette), da sola: ha la label `Bug`,
+   non ha la riga «Nella stessa PR» e non è bloccata. Blocca ICH-409. Tocca
+   `lib/ratacharm/components/palette.rb` (draw e filtro), le sue spec, un end-to-end con Shell
+   e una voce del README; non tocca `ansi.rb`.
 3. Proponi all'utente il comando qui sotto e fermati: lo lancia lui. Il branch atteso è
-   `bug/ICH-349-350-fable`.
+   `bug/ICH-351-fable`.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-349 ICH-350 fable
+   /trinity:workflow:1_create-worktree master ICH-351 fable
    ```
 
-4. Poi continua nell'ordine di [memory/piano.md](memory/piano.md), da ICH-351.
+4. Poi continua nell'ordine di [memory/piano.md](memory/piano.md), da ICH-352.
 
 ## Decisioni che servono all'utente
 
