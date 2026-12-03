@@ -515,6 +515,9 @@ Charming already has the fix:
 - a resize while the error screen shows updates the screen size, so once a key
   dismisses the error the panes and the mouse use the new size (Charming dropped
   the resize and clicks hit the wrong component);
+- an error whose message or backtrace is not UTF-8 (a message read as bytes, an
+  Errno in a C locale) shows the error screen, stray bytes as U+FFFD, instead of
+  killing the app; the log still gets the original message;
 - a SIGTSTP that arrives while a frame draws suspends the app as soon as the
   frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell
   stayed in raw mode on the alternate screen and `fg` showed a blank screen);
