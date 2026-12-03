@@ -35,6 +35,15 @@ module PaletteSpec
   class Application < Charming::Application
     routes { root "home#show" }
   end
+
+  # A command labelled from a byte read (Dir.children in a C locale).
+  class BytesController < HomeController
+    command("Open caf\xC3\xA9.txt".b) { mark("opened") }
+  end
+
+  class BytesApplication < Charming::Application
+    routes { root "bytes#show" }
+  end
 end
 
 RSpec.describe Ratacharm::Components::Palette do
@@ -193,6 +202,33 @@ RSpec.describe Ratacharm::Components::Palette do
       expect(labels(odd)).to eq([:quit])
     end
 
+    # ratatui refused the rows (TypeError) and the filter raised Encoding::CompatibilityError.
+    it "shows and matches a label read in a C locale or as bytes as UTF-8, and hands back the app's own command" do
+      read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII).freeze # File.readlines in a C locale
+      bytes = "caf\xC3\xA9".b.freeze # Dir.children in a C locale, File.binread
+
+      [read, bytes, Pathname.new(bytes)].each do |label|
+        command = {label: label, value: :open}
+        named = described_class.new(commands: [{label: "tea", value: :tea}, command])
+        expect(screen_text(named, width: 60, height: 9)).to include("│▸ tea ").and include("│  café ")
+
+        named.handle_paste(paste_event("é"))
+        expect(named.filtered).to contain_exactly(equal(command))
+        expect(command[:label]).to equal(label)
+        expect(screen_text(named, width: 60, height: 9)).to include("│▸ café ").and not_include("tea")
+        expect(named.handle_key(key_event("enter"))).to eq(result.selected(command))
+      end
+
+      shouted = described_class.new(commands: [{label: "tea"}, {label: "CAF\xC3\x89".b}])
+      shouted.handle_paste(paste_event("é"))
+      expect(screen_text(shouted, width: 60, height: 9)).to include("│▸ CAFÉ ").and not_include("tea")
+
+      stray = described_class.new(commands: [{label: "tea"}, {label: "a\xFFb".b}])
+      expect(screen_text(stray, width: 60, height: 9)).to include("│  a\u{FFFD}b ")
+      stray.handle_paste(paste_event("b"))
+      expect(screen_text(stray, width: 60, height: 9)).to include("│▸ a\u{FFFD}b ").and not_include("tea")
+    end
+
     it "swaps contents with reset(commands:, placeholder:, height:) and starts over" do
       type_into(palette, "q")
       palette.reset(commands: [{label: "Nord"}, {label: "Dracula"}], placeholder: "Search themes", height: 1)
@@ -298,6 +334,19 @@ RSpec.describe Ratacharm::Components::Palette do
 
       expect(frames[2]).to include("│> x")
       expect(frames.last).to include("log: x ").and not_include("Command palette")
+    end
+
+    # The draw raised on every frame: the ErrorScreen came back at each key until q quit the app.
+    it "opens, filters and closes over a command labelled from a byte read" do
+      bytes = PaletteSpec::BytesApplication.new
+
+      frames = run_app(bytes, keystroke("ctrl+p"), keystroke("escape"), width: 60, height: 12)
+      expect(frames[1]).to include("Command palette").and include("│  Open café.txt ")
+      expect(frames.last).to include("log: ").and not_include("Command palette")
+
+      frames = run_app(bytes, keystroke("ctrl+p"), paste("é"), keystroke("enter"), width: 60, height: 12)
+      expect(frames[2]).to include("│▸ Open café.txt ").and not_include("Say alpha")
+      expect(frames.last).to include("log: opened").and not_include("Command palette")
     end
   end
 end
