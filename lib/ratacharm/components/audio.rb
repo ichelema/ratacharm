@@ -42,7 +42,7 @@ module Ratacharm
         glyph = playing ? "▶" : "■"
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
-            text: label ? "#{glyph} #{label}" : glyph,
+            text: label ? "#{glyph} #{Ansi.utf8(label.to_s)}" : glyph, # the glyph and a byte read do not join
             style: playing ? theme_style(:info, {fg: :green}) : theme_style(:muted, {fg: :dark_gray})
           ),
           area

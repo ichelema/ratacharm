@@ -75,6 +75,24 @@ RSpec.describe Ratacharm::Components::Audio do
     expect(screen_text(bare, width: 12, height: 1)).to eq("▶ next.ogg  \n")
   end
 
+  # Joining the UTF-8 glyph to the bytes raised Encoding::CompatibilityError on every draw.
+  it "draws a label read in a C locale or as bytes as UTF-8, and hands back the app's own label" do
+    read = String.new("canci\xC3\xB3n.wav", encoding: Encoding::US_ASCII).freeze # File.read in a C locale
+    bytes = "canci\xC3\xB3n.wav".b.freeze # Dir.children, ARGV in a C locale
+    player.playing = false
+
+    [read, bytes, Pathname.new(bytes)].each do |label|
+      named = described_class.new(player: player, label: label)
+
+      expect(screen_text(named, width: 13, height: 1)).to eq("■ canción.wav\n")
+      expect(named.label).to equal(label)
+    end
+
+    player.playing = true
+    expect(screen_text(described_class.new(player: player, label: bytes), width: 13, height: 1)).to eq("▶ canción.wav\n")
+    expect(screen_text(described_class.new(player: player, label: "a\xFFb".b), width: 5, height: 1)).to eq("▶ a\u{FFFD}b\n")
+  end
+
   it "paints playing green and stopped dark gray without a theme, :info and :muted with one" do
     expect(first_cell(audio).fg).to eq(:green)
     player.playing = false
