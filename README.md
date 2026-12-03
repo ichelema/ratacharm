@@ -158,9 +158,8 @@ draws in string bodies and in `ActivityIndicator`, `Audio`, `Autocomplete`,
 `Paragraph`, `Progressbar`, `Select`, `Sidebar`, `Spinner`, `StatusBar`,
 `Stopwatch`, `Table`, `Tabs`, `TextArea`, `TextInput`, `Timer`, `Toast`,
 `Tree`, `Viewport` and a Charming `Form::Select` or `Form::Multiselect` inside
-`Embed`: byte reads
-(`File.binread`, HTTP bodies, `File.read` in a C locale) are read as UTF-8, and
-stray bytes show as U+FFFD.
+`Embed`: byte reads (`File.binread`, HTTP bodies, `File.read` in a C locale)
+are read as UTF-8, and stray bytes show as U+FFFD.
 
 ### Panes: mouse and Tab stops
 
