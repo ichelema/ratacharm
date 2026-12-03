@@ -151,7 +151,7 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text read as bytes still
-draws in string bodies and in `ActivityIndicator`, `Autocomplete`,
+draws in string bodies and in `ActivityIndicator`, `Audio`, `Autocomplete`,
 `Badge`, `BarChart`, `Block`, `Breadcrumbs`, `Button`, `Chart`, `EmptyState`,
 `Filepicker`, `Form`, `Gauge`, `HelpOverlay`, `Image` (fallback text),
 `LineGauge`, `List`, `Markdown`, `Modal`, `MultiSelectList`, `Paragraph`,
