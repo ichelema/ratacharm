@@ -41,12 +41,19 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   worktree di review viene rifiutato). Nel loop di review crea i worktree di review e lancia i
   reviewer con la sessione fuori dal worktree di implementazione (`ExitWorktree` con `keep`);
   rientra solo per i fix (PR #26, 2026-12-01).
+- In `3_independent-review` il reviewer `gpt-bridge:reviewer` può rifiutare `git worktree add`:
+  considera il comando fuori dal suo ruolo di sola lettura, anche se `review.md` lo prevede, e
+  restituisce «BLOCCATO» senza leggere il codice. Crea tu il worktree detached
+  `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come terzo
+  argomento di `review.md` (`<issue> <modello> <path>`). Nel prompt non scrivere «sei in sola
+  lettura» senza dire che vale solo per il worktree di implementazione (PR #33, 2026-12-03).
 - Prima di `git worktree remove` ferma il `ruby-lsp` figlio della sessione che ha il worktree
   come directory corrente (`/proc/*/cwd`): `ExitWorktree` non lo chiude (2026-12-01).
 - Sul clone Linux l'hook Blast Radius mette in coda ogni comando con un `rm -rf` fuori da
   `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. La pulizia
   di `.review-tmp` nel worktree di review resta quindi in attesa; `git worktree remove` da solo
-  passa (2026-12-02).
+  passa (2026-12-02). Il 2026-12-03 il `rm -rf` di `.review-tmp` è passato senza coda: guarda
+  l'esito del comando prima di aspettare l'utente.
 
 ## Comandi
 
