@@ -216,7 +216,7 @@ RSpec.describe Ratacharm::Components::Palette do
         expect(named.filtered).to contain_exactly(equal(command))
         expect(command[:label]).to equal(label)
         expect(screen_text(named, width: 60, height: 9)).to include("│▸ café ").and not_include("tea")
-        expect(named.handle_key(key_event("enter"))).to eq(result.selected(command))
+        expect(named.handle_key(key_event("enter"))).to have_attributes(kind: :selected, value: equal(command))
       end
 
       shouted = described_class.new(commands: [{label: "tea"}, {label: "CAF\xC3\x89".b}])
