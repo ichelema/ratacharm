@@ -76,9 +76,3 @@ nel progetto Linear Ratacharm.
     sugli SGR, e lo span che comincia con il segno combinante lo perde. Vale per ogni
     componente che usa `Ansi.text`: controllato su `Image` e `Paragraph` (2026-12-03). C'era
     già prima della PR #31.
-20. **Carattere senza mapping UTF-8** (low, per ICH-353). Review della PR #31: una stringa
-    Windows-31J valida con `\x81\xAD` esce da `Ansi.utf8` com'è, perché il suo encoding è
-    compatibile con ASCII. Lo schermo mostra una riga vuota; con un tab nella riga il draw
-    solleva `TypeError`. Con un carattere che ha il mapping (`あ`) il testo si vede. La spec di
-    ICH-353 deve coprire anche il carattere senza mapping, atteso come U+FFFD. Fino ad allora
-    il README promette solo il testo letto come byte.
