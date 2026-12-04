@@ -30,7 +30,10 @@ module Ratacharm
     # value, by key or click, becomes the field's value). Validation
     # runs on submit: a required value must not be blank (nil, whitespace,
     # empty, false); `validate` follows Charming's contract — nil/true valid,
-    # false "invalid", an Array of messages, anything else one message. Errors
+    # false "invalid", an Array of messages, anything else one message — and
+    # gets the value the form submits: a picked Select option or Autocomplete
+    # suggestion as the app gave it, maybe not valid UTF-8 (scrub it before a
+    # regex, which raises ArgumentError on invalid bytes). Errors
     # (comma-joined) show next to the labels and the form stays open (Result.handled); on
     # success → Result.submitted({name => value}). Escape → Result.cancelled
     # (unless the active field consumes it, e.g. an open Select); so does a
