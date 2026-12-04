@@ -158,8 +158,14 @@ module Ratacharm
       # A submitted value becomes the field's own: an Autocomplete submits the
       # picked suggestion, while its value is the typed text.
       def take(input, result)
-        input.value = result.value if result&.submitted? && input.respond_to?(:value=) && input.value != result.value
+        input.value = result.value if result&.submitted? && input.respond_to?(:value=) && !same?(input.value, result.value)
         result
+      end
+
+      # == takes an ASCII name read in a C locale (US-ASCII) for the same typed
+      # UTF-8 text: the encoding tells the picked suggestion apart.
+      def same?(value, other)
+        value == other && (!other.is_a?(String) || value.encoding == other.encoding)
       end
 
       # An open Select must not outlive the focus on its field.
