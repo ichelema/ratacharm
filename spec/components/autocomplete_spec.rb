@@ -73,8 +73,274 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     expect(rows(drinks, height: 4)).to eq(["café", "> café", "  été", "  tea"])
     type_into(drinks, "é")
-    expect(drinks.filtered_suggestions).to eq(%w[café été])
+    expect(drinks.filtered_suggestions).to match([equal(read), equal(bytes)])
     expect(rows(drinks, height: 4)).to eq(["é", "> café", "  été", ""])
+  end
+
+  describe "a suggestion as given" do
+    # A Latin-1 name from Dir.children (UTF-8 with a stray byte), the same read
+    # as bytes, and text Ansi.utf8 transcodes: [suggestion, drawn as, a query].
+    let(:latin) { String.new("caf\xE9.txt", encoding: Encoding::UTF_8) }
+    let(:given) do
+      [[latin, "caf\u{FFFD}.txt", "caf"], [latin.b, "caf\u{FFFD}.txt", "caf"],
+        ["café.txt".encode(Encoding::ISO_8859_1), "café.txt", "café"], ["日本.txt".encode(Encoding::Shift_JIS), "日本.txt", "日本"]]
+    end
+
+    def submission(suggestion) = have_attributes(kind: :submitted, value: equal(suggestion))
+
+    # Enter and clicks submitted the UTF-8 copy: opening "caf\u{FFFD}.txt" raised Errno::ENOENT.
+    it "is what enter and clicks submit, while its UTF-8 copy draws and filters" do
+      given.each do |suggestion, drawn, query|
+        files = described_class.new(suggestions: ["tea", suggestion], value: query)
+
+        expect(rows(files, width: 14, height: 2)).to eq([query, "> #{drawn}"])
+        expect(files.filtered_suggestions).to match([equal(suggestion)])
+        expect(press_keys(files, "enter")).to submission(suggestion)
+        expect(files.handle_mouse(mouse_at(3, 1))).to submission(suggestion)
+      end
+    end
+
+    # The UTF-8 copy was made once: after the app changed the name in place, the
+    # row still showed the old name while enter and clicks sent the new one.
+    it "draws the name enter and clicks submit after the app changes it in place" do
+      name = "caf\xE9.txt".b
+      files = described_class.new(suggestions: [name], value: ".")
+      expect(rows(files, width: 14, height: 2)).to eq([".", "> caf\u{FFFD}.txt"])
+
+      name.replace("t\xE9a.txt".b)
+      expect(rows(files, width: 14, height: 2)).to eq([".", "> t\u{FFFD}a.txt"])
+      expect(press_keys(files, "enter")).to submission(name)
+      expect(files.handle_mouse(mouse_at(3, 1))).to submission(name)
+    end
+
+    # The matches narrowed below the highlight: the last row drew highlighted,
+    # but enter read past the matches and sent the typed text.
+    it "submits the highlighted row after the app narrows the matches in place" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: "caf")
+      press_keys(files, "down")
+
+      first.replace("tea\xE9.txt".b)
+      expect(rows(files, width: 14, height: 3)).to eq(["caf", "> caf\u{FFFD}.txt", ""])
+      expect(press_keys(files, "enter")).to submission(second)
+    end
+
+    # value: and value= kept the pick but highlighted row 0 or cut it at
+    # max_suggestions: enter sent another name drawn alike.
+    it "highlights a pick from value: or value= and keeps it within max_suggestions" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+
+      seeded = described_class.new(suggestions: [first, second], value: second)
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
+      expect(press_keys(seeded, "enter")).to submission(second)
+      expect(described_class.new(suggestions: [first, second], value: second, selected_index: 0).selected_index).to eq(0)
+
+      capped = described_class.new(suggestions: [first, second], max_suggestions: 1)
+      capped.value = second
+      expect(capped.filtered_suggestions).to match([equal(second)])
+      expect(press_keys(capped, "enter")).to submission(second)
+    end
+
+    # suggestions= kept the highlight's row: reordered, it moved to the other
+    # name drawn alike, and enter sent that one while value kept the pick.
+    it "keeps the highlight on a pick across suggestions=, and off it once moved" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: first)
+
+      files.suggestions = [second, first]
+      expect(rows(files, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
+      expect(press_keys(files, "enter")).to submission(first)
+
+      press_keys(files, "up")
+      files.suggestions = [second, first]
+      expect(press_keys(files, "enter")).to submission(second)
+    end
+
+    # suggestions= dropped a pick it left out: value, and a Form, gave the UTF-8 copy.
+    it "keeps a pick suggestions= leaves out until the text changes, while enter sends the highlighted match" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: first)
+
+      files.suggestions = [second]
+      expect(files.value).to equal(first)
+      expect(rows(files, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", ""])
+      expect(press_keys(files, "enter")).to submission(second)
+      type_into(files, "x")
+      expect(files.value).to eq("caf\u{FFFD}.txtx")
+    end
+
+    # The default value: "" picked an empty suggestion, highlighted, and enter sent "".
+    it "takes only a given value: for a pick" do
+      blank = ["file", "", String.new("", encoding: Encoding::US_ASCII)] # the last one read in a C locale
+      expect(press_keys(described_class.new(suggestions: blank), "enter")).to eq(result.submitted("file"))
+      expect(press_keys(described_class.new(suggestions: blank, value: ""), "enter")).to eq(result.submitted(""))
+    end
+
+    # The first up moved from the old highlight past the narrowed matches, onto the row already drawn highlighted.
+    it "moves from the row drawn highlighted after the app narrows the matches in place" do
+      names = %W[cafA\xE9 cafB\xE9 cafC\xE9 cafD\xE9].map(&:b)
+      files = described_class.new(suggestions: names, value: "caf")
+      press_keys(files, "down", "down", "down")
+
+      names[0].replace("tea\xE9".b)
+      names[1].replace("tea\xE9".b)
+      expect(rows(files, width: 12, height: 3)).to eq(["caf", "  cafC\u{FFFD}", "> cafD\u{FFFD}"])
+      press_keys(files, "up")
+      expect(rows(files, width: 12, height: 3)).to eq(["caf", "> cafC\u{FFFD}", "  cafD\u{FFFD}"])
+    end
+
+    # The highlight kept its index: once the app changed an earlier match in
+    # place, it moved to another name drawn alike, and enter sent that one.
+    it "keeps the highlight on its suggestion after the app changes an earlier match in place" do
+      names = -> { %W[caf\xE8.txt caf\xE9.txt caf\xEA.txt caf\xEB.txt].map(&:b) }
+      picked = names.call
+      seeded = described_class.new(suggestions: picked)
+      seeded.value = picked[1]
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
+
+      picked[0].replace("tea.txt")
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt"])
+      expect(press_keys(seeded, "enter")).to submission(picked[1])
+
+      # The user moved the highlight to the third name, then the app changed the first.
+      moved = lambda do |*keys|
+        list = names.call
+        typed = described_class.new(suggestions: list, value: "caf")
+        press_keys(typed, "down", "down")
+        list[0].replace("tea.txt")
+        [press_keys(typed, *keys), list]
+      end
+      sent, list = moved.call("enter")
+      expect(sent).to submission(list[2])
+      sent, list = moved.call("up", "enter")
+      expect(sent).to submission(list[1])
+    end
+
+    # A click read the last draw's row in matches computed anew: once the app
+    # changed the name drawn there in place, it sent the name below it, or the
+    # new name the row had not shown.
+    it "ignores a click on a row whose text changed since the last draw" do
+      first = "caf\xE8.txt".b
+      second = "caf\xE9.txt".b
+      files = described_class.new(suggestions: [first, second], value: "caf")
+      rows(files, width: 14, height: 3)
+
+      first.replace("tea.txt")
+      expect(files.handle_mouse(mouse_at(3, 1))).to be_nil
+      rows(files, width: 14, height: 3)
+      expect(files.handle_mouse(mouse_at(3, 1))).to submission(second)
+
+      names = %W[cafA\xE9 cafB\xE9 cafC\xE9 cafD\xE9].map(&:b)
+      scrolled = described_class.new(suggestions: names, value: "caf")
+      press_keys(scrolled, "down", "down", "down")
+      expect(rows(scrolled, width: 12, height: 3)).to eq(["caf", "  cafC\u{FFFD}", "> cafD\u{FFFD}"])
+      names[0].replace("tea")
+      expect(scrolled.handle_mouse(mouse_at(3, 1))).to be_nil
+
+      renamed = "caf\xE8.txt".b
+      single = described_class.new(suggestions: [renamed], value: "caf")
+      rows(single, width: 14, height: 2)
+      renamed.replace("cafe.txt")
+      expect(single.handle_mouse(mouse_at(3, 1))).to be_nil
+    end
+
+    # Once the app changed the pick in place, value and enter fell to the UTF-8
+    # copy "caf\u{FFFD}.txt", a name no file has; before, they sent the new name
+    # the input did not show.
+    it "keeps the bytes the input shows once the app changes the pick in place, until the text changes" do
+      raw = "caf\xE9.txt".b
+      shown = have_attributes(bytes: "caf\xE9.txt".bytes, encoding: Encoding::BINARY)
+      files = described_class.new(suggestions: [raw])
+      files.value = raw
+
+      raw.replace("tea\xE9.txt".b)
+      expect(files.value).to shown
+      expect(rows(files, width: 14, height: 2)).to eq(["caf\u{FFFD}.txt", ""])
+      expect(press_keys(files, "enter")).to have_attributes(kind: :submitted, value: shown)
+
+      raw.replace("caf\xE9.txt".b)
+      expect(files.value).to equal(raw)
+      type_into(files, "x")
+      expect(files.value).to eq("caf\u{FFFD}.txtx")
+    end
+
+    # A Form puts the picked suggestion back with value=: value gave the UTF-8 copy.
+    it "is the value after value= or value: until the text changes" do
+      given.each do |suggestion, drawn, _query|
+        expect(described_class.new(suggestions: [suggestion], value: suggestion).value).to equal(suggestion)
+
+        files = described_class.new(suggestions: ["tea", suggestion])
+        files.value = suggestion
+        expect([files.value, files.filtered_suggestions]).to match([equal(suggestion), [equal(suggestion)]])
+        expect(rows(files, width: 14, height: 2)).to eq([drawn, "> #{drawn}"])
+
+        press_keys(files, "left", "home")
+        files.handle_mouse(mouse_at(1, 0))
+        files.suggestions = [suggestion.dup, "tea"]
+        files.handle_paste(Charming::Events::PasteEvent.new(text: "\n")) # nothing left to insert
+        expect(files.value).to equal(suggestion)
+
+        press_keys(files, "end")
+        type_into(files, "x")
+        expect(files.value).to eq("#{drawn}x")
+
+        files.value = suggestion # equal to the listed dup, not the same object
+        expect(files.value).to eq(suggestion)
+        files.handle_paste(Charming::Events::PasteEvent.new(text: "!"))
+        expect(files.value).to eq("#{drawn}!")
+
+        files.value = suggestion
+        press_keys(files, "backspace")
+        expect(files.value).to eq(drawn[0...-1])
+        files.value = suggestion
+        press_keys(files, "home", "delete")
+        expect(files.value).to eq(drawn[1..])
+      end
+    end
+
+    # value: and value= compared the object, not its to_s like the list: no
+    # pick, and a Form sent the UTF-8 copy.
+    it "takes a suggestion given as another object for a pick by its to_s" do
+      named = Data.define(:name) do
+        def to_s = name
+      end
+      file = named.new("caf\xE9.txt".b)
+      raw = have_attributes(bytes: "caf\xE9.txt".bytes, encoding: Encoding::BINARY)
+
+      expect(described_class.new(suggestions: [file], value: file).value).to raw
+      files = described_class.new(suggestions: ["tea", file])
+      files.value = file
+      expect(files.value).to raw
+    end
+
+    it "leaves any other value= as TextInput's text, also after a pick" do
+      files = described_class.new(suggestions: [latin])
+
+      files.value = latin
+      files.value = "" # cleared after a submission
+      expect(files.value).to eq("")
+      files.value = latin
+      files.value = "caf\tx"
+      expect(files.value).to eq("caf x")
+      files.value = "th\xE9".b
+      expect(files.value).to eq("th\u{FFFD}")
+    end
+
+    # == ignores the encoding of ASCII bytes: the UTF-8 text came back raw, tab and all.
+    it "takes no text in another encoding for a suggestion with the same bytes" do
+      tabbed = described_class.new(suggestions: ["caf\tMenu".b], value: "caf\tMenu")
+      expect(tabbed.value).to eq("caf Menu")
+      tabbed.value = "caf\tMenu"
+      expect(tabbed.value).to eq("caf Menu")
+
+      menu = described_class.new(suggestions: ["menu.txt"])
+      menu.value = "menu.txt".b
+      expect(menu.value).to have_attributes(encoding: Encoding::UTF_8)
+    end
   end
 
   describe "filtering" do
@@ -111,6 +377,15 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       press_keys(combo, "up", "up", "up", "up", "up")
       expect(combo.selected_index).to eq(0)
       expect(rows(combo)[1]).to eq("> ruby")
+    end
+
+    it "keeps the highlight on its row among repeats of one suggestion" do
+      tea = +"tea"
+      teas = described_class.new(suggestions: [tea, tea, "toast"])
+      press_keys(teas, "down")
+
+      expect(rows(teas, height: 4)).to eq(["", "  tea", "> tea", "  toast"])
+      expect(teas.selected_index).to eq(1)
     end
 
     it "submits the highlighted suggestion on enter" do
@@ -209,6 +484,16 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     it "submits the clicked suggestion like enter" do
       expect(combo.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rails"))
       expect(combo.selected_index).to eq(1)
+      expect(rows(combo)[2]).to eq("> rails")
+    end
+
+    # A click was checked against the last draw by identity: once the app
+    # listed the same names anew, it did nothing until the next draw.
+    it "submits a clicked suggestion the app listed anew since the last draw, equal" do
+      rows(combo)
+      combo.suggestions = suggestions.map { |name| name.dup.force_encoding(Encoding::US_ASCII) } # read again in a C locale
+
+      expect(combo.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("ruby"))
     end
 
     it "places the cursor with a click on the input row" do
@@ -220,7 +505,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     it "maps clicks on wide text by display column" do
       wide = described_class.new(suggestions: %w[日本語 日本], value: "日本")
-      expect(rows(wide, height: 3)).to eq(["日本", "> 日本語", "  日本"])
+      expect(rows(wide, height: 3)).to eq(["日本", "  日本語", "> 日本"]) # value: 日本 is a pick
 
       expect(wide.handle_mouse(mouse_at(2, 0))).to eq(result.handled)
       expect(wide.cursor).to eq(1) # column 2 starts 本

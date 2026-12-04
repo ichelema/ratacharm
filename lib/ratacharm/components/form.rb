@@ -30,7 +30,10 @@ module Ratacharm
     # value, by key or click, becomes the field's value). Validation
     # runs on submit: a required value must not be blank (nil, whitespace,
     # empty, false); `validate` follows Charming's contract — nil/true valid,
-    # false "invalid", an Array of messages, anything else one message. Errors
+    # false "invalid", an Array of messages, anything else one message — and
+    # gets the value the form submits: a picked Select option or Autocomplete
+    # suggestion as the app gave it, maybe not valid UTF-8 (scrub it before a
+    # regex, which raises ArgumentError on invalid bytes). Errors
     # (comma-joined) show next to the labels and the form stays open (Result.handled); on
     # success → Result.submitted({name => value}). Escape → Result.cancelled
     # (unless the active field consumes it, e.g. an open Select); so does a
@@ -158,8 +161,16 @@ module Ratacharm
       # A submitted value becomes the field's own: an Autocomplete submits the
       # picked suggestion, while its value is the typed text.
       def take(input, result)
-        input.value = result.value if result&.submitted? && input.respond_to?(:value=) && input.value != result.value
+        input.value = result.value if result&.submitted? && input.respond_to?(:value=) && !same?(input.value, result.value)
         result
+      end
+
+      # == takes an ASCII name read in a C locale (US-ASCII) for the same typed
+      # UTF-8 text: the encoding tells the picked suggestion apart.
+      def same?(value, other)
+        return value == other unless value.is_a?(String) && other.is_a?(String)
+
+        value == other && value.encoding == other.encoding
       end
 
       # An open Select must not outlive the focus on its field.
@@ -205,10 +216,11 @@ module Ratacharm
       end
 
       # Charming's blank (nil, whitespace, empty collections), plus false: a
-      # required Confirm must be checked.
+      # required Confirm must be checked. Text reads as UTF-8 (Ansi.utf8): strip
+      # raises on a Latin-1 file name picked in a Select or an Autocomplete.
       def blank?(value)
         return true if value.nil? || value == false
-        return value.strip.empty? if value.is_a?(String)
+        return Ansi.utf8(value).strip.empty? if value.is_a?(String)
 
         value.respond_to?(:empty?) && value.empty?
       end
