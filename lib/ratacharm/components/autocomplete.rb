@@ -131,7 +131,7 @@ module Ratacharm
         return nil unless suggestion
 
         @selected_index = index
-        Result.submitted(suggestion)
+        submit(suggestion)
       end
 
       def draw(frame, area)
@@ -178,7 +178,16 @@ module Ratacharm
       def submit_highlighted
         matches = filtered_suggestions
         clamp_selection(matches)
-        Result.submitted(matches[selected_index] || value)
+        suggestion = matches[selected_index]
+        suggestion ? submit(suggestion) : Result.submitted(value)
+      end
+
+      # A Form puts a picked suggestion back with value=, but not one the typed
+      # text already spells out: that one is picked here, so it keeps the
+      # highlight across suggestions=.
+      def submit(suggestion)
+        pick(suggestion) if same?(suggestion, @input.value)
+        Result.submitted(suggestion)
       end
 
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
