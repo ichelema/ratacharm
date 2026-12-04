@@ -246,6 +246,21 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       end
     end
 
+    # value: and value= compared the object, not its to_s like the list: no
+    # pick, and a Form sent the UTF-8 copy.
+    it "takes a suggestion given as another object for a pick by its to_s" do
+      named = Data.define(:name) do
+        def to_s = name
+      end
+      file = named.new("caf\xE9.txt".b)
+      raw = have_attributes(bytes: "caf\xE9.txt".bytes, encoding: Encoding::BINARY)
+
+      expect(described_class.new(suggestions: [file], value: file).value).to raw
+      files = described_class.new(suggestions: ["tea", file])
+      files.value = file
+      expect(files.value).to raw
+    end
+
     it "leaves any other value= as TextInput's text, also after a pick" do
       files = described_class.new(suggestions: [latin])
 
