@@ -40,7 +40,7 @@ module Ratacharm
       def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: 0,
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
-        @suggestions = entries(suggestions)
+        @suggestions = Array(suggestions).map(&:to_s)
         @input = TextInput.new(value: value, cursor: cursor, placeholder: placeholder)
         @picked = picked(value)
         @selected_index = selected_index
@@ -50,7 +50,7 @@ module Ratacharm
       end
 
       def suggestions=(suggestions)
-        @suggestions = entries(suggestions)
+        @suggestions = Array(suggestions).map(&:to_s)
         clamp_selection
       end
 
@@ -68,8 +68,13 @@ module Ratacharm
         @input.cursor
       end
 
+      # Matched on the input's text against each suggestion read as UTF-8 now,
+      # so a name the app changes in place draws as it is sent: a picked value
+      # may not be UTF-8, and comparing it raises Encoding::CompatibilityError.
       def filtered_suggestions
-        matching_entries.map(&:first)
+        query = @input.value.downcase
+        matches = query.empty? ? @suggestions : @suggestions.select { |suggestion| Ansi.utf8(suggestion).downcase.include?(query) }
+        matches.first(@max_suggestions)
       end
 
       # Rows the view should give the pane: the input, then the suggestions.
@@ -102,17 +107,18 @@ module Ratacharm
         return @input.handle_mouse(event) if event.y.zero?
 
         index = @state.offset + event.y - 1
-        return nil unless filtered_suggestions[index]
+        suggestion = filtered_suggestions[index]
+        return nil unless suggestion
 
         @selected_index = index
-        Result.submitted(filtered_suggestions[index])
+        Result.submitted(suggestion)
       end
 
       def draw(frame, area)
         @input.focused = focused
         @input.app_theme = theme
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
-        rows = matching_entries.map(&:last)
+        rows = filtered_suggestions.map { |suggestion| Ansi.utf8(suggestion) }
         list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
@@ -131,23 +137,10 @@ module Ratacharm
 
       private
 
-      # [suggestion as given, its text read as UTF-8], computed once.
-      def entries(suggestions)
-        Array(suggestions).map { |suggestion| suggestion.to_s.then { |given| [given, Ansi.utf8(given)] } }
-      end
-
-      # Matched on the input's text: a picked value may not be UTF-8, and
-      # comparing it with the UTF-8 texts raises Encoding::CompatibilityError.
-      def matching_entries
-        query = @input.value.downcase
-        matches = query.empty? ? @suggestions : @suggestions.select { |_, text| text.downcase.include?(query) }
-        matches.first(@max_suggestions)
-      end
-
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
       # with the same ASCII bytes.
       def picked(value)
-        value if @suggestions.any? { |suggestion, _| suggestion.eql?(value) && suggestion.encoding == value.encoding }
+        value if @suggestions.any? { |suggestion| suggestion.eql?(value) && suggestion.encoding == value.encoding }
       end
 
       def move(delta)

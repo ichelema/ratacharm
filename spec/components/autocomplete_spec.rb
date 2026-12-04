@@ -100,6 +100,19 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       end
     end
 
+    # The UTF-8 copy was made once: after the app changed the name in place, the
+    # row still showed the old name while enter and clicks sent the new one.
+    it "draws the name enter and clicks submit after the app changes it in place" do
+      name = "caf\xE9.txt".b
+      files = described_class.new(suggestions: [name], value: ".")
+      expect(rows(files, width: 14, height: 2)).to eq([".", "> caf\u{FFFD}.txt"])
+
+      name.replace("t\xE9a.txt".b)
+      expect(rows(files, width: 14, height: 2)).to eq([".", "> t\u{FFFD}a.txt"])
+      expect(press_keys(files, "enter")).to submission(name)
+      expect(files.handle_mouse(mouse_at(3, 1))).to submission(name)
+    end
+
     # A Form puts the picked suggestion back with value=: value gave the UTF-8 copy.
     it "is the value after value= or value: until the text changes" do
       given.each do |suggestion, drawn, _query|
