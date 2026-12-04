@@ -6,32 +6,32 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #35 (ICH-353, `157a37a`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #36 (ICH-354, `e92e362`). Nessuna issue in corso, nessuna PR
   aperta.
 - Nessun worktree aperto. ICH-632 è in Backlog, fuori dall'ordine. ICH-641 è fuori dall'ordine
   e risulta In Progress per il `Refs ICH-641` della PR #34, ma il lavoro non è cominciato.
-- Fase F4 in corso: restano ICH-354 e ICH-355, tutte e due in Backlog.
-- Ultima suite, sul branch della PR #35 (`4aa3c7b`): 1225 esempi, 0 fallimenti nelle tre
+- Fase F4 in corso: resta solo ICH-355, in Backlog.
+- Ultima suite, sul branch della PR #36 (`c00c6ea`): 1250 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue è **ICH-354** (`[041]`, RC-INP-4, Autocomplete invia il suggerimento
-   originale, non la copia convertita in UTF-8), da sola: ha la label `Bug`, non ha la riga
-   «Nella stessa PR» e non è bloccata. Tocca `lib/ratacharm/components/autocomplete.rb` e il
-   Form, che rimette il valore nel campo con `value=`. Dopo ICH-353 `Ansi.utf8` converte anche
-   ISO-8859-1, Windows-1252 e Shift_JIS: anche questi suggerimenti diventano copie UTF-8, e la
-   spec deve coprirli.
+2. La prossima issue è **ICH-355** (`[042]`, RC-NAV-1, il Viewport mostra a colori le stringhe
+   ANSI di un content Array), da sola: ha la label `Bug`, non ha la riga «Nella stessa PR» e
+   non è bloccata. Tocca il ramo Array di `Viewport#lines`
+   (`lib/ratacharm/components/viewport.rb:222`): va riusata la cache per riga e stato di
+   `ansi()`, e serve `Ansi.utf8` prima di `Ansi.line`.
 3. Proponi all'utente il comando qui sotto e fermati: lo lancia lui. Il branch atteso è
-   `bug/ICH-354`.
+   `bug/ICH-355`.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-354
+   /trinity:workflow:1_create-worktree master ICH-355
    ```
 
-4. Poi ICH-355, l'ultima issue della F4, e avanti nell'ordine di
+4. ICH-355 è l'ultima issue della F4: dopo il suo merge la chiusura aggiorna «Avanzamento» in
+   [memory/piano.md](memory/piano.md). Poi la F5, nell'ordine di
    [memory/piano.md](memory/piano.md).
 
 ## Decisioni che servono all'utente
