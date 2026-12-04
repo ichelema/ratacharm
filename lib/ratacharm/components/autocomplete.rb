@@ -18,8 +18,9 @@ module Ratacharm
     # when nothing matches); escape → Result.cancelled. When the app changes
     # suggestions in place, the highlight stays on the one it was on.
     # captures_text? is true: printable keys type before key bindings.
-    # Mouse: a click on a suggestion submits it like enter, a click on the
-    # input row places the cursor, the wheel moves the highlight.
+    # Mouse: a click on a suggestion submits it like enter (not once the app
+    # changed what that row holds since the last draw), a click on the input
+    # row places the cursor, the wheel moves the highlight.
     #
     # Size the pane with `height` (the input row plus one per suggestion) so
     # clicks reach the suggestions. The highlighted suggestion paints with the
@@ -50,6 +51,7 @@ module Ratacharm
         @selected_index = selected_index || 0
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
+        @drawn = nil # the matches of the last draw
         highlight_pick unless selected_index
         clamp_selection
       end
@@ -131,6 +133,9 @@ module Ratacharm
         matches = filtered_suggestions
         suggestion = matches[index]
         return nil unless suggestion
+        # The app may have changed the matches in place since the last draw:
+        # the row clicked showed another suggestion.
+        return nil if @drawn && !suggestion.equal?(@drawn[index])
 
         clamp_selection(matches, index)
         submit(suggestion)
@@ -140,7 +145,7 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
-        matches = filtered_suggestions
+        @drawn = matches = filtered_suggestions
         follow_highlight(matches)
         rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
         list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)
