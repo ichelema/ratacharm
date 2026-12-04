@@ -159,7 +159,12 @@ draws in string bodies and in `ActivityIndicator`, `Audio`, `Autocomplete`,
 `Stopwatch`, `Table`, `Tabs`, `TextArea`, `TextInput`, `Timer`, `Toast`,
 `Tree`, `Viewport` and a Charming `Form::Select` or `Form::Multiselect` inside
 `Embed`: byte reads (`File.binread`, HTTP bodies, `File.read` in a C locale)
-are read as UTF-8, and stray bytes show as U+FFFD.
+are read as UTF-8, and stray bytes show as U+FFFD. Text in another encoding
+(ISO-8859-1, Windows-1252, Shift_JIS, UTF-16) is transcoded to UTF-8 in the
+same places except `Filepicker`, which reads file names as bytes; characters
+with no Unicode mapping show as U+FFFD. Ruby has no table from a few encodings:
+of Windows-1258, EUC-TW or MacJapanese text only the ASCII characters show, and
+UTF-7 or ISO-2022-JP-2 text shows in its encoded form.
 
 ### Panes: mouse and Tab stops
 

@@ -190,6 +190,18 @@ RSpec.describe Ratacharm::Components::Select do
       expect(select.handle_key(key_event("enter"))).to eq(result.selected(cafe))
     end
 
+    # Encoding::CompatibilityError joining such a label to the UTF-8 arrow, at every draw.
+    it "draws and picks an option in ISO-8859-1 or Windows-1252, closed and open" do
+      [["Caffè".encode("ISO-8859-1"), "Caffè"], ["“Tè” –".encode("Windows-1252"), "“Tè” –"]].each do |label, shown|
+        select = described_class.new(options: [label, "tea"])
+
+        expect(rows(screen_text(select, width: 10, height: 1))).to eq(["#{shown} ▾"])
+        select.handle_key(key_event("enter"))
+        expect(rows(screen_text(select, width: 10, height: 3))).to eq(["#{shown} ▴", "> #{shown}", "  tea"])
+        expect(select.handle_key(key_event("enter"))).to have_attributes(kind: :selected, value: equal(label))
+      end
+    end
+
     it "stays closed and selects nothing without options" do
       empty = described_class.new(options: [])
 
