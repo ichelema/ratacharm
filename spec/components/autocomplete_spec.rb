@@ -175,8 +175,9 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     # The default value: "" picked an empty suggestion, highlighted, and enter sent "".
     it "takes only a given value: for a pick" do
-      expect(press_keys(described_class.new(suggestions: ["file", ""]), "enter")).to eq(result.submitted("file"))
-      expect(press_keys(described_class.new(suggestions: ["file", ""], value: ""), "enter")).to eq(result.submitted(""))
+      blank = ["file", "", String.new("", encoding: Encoding::US_ASCII)] # the last one read in a C locale
+      expect(press_keys(described_class.new(suggestions: blank), "enter")).to eq(result.submitted("file"))
+      expect(press_keys(described_class.new(suggestions: blank, value: ""), "enter")).to eq(result.submitted(""))
     end
 
     # The first up moved from the old highlight past the narrowed matches, onto the row already drawn highlighted.
@@ -195,20 +196,28 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     # The highlight kept its index: once the app changed an earlier match in
     # place, it moved to another name drawn alike, and enter sent that one.
     it "keeps the highlight on its suggestion after the app changes an earlier match in place" do
-      names = -> { %W[caf\xE8.txt caf\xE9.txt caf\xEA.txt].map(&:b) }
+      names = -> { %W[caf\xE8.txt caf\xE9.txt caf\xEA.txt caf\xEB.txt].map(&:b) }
       picked = names.call
-      seeded = described_class.new(suggestions: picked, value: picked[1])
-      expect(rows(seeded, width: 14, height: 4)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt"])
+      seeded = described_class.new(suggestions: picked)
+      seeded.value = picked[1]
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
 
       picked[0].replace("tea.txt")
-      expect(rows(seeded, width: 14, height: 4)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", ""])
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt"])
       expect(press_keys(seeded, "enter")).to submission(picked[1])
 
-      moved = names.call
-      typed = described_class.new(suggestions: moved, value: "caf")
-      press_keys(typed, "down")
-      moved[0].replace("tea.txt")
-      expect(press_keys(typed, "enter")).to submission(moved[1])
+      # The user moved the highlight to the third name, then the app changed the first.
+      moved = lambda do |*keys|
+        list = names.call
+        typed = described_class.new(suggestions: list, value: "caf")
+        press_keys(typed, "down", "down")
+        list[0].replace("tea.txt")
+        [press_keys(typed, *keys), list]
+      end
+      sent, list = moved.call("enter")
+      expect(sent).to submission(list[2])
+      sent, list = moved.call("up", "enter")
+      expect(sent).to submission(list[1])
     end
 
     # A click read the last draw's row in matches computed anew: once the app
@@ -363,6 +372,15 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(rows(combo)[1]).to eq("> ruby")
     end
 
+    it "keeps the highlight on its row among repeats of one suggestion" do
+      tea = +"tea"
+      teas = described_class.new(suggestions: [tea, tea, "toast"])
+      press_keys(teas, "down")
+
+      expect(rows(teas, height: 4)).to eq(["", "  tea", "> tea", "  toast"])
+      expect(teas.selected_index).to eq(1)
+    end
+
     it "submits the highlighted suggestion on enter" do
       ranked = described_class.new(suggestions: suggestions, value: "r")
       press_keys(ranked, "down")
@@ -459,6 +477,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     it "submits the clicked suggestion like enter" do
       expect(combo.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rails"))
       expect(combo.selected_index).to eq(1)
+      expect(rows(combo)[2]).to eq("> rails")
     end
 
     it "places the cursor with a click on the input row" do
