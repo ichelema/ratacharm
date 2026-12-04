@@ -145,7 +145,7 @@ module Ratacharm
       end
 
       def picked(value)
-        value if @suggestions.any? { |suggestion, _| suggestion == value }
+        value if @suggestions.assoc(value)
       end
 
       def move(delta)
