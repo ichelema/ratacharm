@@ -202,10 +202,11 @@ RSpec.describe Ratacharm::Components::Form do
 
         def handle_key(_event) = Charming::Components::Result.submitted("ok")
       end.new
-      field.value = code.new("ok")
+      kept = field.value = code.new("ok")
       form = described_class.new(fields: [{name: :pick, input: field}])
 
-      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(pick: equal(field.value)))
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(pick: equal(kept)))
+      expect(field.value).to equal(kept)
     end
   end
 
