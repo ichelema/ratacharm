@@ -126,6 +126,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
         press_keys(files, "left", "home")
         files.handle_mouse(mouse_at(1, 0))
         files.suggestions = [suggestion.dup, "tea"]
+        files.handle_paste(Charming::Events::PasteEvent.new(text: "\n")) # nothing left to insert
         expect(files.value).to equal(suggestion)
 
         press_keys(files, "end")
