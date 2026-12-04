@@ -133,7 +133,7 @@ module Ratacharm
 
       # [suggestion as given, its text read as UTF-8], computed once.
       def entries(suggestions)
-        Array(suggestions).map(&:to_s).map { |suggestion| [suggestion, Ansi.utf8(suggestion)] }
+        Array(suggestions).map { |suggestion| suggestion.to_s.then { |given| [given, Ansi.utf8(given)] } }
       end
 
       # Matched on the input's text: a picked value may not be UTF-8, and
