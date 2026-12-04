@@ -143,6 +143,64 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(press_keys(capped, "enter")).to submission(second)
     end
 
+    # suggestions= kept the highlight's row: reordered, it moved to the other
+    # name drawn alike, and enter sent that one while value kept the pick.
+    it "keeps the highlight on a pick across suggestions=, and off it once moved" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: first)
+
+      files.suggestions = [second, first]
+      expect(rows(files, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
+      expect(press_keys(files, "enter")).to submission(first)
+
+      press_keys(files, "up")
+      files.suggestions = [second, first]
+      expect(press_keys(files, "enter")).to submission(second)
+    end
+
+    # The pick stood after suggestions= dropped it: value kept it while enter sent the row shown.
+    it "drops a pick suggestions= leaves out" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: first)
+
+      files.suggestions = [second]
+      expect(files.value).to eq("caf\u{FFFD}.txt")
+      expect(press_keys(files, "enter")).to submission(second)
+    end
+
+    # The default value: "" picked an empty suggestion, highlighted, and enter sent "".
+    it "takes only a given value: for a pick" do
+      expect(press_keys(described_class.new(suggestions: ["file", ""]), "enter")).to eq(result.submitted("file"))
+      expect(press_keys(described_class.new(suggestions: ["file", ""], value: ""), "enter")).to eq(result.submitted(""))
+    end
+
+    # The first up moved from the old highlight past the narrowed matches, onto the row already drawn highlighted.
+    it "moves from the row drawn highlighted after the app narrows the matches in place" do
+      names = %W[cafA\xE9 cafB\xE9 cafC\xE9 cafD\xE9].map(&:b)
+      files = described_class.new(suggestions: names, value: "caf")
+      press_keys(files, "down", "down", "down")
+
+      names[0].replace("tea\xE9".b)
+      names[1].replace("tea\xE9".b)
+      expect(rows(files, width: 12, height: 3)).to eq(["caf", "  cafC\u{FFFD}", "> cafD\u{FFFD}"])
+      press_keys(files, "up")
+      expect(rows(files, width: 12, height: 3)).to eq(["caf", "> cafC\u{FFFD}", "  cafD\u{FFFD}"])
+    end
+
+    # The pick came back once the app restored its bytes, though enter had already left it.
+    it "keeps a pick dropped once the app changed it in place" do
+      raw = "caf\xE9.txt".b
+      files = described_class.new(suggestions: [raw])
+      files.value = raw
+
+      raw.replace("tea\xE9.txt".b)
+      expect(files.value).to eq("caf\u{FFFD}.txt")
+      raw.replace("caf\xE9.txt".b)
+      expect(files.value).to eq("caf\u{FFFD}.txt")
+    end
+
     # After the app changed the pick in place, value and enter sent a name the input did not show.
     it "drops a pick the app changes in place" do
       raw = "caf\xE9.txt".b

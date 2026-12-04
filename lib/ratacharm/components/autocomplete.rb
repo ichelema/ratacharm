@@ -39,7 +39,7 @@ module Ratacharm
 
       attr_reader :selected_index
 
-      def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: nil,
+      def initialize(suggestions:, value: nil, cursor: nil, placeholder: "", selected_index: nil,
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
         @suggestions = Array(suggestions).map(&:to_s)
@@ -52,9 +52,13 @@ module Ratacharm
         clamp_selection
       end
 
+      # A pick the new list leaves out is dropped; one still there keeps the
+      # highlight if it had it, whatever its new row.
       def suggestions=(suggestions)
+        on_pick = standing_pick && same?(filtered_suggestions[selected_index], @picked)
         @suggestions = Array(suggestions).map(&:to_s)
-        clamp_selection
+        @picked = nil unless @suggestions.any? { |suggestion| same?(suggestion, @picked) }
+        (highlight_pick if on_pick) || clamp_selection
       end
 
       def value
@@ -81,11 +85,11 @@ module Ratacharm
       def filtered_suggestions
         pick = standing_pick
         query = @input.value.downcase
-        matches = @suggestions.select do |suggestion|
+        matches = @suggestions.lazy.select do |suggestion|
           query.empty? || (pick && same?(suggestion, pick)) || Ansi.utf8(suggestion).downcase.include?(query)
         end
-        shown = matches.first(@max_suggestions)
-        picked = pick && matches.find { |suggestion| same?(suggestion, pick) }
+        shown = matches.first(@max_suggestions) # reads no further than it shows
+        picked = pick && @suggestions.find { |suggestion| same?(suggestion, pick) }
         return shown if picked.nil? || shown.empty? || shown.any? { |suggestion| suggestion.equal?(picked) }
 
         shown[0...-1] << picked
@@ -160,9 +164,11 @@ module Ratacharm
       end
 
       # Until an edit drops it (edited) or the app changes it in place: then
-      # the input no longer shows the name the pick holds.
+      # the input no longer shows the name the pick holds, and the pick stays
+      # dropped even if the app restores the name.
       def standing_pick
-        @picked if @picked && same?(@picked, @picked_as)
+        @picked = nil if @picked && !same?(@picked, @picked_as)
+        @picked
       end
 
       # The pick is the highlighted row, so enter sends it. Nil without a pick.
@@ -174,8 +180,9 @@ module Ratacharm
       # The app may have narrowed the matches in place since the last key:
       # enter sends the row drawn highlighted.
       def submit_highlighted
-        clamp_selection
-        Result.submitted(filtered_suggestions[selected_index] || value)
+        matches = filtered_suggestions
+        clamp_selection(matches)
+        Result.submitted(matches[selected_index] || value)
       end
 
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
@@ -184,9 +191,11 @@ module Ratacharm
         suggestion.eql?(value) && suggestion.encoding == value.encoding
       end
 
+      # From the row drawn highlighted: the app may have narrowed the matches in place.
       def move(delta)
-        count = filtered_suggestions.length
-        @selected_index = (selected_index + delta).clamp(0, count - 1) if count.positive?
+        matches = filtered_suggestions
+        clamp_selection(matches)
+        @selected_index = (selected_index + delta).clamp(0, matches.length - 1) unless matches.empty?
         Result.handled
       end
 
@@ -199,8 +208,8 @@ module Ratacharm
         result
       end
 
-      def clamp_selection
-        @selected_index = selected_index.clamp(0, [filtered_suggestions.length - 1, 0].max)
+      def clamp_selection(matches = filtered_suggestions)
+        @selected_index = selected_index.clamp(0, [matches.length - 1, 0].max)
       end
     end
   end
