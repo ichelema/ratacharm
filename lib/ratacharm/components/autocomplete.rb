@@ -144,8 +144,10 @@ module Ratacharm
         matches.first(@max_suggestions)
       end
 
+      # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
+      # with the same ASCII bytes.
       def picked(value)
-        value if @suggestions.assoc(value)
+        value if @suggestions.any? { |suggestion, _| suggestion.eql?(value) && suggestion.encoding == value.encoding }
       end
 
       def move(delta)
