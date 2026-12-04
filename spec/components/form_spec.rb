@@ -199,6 +199,18 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(file: "caf\u{FFFD}.txtx")
     end
 
+    # The Form skips value= when the typed text spells out the suggestion picked:
+    # the field held no pick, and after a reorder enter sent the other name.
+    it "keeps a pick the typed text spells out highlighted across suggestions=" do
+      files = FormSpec::RC::Autocomplete.new(suggestions: %w[caf cafeteria])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      press(form, "c", "a", "f")
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then caf and cafeteria
+
+      files.suggestions = %w[cafeteria caf].map(&:dup) # the list built anew
+      expect(press(form, "enter")).to eq(result.submitted(file: "caf"))
+    end
+
     # == took the US-ASCII name for the same typed UTF-8 text, so the field kept its copy.
     it "submits a suggestion read in a C locale as given when the typed text spells it out" do
       name = String.new("tea.txt", encoding: Encoding::US_ASCII) # Dir.children in a C locale
