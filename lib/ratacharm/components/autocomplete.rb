@@ -52,7 +52,7 @@ module Ratacharm
         @selected_index = selected_index || 0
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
-        @drawn = nil # the matches of the last draw
+        @drawn = nil # copies of the matches the last draw showed
         highlight_pick unless selected_index
         clamp_selection
       end
@@ -135,9 +135,10 @@ module Ratacharm
         matches = filtered_suggestions
         suggestion = matches[index]
         return nil unless suggestion
-        # The app may have changed the matches in place since the last draw:
-        # the row clicked showed another suggestion.
-        return nil if @drawn && !suggestion.equal?(@drawn[index])
+        # The app may have changed the matches since the last draw: the row
+        # clicked showed other text. == takes equal ASCII bytes in any
+        # encoding (a list read anew), other bytes only in the same one.
+        return nil if @drawn && @drawn[index] != suggestion
 
         clamp_selection(matches, index)
         submit(suggestion)
@@ -147,7 +148,8 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
-        @drawn = matches = filtered_suggestions
+        matches = filtered_suggestions
+        @drawn = matches.map(&:dup)
         follow_highlight(matches)
         rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
         list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)

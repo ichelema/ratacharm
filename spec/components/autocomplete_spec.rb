@@ -480,6 +480,15 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(rows(combo)[2]).to eq("> rails")
     end
 
+    # A click was checked against the last draw by identity: once the app
+    # listed the same names anew, it did nothing until the next draw.
+    it "submits a clicked suggestion the app listed anew since the last draw, equal" do
+      rows(combo)
+      combo.suggestions = suggestions.map { |name| name.dup.force_encoding(Encoding::US_ASCII) } # read again in a C locale
+
+      expect(combo.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("ruby"))
+    end
+
     it "places the cursor with a click on the input row" do
       typed = described_class.new(suggestions: suggestions, value: "rspec")
 
