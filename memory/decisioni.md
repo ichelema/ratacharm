@@ -102,3 +102,18 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     dell'issue permettevano. libghostty-vt ignora questi SGR (review della PR #29): la regola
     segue ECMA-48 e i test richiesti dall'issue, non quel terminale. Il commento con questa
     decisione non è su Linear: la scrittura è stata rifiutata dai permessi della sessione.
+18. **2026-12-04 — Autocomplete: suggerimenti cambiati sul posto dall'app** (scelta
+    dell'utente, ICH-354, PR #36). `Autocomplete` tiene le String dei suggerimenti come le dà
+    l'app e le legge a ogni filtro e disegno, quindi un `replace` dell'app su un suggerimento
+    è un caso supportato:
+    - la riga mostra il nome nuovo, e Invio e click inviano lo stesso oggetto;
+    - l'evidenziazione resta sul suo suggerimento, non sul suo indice; una modifica del testo
+      la tiene sulla sua riga, come in Charming;
+    - una scelta (`value=`, `value:`) resta finché il testo non cambia; se l'app la cambia sul
+      posto, `value` restituisce la copia dei byte presa alla scelta, cioè il nome che l'input
+      mostra;
+    - un click su una riga che ora contiene un testo diverso dall'ultimo disegno non fa niente.
+
+    Scartato: togliere questo stato, circa 35 righe e 6 spec, come proponeva la settima review
+    perché né l'issue né le decisioni lo chiedevano. Le review 2–6 avevano trovato errori reali
+    su questo caso, e 47 mutanti realistici di quel codice fanno fallire le spec.
