@@ -205,6 +205,16 @@ RSpec.describe Ratacharm::Components::Form do
       expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(first)))
     end
 
+    # The field turned the tab into a space: the filter dropped the picked name
+    # for the other one, highlighted, and enter sent that one.
+    it "keeps a picked name whose tab the field shows as a space" do
+      tabbed = "caf\tMenu".b
+      form = described_class.new(fields: [{name: :file, input: FormSpec::RC::Autocomplete.new(suggestions: [tabbed, "caf Menu"])}])
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the two names
+
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(tabbed)))
+    end
+
     # The encoding check asked the field's value for an encoding it does not have: NoMethodError.
     it "keeps a custom field's value that compares equal to the String it submits" do
       code = Struct.new(:code) { def ==(other) = code == other }
