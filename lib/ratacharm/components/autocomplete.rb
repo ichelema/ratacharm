@@ -5,9 +5,12 @@ require_relative "text_input"
 module Ratacharm
   module Components
     # Combobox mirroring Charming's Autocomplete: a TextInput with the
-    # suggestions matching its value listed below it (filtered_suggestions):
+    # suggestions matching its text listed below it (filtered_suggestions):
     # case-insensitive substring matches in their given order, at most
-    # `max_suggestions:`, every suggestion while the value is empty.
+    # `max_suggestions:`, every suggestion while the text is empty.
+    # Suggestions stay as given (to_s, like Charming): enter, clicks and
+    # filtered_suggestions return them, while their text read as UTF-8
+    # (Ansi.utf8) filters and draws, so a Latin-1 file name still opens.
     #
     # Keys: typing, paste and TextInput's editing keys change the value (the
     # highlight keeps its row, clamped to the new matches); up/down move the
@@ -21,7 +24,9 @@ module Ratacharm
     # clicks reach the suggestions. The highlighted suggestion paints with the
     # focus style while focused, else the theme's :selected; the others are
     # :muted. suggestions= swaps the candidates and value= the text (to clear
-    # it after a submission); both reclamp the highlight.
+    # it after a submission); both reclamp the highlight. value is the text,
+    # or the suggestion value= or value: put in (a Form does on a pick) as
+    # given until the text changes.
     #
     #   slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rust go], placeholder: "language") }
     #   on_submit :lang, :chosen # chosen(value)
@@ -35,8 +40,9 @@ module Ratacharm
       def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: 0,
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
-        @suggestions = Array(suggestions).map { |suggestion| Ansi.utf8(suggestion.to_s) }
+        @suggestions = entries(suggestions)
         @input = TextInput.new(value: value, cursor: cursor, placeholder: placeholder)
+        @picked = picked(value)
         @selected_index = selected_index
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
@@ -44,16 +50,17 @@ module Ratacharm
       end
 
       def suggestions=(suggestions)
-        @suggestions = Array(suggestions).map { |suggestion| Ansi.utf8(suggestion.to_s) }
+        @suggestions = entries(suggestions)
         clamp_selection
       end
 
       def value
-        @input.value
+        @picked || @input.value
       end
 
       def value=(value)
         @input.value = value
+        @picked = picked(value)
         clamp_selection
       end
 
@@ -62,9 +69,7 @@ module Ratacharm
       end
 
       def filtered_suggestions
-        query = value.downcase
-        matches = query.empty? ? @suggestions : @suggestions.select { |suggestion| suggestion.downcase.include?(query) }
-        matches.first(@max_suggestions)
+        matching_entries.map(&:first)
       end
 
       # Rows the view should give the pane: the input, then the suggestions.
@@ -82,12 +87,12 @@ module Ratacharm
         when :enter then Result.submitted(filtered_suggestions[selected_index] || value)
         when :up then move(-1)
         when :down then move(+1)
-        else edited(@input.handle_key(event))
+        else edited { @input.handle_key(event) }
         end
       end
 
       def handle_paste(event)
-        edited(@input.handle_paste(event))
+        edited { @input.handle_paste(event) }
       end
 
       # Pane-local: row 0 is the input, the suggestions follow (scroll-aware).
@@ -107,7 +112,7 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
-        rows = filtered_suggestions
+        rows = matching_entries.map(&:last)
         list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
@@ -126,13 +131,34 @@ module Ratacharm
 
       private
 
+      # [suggestion as given, its text read as UTF-8], computed once.
+      def entries(suggestions)
+        Array(suggestions).map(&:to_s).map { |suggestion| [suggestion, Ansi.utf8(suggestion)] }
+      end
+
+      # Matched on the input's text: a picked value may not be UTF-8, and
+      # comparing it with the UTF-8 texts raises Encoding::CompatibilityError.
+      def matching_entries
+        query = @input.value.downcase
+        matches = query.empty? ? @suggestions : @suggestions.select { |_, text| text.downcase.include?(query) }
+        matches.first(@max_suggestions)
+      end
+
+      def picked(value)
+        value if @suggestions.any? { |suggestion, _| suggestion == value }
+      end
+
       def move(delta)
         count = filtered_suggestions.length
         @selected_index = (selected_index + delta).clamp(0, count - 1) if count.positive?
         Result.handled
       end
 
-      def edited(result)
+      # A change of the text drops the pick; moving the cursor keeps it.
+      def edited
+        text = @input.value
+        result = yield
+        @picked = nil unless @input.value == text
         clamp_selection
         result
       end

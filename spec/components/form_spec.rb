@@ -163,6 +163,28 @@ RSpec.describe Ratacharm::Components::Form do
 
       expect(press(clicked, "escape")).to eq(result.cancelled)
     end
+
+    # The field took the UTF-8 copy ("caf\u{FFFD}.txt"); holding the name itself,
+    # a required field must not raise Encoding::CompatibilityError on submit.
+    it "submits the suggestion picked in an Autocomplete field as given, by keyboard or click, required or not" do
+      latin = String.new("caf\xE9.txt", encoding: Encoding::UTF_8) # Dir.children of a Latin-1 name
+      iso = "café.txt".encode(Encoding::ISO_8859_1)
+
+      [[latin, "caf\u{FFFD}.txt"], [iso, "café.txt"]].each do |name, drawn|
+        [true, false].each do |required|
+          keyed = described_class.new(fields: [{name: :file, required: required, input: FormSpec::RC::Autocomplete.new(suggestions: ["tea", name])}])
+
+          expect(press(keyed, "c", "a", "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+          expect(rows(screen_text(keyed, width: 16, height: 3))[1..]).to eq(["  #{drawn}", "  > #{drawn}"])
+          press(keyed, "x")
+          expect(keyed.values).to eq(file: "#{drawn}x")
+
+          clicked = described_class.new(fields: [{name: :file, required: required, input: FormSpec::RC::Autocomplete.new(suggestions: [name])}])
+          clicked.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the name
+          expect(press(clicked, "ctrl+s")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+        end
+      end
+    end
   end
 
   describe "validation" do
@@ -192,6 +214,14 @@ RSpec.describe Ratacharm::Components::Form do
       expect(submit(described_class::Multiselect.new(options: %w[a]), required: true).last).to eq(field: "required")
       expect(submit(described_class::Confirm.new, required: true).last).to eq(field: "required")
       expect(submit(described_class::Confirm.new(value: true), required: true)).to eq([result.submitted(field: true), {}])
+    end
+
+    # strip raised Encoding::CompatibilityError on the option: the form went to the ErrorScreen.
+    it "submits a required value that is not valid UTF-8 as given" do
+      latin = String.new("caf\xE9.txt", encoding: Encoding::UTF_8) # Dir.children of a Latin-1 name
+
+      expect(submit(FormSpec::RC::Select.new(options: [latin]), required: true))
+        .to match([have_attributes(kind: :submitted, value: match(field: equal(latin))), {}])
     end
   end
 

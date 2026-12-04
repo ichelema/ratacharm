@@ -164,7 +164,9 @@ are read as UTF-8, and stray bytes show as U+FFFD. Text in another encoding
 same places except `Filepicker`, which reads file names as bytes; characters
 with no Unicode mapping show as U+FFFD. Ruby has no table from a few encodings:
 of Windows-1258, EUC-TW or MacJapanese text only the ASCII characters show, and
-UTF-7 or ISO-2022-JP-2 text shows in its encoded form.
+UTF-7 or ISO-2022-JP-2 text shows in its encoded form. Only the drawn text
+changes: a `Select` option and an `Autocomplete` suggestion come back as the
+app gave them, also as `Form` values, so a Latin-1 file name still opens.
 
 ### Panes: mouse and Tab stops
 
