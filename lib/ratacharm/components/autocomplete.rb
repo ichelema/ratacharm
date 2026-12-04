@@ -14,8 +14,8 @@ module Ratacharm
     #
     # Keys: typing, paste and TextInput's editing keys change the value (the
     # highlight keeps its row, clamped to the new matches); up/down move the
-    # highlight; enter → Result.submitted(the highlighted suggestion, or the
-    # typed text when nothing matches); escape → Result.cancelled.
+    # highlight; enter → Result.submitted(the highlighted suggestion, or value
+    # when nothing matches); escape → Result.cancelled.
     # captures_text? is true: printable keys type before key bindings.
     # Mouse: a click on a suggestion submits it like enter, a click on the
     # input row places the cursor, the wheel moves the highlight.
