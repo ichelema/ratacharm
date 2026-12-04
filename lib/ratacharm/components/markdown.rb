@@ -95,7 +95,7 @@ module Ratacharm
       # drop tabs: they become spaces at CommonMark's 4-column stops, which leaves the
       # block structure as parsed.
       def source
-        Ansi.utf8(content.to_s).encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+        Ansi.utf8(content.to_s)
           .gsub(/([^\t\n]*)\t/) { "#{$1}#{" " * (4 - $1.length % 4)}" }
       end
     end

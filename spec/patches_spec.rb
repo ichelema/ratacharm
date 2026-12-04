@@ -177,6 +177,12 @@ RSpec.describe Ratacharm::Patches do
       expect(screen).to include("app/home.rb:3:in 'explode'").and not_include("caff")
     end
 
+    # Charming's UTF-8 regexps raised Encoding::CompatibilityError on such a message, and the app quit.
+    it "shows an ISO-8859-1 or Windows-1252 message" do
+      expect(error_screen(RuntimeError.new("caffè freddo".encode("ISO-8859-1")), root: "/srv")).to include("caffè freddo")
+      expect(error_screen(RuntimeError.new("“Tè” –".encode("Windows-1252")), root: "/srv")).to include("“Tè” –")
+    end
+
     it "shows a UTF-8 message as it is" do
       screen = error_screen(RuntimeError.new("café ✓"), root: "/srv")
 
