@@ -205,10 +205,11 @@ module Ratacharm
       end
 
       # Charming's blank (nil, whitespace, empty collections), plus false: a
-      # required Confirm must be checked.
+      # required Confirm must be checked. Text reads as UTF-8 (Ansi.utf8): strip
+      # raises on a Latin-1 file name picked in a Select or an Autocomplete.
       def blank?(value)
         return true if value.nil? || value == false
-        return value.strip.empty? if value.is_a?(String)
+        return Ansi.utf8(value).strip.empty? if value.is_a?(String)
 
         value.respond_to?(:empty?) && value.empty?
       end

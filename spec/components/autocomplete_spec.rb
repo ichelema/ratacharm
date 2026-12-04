@@ -73,8 +73,67 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     expect(rows(drinks, height: 4)).to eq(["café", "> café", "  été", "  tea"])
     type_into(drinks, "é")
-    expect(drinks.filtered_suggestions).to eq(%w[café été])
+    expect(drinks.filtered_suggestions).to match([equal(read), equal(bytes)])
     expect(rows(drinks, height: 4)).to eq(["é", "> café", "  été", ""])
+  end
+
+  describe "a suggestion as given" do
+    # A Latin-1 name from Dir.children (UTF-8 with a stray byte), the same read
+    # as bytes, and text Ansi.utf8 transcodes: [suggestion, drawn as, a query].
+    let(:latin) { String.new("caf\xE9.txt", encoding: Encoding::UTF_8) }
+    let(:given) do
+      [[latin, "caf\u{FFFD}.txt", "caf"], [latin.b, "caf\u{FFFD}.txt", "caf"],
+        ["café.txt".encode(Encoding::ISO_8859_1), "café.txt", "café"], ["日本.txt".encode(Encoding::Shift_JIS), "日本.txt", "日本"]]
+    end
+
+    def submission(suggestion) = have_attributes(kind: :submitted, value: equal(suggestion))
+
+    # Enter and clicks submitted the UTF-8 copy: opening "caf\u{FFFD}.txt" raised Errno::ENOENT.
+    it "is what enter and clicks submit, while its UTF-8 copy draws and filters" do
+      given.each do |suggestion, drawn, query|
+        files = described_class.new(suggestions: ["tea", suggestion], value: query)
+
+        expect(rows(files, width: 14, height: 2)).to eq([query, "> #{drawn}"])
+        expect(files.filtered_suggestions).to match([equal(suggestion)])
+        expect(press_keys(files, "enter")).to submission(suggestion)
+        expect(files.handle_mouse(mouse_at(3, 1))).to submission(suggestion)
+      end
+    end
+
+    # A Form puts the picked suggestion back with value=: value gave the UTF-8 copy.
+    it "is the value after value= or value: until the text changes" do
+      given.each do |suggestion, drawn, _query|
+        expect(described_class.new(suggestions: [suggestion], value: suggestion).value).to equal(suggestion)
+
+        files = described_class.new(suggestions: ["tea", suggestion])
+        files.value = suggestion
+        expect([files.value, files.filtered_suggestions]).to match([equal(suggestion), [equal(suggestion)]])
+        expect(rows(files, width: 14, height: 2)).to eq([drawn, "> #{drawn}"])
+
+        press_keys(files, "left", "home")
+        files.handle_mouse(mouse_at(1, 0))
+        files.suggestions = [suggestion.dup, "tea"]
+        expect(files.value).to equal(suggestion)
+
+        press_keys(files, "end")
+        type_into(files, "x")
+        expect(files.value).to eq("#{drawn}x")
+
+        files.value = suggestion # equal to the listed dup, not the same object
+        expect(files.value).to eq(suggestion)
+        files.handle_paste(Charming::Events::PasteEvent.new(text: "!"))
+        expect(files.value).to eq("#{drawn}!")
+      end
+    end
+
+    it "leaves any other value= as TextInput's text" do
+      files = described_class.new(suggestions: [latin])
+
+      files.value = "caf\tx"
+      expect(files.value).to eq("caf x")
+      files.value = "th\xE9".b
+      expect(files.value).to eq("th\u{FFFD}")
+    end
   end
 
   describe "filtering" do
