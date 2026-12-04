@@ -41,7 +41,8 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   worktree di review viene rifiutato). Nel loop di review crea i worktree di review e lancia i
   reviewer con la sessione fuori dal worktree di implementazione (`ExitWorktree` con `keep`);
   rientra solo per i fix (PR #26, 2026-12-01).
-- In `3_independent-review` il reviewer `gpt-bridge:reviewer` può rifiutare `git worktree add`:
+- In `3_independent-review` il reviewer `litellm-bridge:reviewer` (fino al 2026-12-04
+  `gpt-bridge:reviewer`) può rifiutare `git worktree add`:
   considera il comando fuori dal suo ruolo di sola lettura, anche se `review.md` lo prevede, e
   restituisce «BLOCCATO» senza leggere il codice. Crea tu il worktree detached
   `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come terzo
