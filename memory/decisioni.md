@@ -112,8 +112,16 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     - una scelta (`value=`, `value:`) resta finché il testo non cambia; se l'app la cambia sul
       posto, `value` restituisce la copia dei byte presa alla scelta, cioè il nome che l'input
       mostra;
-    - un click su una riga che ora contiene un testo diverso dall'ultimo disegno non fa niente.
+    - un click su una riga che ora contiene un testo diverso dall'ultimo disegno non fa niente;
+      una riga con lo stesso testo, anche in un oggetto nuovo, viene inviata.
 
     Scartato: togliere questo stato, circa 35 righe e 6 spec, come proponeva la settima review
     perché né l'issue né le decisioni lo chiedevano. Le review 2–6 avevano trovato errori reali
     su questo caso, e 47 mutanti realistici di quel codice fanno fallire le spec.
+19. **2026-12-04 — `Form`: `validate:` riceve il valore inviato** (scelta dell'utente,
+    ICH-354, PR #36). Un validatore riceve il valore che il Form invia: un'opzione di `Select`
+    o un suggerimento di `Autocomplete` scelto arriva come l'ha dato l'app, anche non UTF-8
+    valido. Una regex su quel valore solleva `ArgumentError`: il README e il commento di
+    `Form` dicono di usare `scrub` prima. Solo `required` legge la copia `Ansi.utf8`.
+    Scartato: passare al validatore la copia `Ansi.utf8`, che valida un valore diverso da
+    quello inviato.
