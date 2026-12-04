@@ -165,7 +165,9 @@ module Ratacharm
       # == takes an ASCII name read in a C locale (US-ASCII) for the same typed
       # UTF-8 text: the encoding tells the picked suggestion apart.
       def same?(value, other)
-        value == other && (!other.is_a?(String) || value.encoding == other.encoding)
+        return value == other unless value.is_a?(String) && other.is_a?(String)
+
+        value == other && value.encoding == other.encoding
       end
 
       # An open Select must not outlive the focus on its field.

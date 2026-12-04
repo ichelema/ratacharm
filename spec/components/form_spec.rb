@@ -193,6 +193,20 @@ RSpec.describe Ratacharm::Components::Form do
 
       expect(press(form, *"tea.txt".chars, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
     end
+
+    # The encoding check asked the field's value for an encoding it does not have: NoMethodError.
+    it "keeps a custom field's value that compares equal to the String it submits" do
+      code = Struct.new(:code) { def ==(other) = code == other }
+      field = Class.new(Ratacharm::Component) do
+        attr_accessor :value
+
+        def handle_key(_event) = Charming::Components::Result.submitted("ok")
+      end.new
+      field.value = code.new("ok")
+      form = described_class.new(fields: [{name: :pick, input: field}])
+
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(pick: equal(field.value)))
+    end
   end
 
   describe "validation" do
