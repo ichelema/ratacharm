@@ -145,6 +145,18 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       files.value = "th\xE9".b
       expect(files.value).to eq("th\u{FFFD}")
     end
+
+    # == ignores the encoding of ASCII bytes: the UTF-8 text came back raw, tab and all.
+    it "takes no text in another encoding for a suggestion with the same bytes" do
+      tabbed = described_class.new(suggestions: ["caf\tMenu".b], value: "caf\tMenu")
+      expect(tabbed.value).to eq("caf Menu")
+      tabbed.value = "caf\tMenu"
+      expect(tabbed.value).to eq("caf Menu")
+
+      menu = described_class.new(suggestions: ["menu.txt"])
+      menu.value = "menu.txt".b
+      expect(menu.value).to have_attributes(encoding: Encoding::UTF_8)
+    end
   end
 
   describe "filtering" do
