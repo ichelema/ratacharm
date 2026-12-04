@@ -36,15 +36,24 @@ module Ratacharm
 
     # ratatui draws nothing for BINARY text and split raises on stray bytes:
     # byte reads (File.binread and HTTP bodies are BINARY, File.read in a C
-    # locale is US-ASCII) read as UTF-8, U+FFFD where they are not. UTF-16
-    # and UTF-32 text is transcoded. Anything but a String (nil, ratatui
-    # Lines and Spans) comes back as is.
+    # locale is US-ASCII) read as UTF-8, U+FFFD where they are not. Text in
+    # any other encoding (ISO-8859-1, Windows-1252, Shift_JIS, UTF-16) is
+    # transcoded, U+FFFD for what has no Unicode mapping. Anything but a
+    # String (nil, ratatui Lines and Spans) comes back as is.
     def utf8(string)
       return string unless string.is_a?(String)
 
       string = String.new(string, encoding: Encoding::UTF_8) if string.encoding == Encoding::BINARY || string.encoding == Encoding::US_ASCII
-      string = string.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) unless string.encoding.ascii_compatible?
+      string = transcode(string) unless string.encoding == Encoding::UTF_8
       string.valid_encoding? ? string : string.scrub
+    end
+
+    # Ruby has no table to UTF-8 from a few encodings (Windows-1258, EUC-TW,
+    # MacJapanese, UTF-7…): their ASCII stays, every other character is U+FFFD.
+    def transcode(string)
+      string.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+    rescue Encoding::ConverterNotFoundError
+      string.each_char.map { |char| char.b.ascii_only? ? char.b : "\u{FFFD}" }.join.force_encoding(Encoding::UTF_8)
     end
 
     # The ratatui Style a Charming UI::Style paints on its content — read back from its

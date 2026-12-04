@@ -73,6 +73,17 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect(row(bar, 30)).to eq("café        é café         été")
   end
 
+  # Charming's UTF-8 regexps raised Encoding::CompatibilityError on such segments.
+  it "draws segments and hints in ISO-8859-1 or Windows-1252" do
+    bar = described_class.new(
+      left: "Caffè".encode("ISO-8859-1"),
+      right: "“Tè” –".encode("Windows-1252"),
+      hints: [["è".encode("ISO-8859-1"), "“è”".encode("Windows-1252")]]
+    )
+
+    expect(row(bar, 30)).to eq("Caffè       è “è”       “Tè” –")
+  end
+
   it "shows no hints when a hints callable returns nil or false" do
     expect([nil, false].map { |hints| row(described_class.new(left: "L", hints: -> { hints }), 4) }).to all(eq("L   "))
   end

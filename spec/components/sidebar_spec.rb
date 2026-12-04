@@ -67,6 +67,21 @@ RSpec.describe Ratacharm::Components::Sidebar do
     end
   end
 
+  # The current route's "● " marker joined to such a title raised Encoding::CompatibilityError.
+  it "draws the title and route titles in ISO-8859-1 or Windows-1252, and selects the original route" do
+    latin = "Caffè".encode("ISO-8859-1")
+    quoted = "“Tè” –".encode("Windows-1252")
+
+    [[latin, quoted, "Caffè", "> ● “Tè” –", "    Caffè"], [quoted, latin, "“Tè” –", "> ● Caffè", "    “Tè” –"]].each do |title, current, *shown|
+      routes = [SidebarSpec::Route.new(:a, current), SidebarSpec::Route.new(:b, title)]
+      menu = described_class.new(routes: routes, current: :a, title: title)
+
+      expect(screen_text(menu, width: 10, height: 4).lines.map(&:rstrip)).to eq([shown[0], "", shown[1], shown[2]])
+      expect(menu.handle_key(Charming::Events::KeyEvent.new(key: :enter)).value).to equal(routes[0])
+      expect(menu.handle_mouse(pane_mouse(3)).value).to equal(routes[1])
+    end
+  end
+
   it "pre-selects the current route among the ones List's filter: keeps" do
     expect(described_class.new(routes: routes, current: :about, filter: "ab").selected_item).to eq(routes[1])
     expect(described_class.new(routes: routes, current: :about, filter: "ho").selected_item).to eq(routes[0]) # filtered out

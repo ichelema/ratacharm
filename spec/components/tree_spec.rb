@@ -274,6 +274,16 @@ RSpec.describe Ratacharm::Components::Tree do
       expect(screen_text(tree, width: 12, height: 2).lines.map(&:rstrip)).to eq(["> ▾ café", "      été"])
     end
 
+    # Encoding::CompatibilityError joining the arrow and the label.
+    it "draws labels in ISO-8859-1 or Windows-1252" do
+      tree = described_class.new(nodes: [
+        {label: "Caffè".encode("ISO-8859-1"), children: [{label: "x"}]},
+        {label: "“Tè” –".encode("Windows-1252"), children: [{label: "y"}]}
+      ])
+
+      expect(screen_text(tree, width: 12, height: 2).lines.map(&:rstrip)).to eq(["> ▸ Caffè", "  ▸ “Tè” –"])
+    end
+
     it "draws styled Line and Span labels with their style" do
       red = RatatuiRuby::Style::Style.new(fg: :red)
       styled = described_class.new(nodes: [

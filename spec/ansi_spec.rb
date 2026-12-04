@@ -78,6 +78,33 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans(String.new("\x00\xD8a\x00", encoding: Encoding::UTF_16LE))).to eq([[["\u{FFFD}a", nil]]]) # a lone surrogate
   end
 
+  # Text in another ASCII-compatible encoding came back as it was: Select raised
+  # Encoding::CompatibilityError joining it to its UTF-8 arrow.
+  it "transcodes ISO-8859-1, Windows-1252 and Shift_JIS text to UTF-8" do
+    {
+      "Caffè".encode("ISO-8859-1") => "Caffè", # File.read(path, encoding: "ISO-8859-1"), a Latin-1 locale
+      "“Caffè” –".encode("Windows-1252") => "“Caffè” –",
+      "日本".encode("Shift_JIS") => "日本"
+    }.each do |text, utf8|
+      expect(described_class.utf8(text)).to eq(utf8).and have_attributes(encoding: Encoding::UTF_8)
+    end
+    expect(spans("Caffè\n\e[1mok".encode("ISO-8859-1"))).to eq([[["Caffè", nil]], [["ok", [nil, nil, [:bold]]]]])
+  end
+
+  # ratatui drew a line holding a character with no Unicode mapping as an empty line.
+  it "reads characters an encoding leaves undefined, and its broken bytes, as U+FFFD" do
+    expect(described_class.utf8(String.new("a\x81\xADb", encoding: Encoding::Windows_31J))).to eq("a\u{FFFD}b")
+    expect(described_class.utf8(String.new("caf\xE9 \x81", encoding: Encoding::Windows_1252))).to eq("café \u{FFFD}")
+    expect(described_class.utf8(String.new("\x93\xFA\x96", encoding: Encoding::Shift_JIS))).to eq("日\u{FFFD}") # cut off
+  end
+
+  # Ruby has no table from these encodings to UTF-8: encode raised Encoding::ConverterNotFoundError.
+  it "keeps the ASCII of text Ruby cannot transcode, with one U+FFFD for every other character" do
+    expect(described_class.utf8(String.new("Vi\xEAt Nam", encoding: "Windows-1258"))).to eq("Vi\u{FFFD}t Nam")
+    expect(described_class.utf8(String.new("a\x83\x5Cb", encoding: "MacJapanese"))).to eq("a\u{FFFD}b") # ソ: its second byte is "\\"
+    expect(described_class.utf8(String.new("Hi +AOk-", encoding: "UTF-7"))).to eq("Hi +AOk-").and have_attributes(encoding: Encoding::UTF_8)
+  end
+
   it "drops non-SGR escapes and carriage returns" do
     expect(spans("\e]0;title\aok\e[2K!\r")).to eq([[["ok!", nil]]])
     expect(spans("\e]8;;http://x\e\\link\e]8;;\e\\")).to eq([[["link", nil]]])
