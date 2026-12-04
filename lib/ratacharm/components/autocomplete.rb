@@ -26,9 +26,10 @@ module Ratacharm
     # :muted. suggestions= swaps the candidates and value= the text (to clear
     # it after a submission); both reclamp the highlight. value is the text,
     # or the suggestion value= or value: put in (a Form does on a pick) as
-    # given until the text changes or the app changes it in place; while it
-    # stands it is among the matches, highlighted unless selected_index: says
-    # otherwise.
+    # given until the text changes: suggestions= keeps it, and once the app
+    # changes it in place value keeps the bytes the input shows. While listed
+    # it is among the matches, highlighted unless selected_index: says
+    # otherwise; once not, enter sends the highlighted match, as for any text.
     #
     #   slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rust go], placeholder: "language") }
     #   on_submit :lang, :chosen # chosen(value)
@@ -52,17 +53,18 @@ module Ratacharm
         clamp_selection
       end
 
-      # A pick the new list leaves out is dropped; one still there keeps the
-      # highlight if it had it, whatever its new row.
+      # A pick stays, left out or not: the input still shows it. One still
+      # listed keeps the highlight if it had it, whatever its new row.
       def suggestions=(suggestions)
-        on_pick = standing_pick && same?(filtered_suggestions[selected_index], @picked)
+        on_pick = @picked_as && same?(filtered_suggestions[selected_index], @picked_as)
         @suggestions = Array(suggestions).map(&:to_s)
-        @picked = nil unless @suggestions.any? { |suggestion| same?(suggestion, @picked) }
         (highlight_pick if on_pick) || clamp_selection
       end
 
       def value
-        standing_pick || @input.value
+        return @input.value unless @picked_as
+
+        same?(@picked, @picked_as) ? @picked : @picked_as
       end
 
       def value=(value)
@@ -78,12 +80,12 @@ module Ratacharm
       # Matched on the input's text against each suggestion read as UTF-8 now,
       # so a name the app changes in place draws as it is sent: a picked value
       # may not be UTF-8, and comparing it raises Encoding::CompatibilityError.
-      # A standing pick always matches and keeps a place within
+      # A listed pick always matches and keeps a place within
       # max_suggestions: the input shows a tab in it as a space, so it may not
       # match its own text, and names read as bytes can draw alike
       # (caf\xE9.txt and caf\xE8.txt as caf�.txt).
       def filtered_suggestions
-        pick = standing_pick
+        pick = @picked_as
         query = @input.value.downcase
         matches = @suggestions.lazy.select do |suggestion|
           query.empty? || (pick && same?(suggestion, pick)) || Ansi.utf8(suggestion).downcase.include?(query)
@@ -155,25 +157,18 @@ module Ratacharm
 
       private
 
-      # value= or value: with a suggestion picks it, beside a copy that tells
-      # when the app changes it in place. Returns the pick or nil.
+      # value= or value: with a suggestion picks it, beside a copy of its
+      # bytes: the input shows those, even after the app changes the
+      # suggestion in place. Until an edit drops it (edited).
       def pick(value)
         @picked = (value if @suggestions.any? { |suggestion| same?(suggestion, value) })
         @picked_as = @picked&.dup
-        @picked
       end
 
-      # Until an edit drops it (edited) or the app changes it in place: then
-      # the input no longer shows the name the pick holds, and the pick stays
-      # dropped even if the app restores the name.
-      def standing_pick
-        @picked = nil if @picked && !same?(@picked, @picked_as)
-        @picked
-      end
-
-      # The pick is the highlighted row, so enter sends it. Nil without a pick.
+      # The pick is the highlighted row, so enter sends it. Nil without a
+      # listed pick.
       def highlight_pick
-        index = standing_pick && filtered_suggestions.index { |suggestion| same?(suggestion, @picked) }
+        index = @picked_as && filtered_suggestions.index { |suggestion| same?(suggestion, @picked_as) }
         @selected_index = index if index
       end
 
@@ -203,7 +198,7 @@ module Ratacharm
       def edited
         text = @input.value
         result = yield
-        @picked = nil unless @input.value == text
+        @picked = @picked_as = nil unless @input.value == text
         clamp_selection
         result
       end

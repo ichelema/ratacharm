@@ -186,6 +186,19 @@ RSpec.describe Ratacharm::Components::Form do
       end
     end
 
+    # suggestions= dropped the pick it left out: ctrl+s sent the UTF-8 copy.
+    it "submits the picked name after suggestions= leaves it out, until the text changes" do
+      name = "caf\xE9.txt".b
+      files = FormSpec::RC::Autocomplete.new(suggestions: [name, "tea"])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the name
+
+      files.suggestions = ["tea"]
+      expect(press(form, "ctrl+s")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+      press(form, "x")
+      expect(form.values).to eq(file: "caf\u{FFFD}.txtx")
+    end
+
     # == took the US-ASCII name for the same typed UTF-8 text, so the field kept its copy.
     it "submits a suggestion read in a C locale as given when the typed text spells it out" do
       name = String.new("tea.txt", encoding: Encoding::US_ASCII) # Dir.children in a C locale
