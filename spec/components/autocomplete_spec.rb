@@ -123,12 +123,23 @@ RSpec.describe Ratacharm::Components::Autocomplete do
         expect(files.value).to eq(suggestion)
         files.handle_paste(Charming::Events::PasteEvent.new(text: "!"))
         expect(files.value).to eq("#{drawn}!")
+
+        files.value = suggestion
+        press_keys(files, "backspace")
+        expect(files.value).to eq(drawn[0...-1])
+        files.value = suggestion
+        press_keys(files, "home", "delete")
+        expect(files.value).to eq(drawn[1..])
       end
     end
 
-    it "leaves any other value= as TextInput's text" do
+    it "leaves any other value= as TextInput's text, also after a pick" do
       files = described_class.new(suggestions: [latin])
 
+      files.value = latin
+      files.value = "" # cleared after a submission
+      expect(files.value).to eq("")
+      files.value = latin
       files.value = "caf\tx"
       expect(files.value).to eq("caf x")
       files.value = "th\xE9".b
