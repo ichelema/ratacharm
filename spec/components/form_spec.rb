@@ -185,6 +185,14 @@ RSpec.describe Ratacharm::Components::Form do
         end
       end
     end
+
+    # == took the US-ASCII name for the same typed UTF-8 text, so the field kept its copy.
+    it "submits a suggestion read in a C locale as given when the typed text spells it out" do
+      name = String.new("tea.txt", encoding: Encoding::US_ASCII) # Dir.children in a C locale
+      form = described_class.new(fields: [{name: :file, input: FormSpec::RC::Autocomplete.new(suggestions: [name, "toast"])}])
+
+      expect(press(form, *"tea.txt".chars, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+    end
   end
 
   describe "validation" do
