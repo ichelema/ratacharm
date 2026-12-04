@@ -221,8 +221,9 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     end
 
     # A click read the last draw's row in matches computed anew: once the app
-    # changed the name drawn there in place, it sent the name below it.
-    it "ignores a click on a row that holds another suggestion than the last draw showed there" do
+    # changed the name drawn there in place, it sent the name below it, or the
+    # new name the row had not shown.
+    it "ignores a click on a row whose text changed since the last draw" do
       first = "caf\xE8.txt".b
       second = "caf\xE9.txt".b
       files = described_class.new(suggestions: [first, second], value: "caf")
@@ -239,6 +240,12 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(rows(scrolled, width: 12, height: 3)).to eq(["caf", "  cafC\u{FFFD}", "> cafD\u{FFFD}"])
       names[0].replace("tea")
       expect(scrolled.handle_mouse(mouse_at(3, 1))).to be_nil
+
+      renamed = "caf\xE8.txt".b
+      single = described_class.new(suggestions: [renamed], value: "caf")
+      rows(single, width: 14, height: 2)
+      renamed.replace("cafe.txt")
+      expect(single.handle_mouse(mouse_at(3, 1))).to be_nil
     end
 
     # Once the app changed the pick in place, value and enter fell to the UTF-8
