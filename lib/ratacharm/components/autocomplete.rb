@@ -157,11 +157,12 @@ module Ratacharm
 
       private
 
-      # value= or value: with a suggestion picks it, beside a copy of its
-      # bytes: the input shows those, even after the app changes the
-      # suggestion in place. Until an edit drops it (edited).
+      # value= or value: with a suggestion (to_s, like the list) picks it,
+      # beside a copy of its bytes: the input shows those, even after the app
+      # changes the suggestion in place. Until an edit drops it (edited).
       def pick(value)
-        @picked = (value if @suggestions.any? { |suggestion| same?(suggestion, value) })
+        text = value&.to_s
+        @picked = (text if @suggestions.any? { |suggestion| same?(suggestion, text) })
         @picked_as = @picked&.dup
       end
 
