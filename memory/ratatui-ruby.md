@@ -36,6 +36,11 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
 - Il contenuto delle celle perde i `\t` (`"a\tb"` diventa `"ab"`). `Ansi.text` li espande
   fino al tab stop successivo (ogni 8 colonne di display); chi passa stringhe proprie ai
   widget deve espanderli da sé.
+- Testo non UTF-8: `Widgets::List` disegna giusta una String ISO-8859-1 (`"Caffè"`), ma
+  solleva `TypeError` con un carattere senza mapping Unicode (`\x81\xAD` in Windows-31J) o con
+  una codifica senza convertitore in Ruby (Windows-1258); un Paragraph con la stessa riga
+  Windows-31J mostra una riga vuota. ratacharm passa il testo da `Ansi.utf8`, che dà sempre
+  UTF-8 valido (ICH-353, 2026-12-04).
 - `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
   - solleva `NoMethodError` se `borders:` è un Symbol (`:all`), che il renderer accetta;
   - ignora la riga del titolo quando manca il bordo superiore.

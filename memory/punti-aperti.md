@@ -76,3 +76,9 @@ nel progetto Linear Ratacharm.
     sugli SGR, e lo span che comincia con il segno combinante lo perde. Vale per ogni
     componente che usa `Ansi.text`: controllato su `Image` e `Paragraph` (2026-12-03). C'era
     già prima della PR #31.
+20. **Spec Windows-1252 per Viewport e Markdown** (low). Review della PR #35: Viewport e
+    Markdown disegnano testo ISO-8859-1, Windows-1252 e Shift_JIS (prova diretta), ma solo
+    Markdown ha una spec, e solo Latin-1. Una spec con `"Caffè\n“q” –".encode("Windows-1252")`,
+    come String e come Array, fermerebbe chi estende i controlli `ascii_compatible?` di
+    `viewport.rb:229` e `:235`. Le spec di TextInput e TextArea scrivono «è» in un valore
+    ISO-8859-1, non Windows-1252: stesso percorso.
