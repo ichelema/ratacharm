@@ -49,7 +49,8 @@ module Ratacharm
     end
 
     # Ruby has no table to UTF-8 from a few encodings (Windows-1258, EUC-TW,
-    # MacJapanese, UTF-7…): their ASCII stays, every other character is U+FFFD.
+    # MacJapanese…): their ASCII stays, every other character is U+FFFD. UTF-7
+    # and ISO-2022-JP-2 are 7-bit: their text stays in its encoded form.
     def transcode(string)
       string.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     rescue Encoding::ConverterNotFoundError
