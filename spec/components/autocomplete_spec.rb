@@ -192,6 +192,25 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(rows(files, width: 12, height: 3)).to eq(["caf", "> cafC\u{FFFD}", "  cafD\u{FFFD}"])
     end
 
+    # The highlight kept its index: once the app changed an earlier match in
+    # place, it moved to another name drawn alike, and enter sent that one.
+    it "keeps the highlight on its suggestion after the app changes an earlier match in place" do
+      names = -> { %W[caf\xE8.txt caf\xE9.txt caf\xEA.txt].map(&:b) }
+      picked = names.call
+      seeded = described_class.new(suggestions: picked, value: picked[1])
+      expect(rows(seeded, width: 14, height: 4)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt"])
+
+      picked[0].replace("tea.txt")
+      expect(rows(seeded, width: 14, height: 4)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", ""])
+      expect(press_keys(seeded, "enter")).to submission(picked[1])
+
+      moved = names.call
+      typed = described_class.new(suggestions: moved, value: "caf")
+      press_keys(typed, "down")
+      moved[0].replace("tea.txt")
+      expect(press_keys(typed, "enter")).to submission(moved[1])
+    end
+
     # Once the app changed the pick in place, value and enter fell to the UTF-8
     # copy "caf\u{FFFD}.txt", a name no file has; before, they sent the new name
     # the input did not show.
