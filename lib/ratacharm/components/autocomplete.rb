@@ -46,6 +46,7 @@ module Ratacharm
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
         @suggestions = Array(suggestions).map(&:to_s)
+        @match_texts = {}
         @input = TextInput.new(value: value, cursor: cursor, placeholder: placeholder)
         pick(value)
         @selected_index = selected_index || 0
@@ -61,6 +62,7 @@ module Ratacharm
       def suggestions=(suggestions)
         on_pick = @picked_as && same?(@highlighted, @picked_as)
         @suggestions = Array(suggestions).map(&:to_s)
+        @match_texts = {}
         (highlight_pick if on_pick) || clamp_selection
       end
 
@@ -91,7 +93,7 @@ module Ratacharm
         pick = @picked_as
         query = @input.value.downcase
         matches = @suggestions.lazy.select do |suggestion|
-          query.empty? || (pick && same?(suggestion, pick)) || Ansi.utf8(suggestion).downcase.include?(query)
+          query.empty? || (pick && same?(suggestion, pick)) || match_text(suggestion).include?(query)
         end
         shown = matches.first(@max_suggestions) # reads no further than it shows
         picked = pick && @suggestions.find { |suggestion| same?(suggestion, pick) }
@@ -198,6 +200,14 @@ module Ratacharm
       def submit(suggestion)
         pick(suggestion) if same?(suggestion, @input.value)
         Result.submitted(suggestion)
+      end
+
+      # Ansi.utf8(suggestion).downcase, kept per text: converting every
+      # suggestion on each filter took 25 ms over 20,000 Latin-1 names. Keyed
+      # by the text (a Hash keeps a frozen copy), so a name the app changes in
+      # place is read anew.
+      def match_text(suggestion)
+        @match_texts[suggestion] ||= Ansi.utf8(suggestion).downcase
       end
 
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
