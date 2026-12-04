@@ -163,6 +163,99 @@ RSpec.describe Ratacharm::Components::Form do
 
       expect(press(clicked, "escape")).to eq(result.cancelled)
     end
+
+    # The field took the UTF-8 copy ("caf\u{FFFD}.txt"); holding the name itself,
+    # a required field must not raise Encoding::CompatibilityError on submit.
+    it "submits the suggestion picked in an Autocomplete field as given, by keyboard or click, required or not" do
+      latin = String.new("caf\xE9.txt", encoding: Encoding::UTF_8) # Dir.children of a Latin-1 name
+      iso = "café.txt".encode(Encoding::ISO_8859_1)
+
+      [[latin, "caf\u{FFFD}.txt"], [iso, "café.txt"]].each do |name, drawn|
+        [true, false].each do |required|
+          keyed = described_class.new(fields: [{name: :file, required: required, input: FormSpec::RC::Autocomplete.new(suggestions: ["tea", name])}])
+
+          expect(press(keyed, "c", "a", "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+          expect(rows(screen_text(keyed, width: 16, height: 3))[1..]).to eq(["  #{drawn}", "  > #{drawn}"])
+          press(keyed, "x")
+          expect(keyed.values).to eq(file: "#{drawn}x")
+
+          clicked = described_class.new(fields: [{name: :file, required: required, input: FormSpec::RC::Autocomplete.new(suggestions: [name])}])
+          clicked.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the name
+          expect(press(clicked, "ctrl+s")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+        end
+      end
+    end
+
+    # suggestions= dropped the pick it left out: ctrl+s sent the UTF-8 copy.
+    it "submits the picked name after suggestions= leaves it out, until the text changes" do
+      name = "caf\xE9.txt".b
+      files = FormSpec::RC::Autocomplete.new(suggestions: [name, "tea"])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the name
+
+      files.suggestions = ["tea"]
+      expect(press(form, "ctrl+s")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+      press(form, "x")
+      expect(form.values).to eq(file: "caf\u{FFFD}.txtx")
+    end
+
+    # The Form skips value= when the typed text spells out the suggestion picked:
+    # the field held no pick, and after a reorder enter sent the other name.
+    it "keeps a pick the typed text spells out highlighted across suggestions=" do
+      files = FormSpec::RC::Autocomplete.new(suggestions: %w[caf cafeteria])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      press(form, "c", "a", "f")
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then caf and cafeteria
+
+      files.suggestions = %w[cafeteria caf].map(&:dup) # the list built anew
+      expect(press(form, "enter")).to eq(result.submitted(file: "caf"))
+    end
+
+    # == took the US-ASCII name for the same typed UTF-8 text, so the field kept its copy.
+    it "submits a suggestion read in a C locale as given when the typed text spells it out" do
+      name = String.new("tea.txt", encoding: Encoding::US_ASCII) # Dir.children in a C locale
+      form = described_class.new(fields: [{name: :file, input: FormSpec::RC::Autocomplete.new(suggestions: [name, "toast"])}])
+
+      expect(press(form, *"tea.txt".chars, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
+    end
+
+    # The matches narrowed to the picked text and the highlight kept its row: it
+    # moved to the other name drawn alike, and enter sent that one.
+    it "keeps the picked suggestion highlighted among names drawn alike" do
+      first = "caf\xE9.txt".b
+      files = FormSpec::RC::Autocomplete.new(suggestions: ["xyz", first, "caf\xE8.txt".b])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      form.handle_mouse(pane_click(4, 3)) # label 0, input 1, then xyz and the two names
+
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(first)))
+    end
+
+    # The field turned the tab into a space: the filter dropped the picked name
+    # for the other one, highlighted, and enter sent that one.
+    it "keeps a picked name whose tab the field shows as a space" do
+      tabbed = "caf\tMenu".b
+      files = FormSpec::RC::Autocomplete.new(suggestions: [tabbed, "caf Menu"])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      form.handle_mouse(pane_click(4, 2)) # label 0, input 1, then the two names
+
+      expect(files.filtered_suggestions).to eq([tabbed, "caf Menu"])
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(tabbed)))
+    end
+
+    # The encoding check asked the field's value for an encoding it does not have: NoMethodError.
+    it "keeps a custom field's value that compares equal to the String it submits" do
+      code = Struct.new(:code) { def ==(other) = code == other }
+      field = Class.new(Ratacharm::Component) do
+        attr_accessor :value
+
+        def handle_key(_event) = Charming::Components::Result.submitted("ok")
+      end.new
+      kept = field.value = code.new("ok")
+      form = described_class.new(fields: [{name: :pick, input: field}])
+
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(pick: equal(kept)))
+      expect(field.value).to equal(kept)
+    end
   end
 
   describe "validation" do
@@ -192,6 +285,14 @@ RSpec.describe Ratacharm::Components::Form do
       expect(submit(described_class::Multiselect.new(options: %w[a]), required: true).last).to eq(field: "required")
       expect(submit(described_class::Confirm.new, required: true).last).to eq(field: "required")
       expect(submit(described_class::Confirm.new(value: true), required: true)).to eq([result.submitted(field: true), {}])
+    end
+
+    # strip raised Encoding::CompatibilityError on the option: the form went to the ErrorScreen.
+    it "submits a required value that is not valid UTF-8 as given" do
+      latin = String.new("caf\xE9.txt", encoding: Encoding::UTF_8) # Dir.children of a Latin-1 name
+
+      expect(submit(FormSpec::RC::Select.new(options: [latin]), required: true))
+        .to match([have_attributes(kind: :submitted, value: match(field: equal(latin))), {}])
     end
   end
 
