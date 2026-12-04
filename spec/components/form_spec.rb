@@ -194,6 +194,17 @@ RSpec.describe Ratacharm::Components::Form do
       expect(press(form, *"tea.txt".chars, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(name)))
     end
 
+    # The matches narrowed to the picked text and the highlight kept its row: it
+    # moved to the other name drawn alike, and enter sent that one.
+    it "keeps the picked suggestion highlighted among names drawn alike" do
+      first = "caf\xE9.txt".b
+      files = FormSpec::RC::Autocomplete.new(suggestions: ["xyz", first, "caf\xE8.txt".b])
+      form = described_class.new(fields: [{name: :file, input: files}])
+      form.handle_mouse(pane_click(4, 3)) # label 0, input 1, then xyz and the two names
+
+      expect(press(form, "enter")).to have_attributes(kind: :submitted, value: match(file: equal(first)))
+    end
+
     # The encoding check asked the field's value for an encoding it does not have: NoMethodError.
     it "keeps a custom field's value that compares equal to the String it submits" do
       code = Struct.new(:code) { def ==(other) = code == other }

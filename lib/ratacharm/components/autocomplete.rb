@@ -61,6 +61,9 @@ module Ratacharm
       def value=(value)
         @input.value = value
         @picked = picked(value)
+        # The pick stays highlighted: the matches narrow to its text, where names
+        # read as bytes can draw alike (caf\xE9.txt and caf\xE8.txt as caf�.txt).
+        @selected_index = filtered_suggestions.index { |suggestion| same?(suggestion, @picked) } || selected_index if @picked
         clamp_selection
       end
 
@@ -137,10 +140,14 @@ module Ratacharm
 
       private
 
+      def picked(value)
+        value if @suggestions.any? { |suggestion| same?(suggestion, value) }
+      end
+
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion
       # with the same ASCII bytes.
-      def picked(value)
-        value if @suggestions.any? { |suggestion| suggestion.eql?(value) && suggestion.encoding == value.encoding }
+      def same?(suggestion, value)
+        suggestion.eql?(value) && suggestion.encoding == value.encoding
       end
 
       def move(delta)
