@@ -192,6 +192,19 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(input.value).to eq("été")
     end
 
+    # [[:cntrl:]] read the Windows-1252 quotes and dash (0x93, 0x94, 0x96) as C1
+    # controls and dropped them; typing or pasting è into an ISO-8859-1 value raised
+    # Encoding::CompatibilityError.
+    it "keeps the quotes of a Windows-1252 value and takes è typed or pasted into an ISO-8859-1 one" do
+      input = described_class.new(value: "“Caffè” –".encode("Windows-1252"))
+      expect([input.value, input.cursor]).to eq(["“Caffè” –", 9])
+
+      input.value = "Tè".encode("ISO-8859-1")
+      type_into(input, "è")
+      input.handle_paste(paste_event("è"))
+      expect([input.value, input.cursor]).to eq(["Tèèè", 4])
+    end
+
     it "returns a copy, so callers cannot desync the cursor" do
       input = described_class.new(value: "abc  ")
       input.value.clear

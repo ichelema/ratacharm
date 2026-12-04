@@ -194,6 +194,19 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(screen_text(placeholder, width: 6, height: 1)).to eq("café  \n")
     end
 
+    # [:print:] read the Windows-1252 quotes and dash (0x93, 0x94, 0x96) as C1
+    # controls and dropped them; typing or pasting è into an ISO-8859-1 value raised
+    # Encoding::CompatibilityError.
+    it "keeps the quotes of a Windows-1252 value and takes è typed or pasted into an ISO-8859-1 one" do
+      area = described_class.new(value: "“Caffè” –\nok".encode("Windows-1252"))
+      expect(area.value).to eq("“Caffè” –\nok")
+
+      area.value = "Tè".encode("ISO-8859-1")
+      type_into(area, "è")
+      area.handle_paste(paste_event("è"))
+      expect([area.value, position(area)]).to eq(["Tèèè", [0, 4]])
+    end
+
     it "coerces nil" do
       expect(described_class.new(value: nil).value).to eq("")
 
