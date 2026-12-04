@@ -26,10 +26,10 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
    (`form.rb:260`, `sidebar.rb:31`): la modifica di `Ansi.utf8` non le chiude, quindi restano
    fuori dal gruppo.
 3. Proponi all'utente il comando qui sotto e fermati: lo lancia lui. Il branch atteso è
-   `bug/ICH-353-fable`.
+   `bug/ICH-353`.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-353 fable
+   /trinity:workflow:1_create-worktree master ICH-353
    ```
 
 4. Poi continua nell'ordine di [memory/piano.md](memory/piano.md), da ICH-354.

@@ -43,19 +43,17 @@ skill `trinity:linear`. Fasi, ordine, classi di causa e vincoli sono in
 ### Comandi
 
 L'utente lancia i comandi della tabella: il modello non può invocarli. Proponi il comando con i
-suoi argomenti e fermati. `<modello>` è il suffisso scelto allo step 1, per esempio `fable`: i
-comandi successivi lo usano per trovare il worktree, quindi resta lo stesso anche se la sessione
-usa un altro modello.
+suoi argomenti e fermati.
 
 | Passo | Comando | Cosa fa |
 |---|---|---|
-| 1 | `/trinity:workflow:1_create-worktree master ICH-<n> <modello>` | Crea branch e worktree da `origin/master` |
-| 2 | `/trinity:workflow:2_work-issue ICH-<n> <modello>` | Implementa l'issue nel worktree fino alla PR |
-| 3 | `/trinity:workflow:2_work-simplify ICH-<n> <modello>` | Semplifica il codice della PR |
-| 4 | `/trinity:workflow:2_work-verify ICH-<n> <modello>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
-| 5 | `/trinity:workflow:3_independent-review ICH-<n> <modello>` | Review avversaria in sola lettura |
+| 1 | `/trinity:workflow:1_create-worktree master ICH-<n>` | Crea branch e worktree da `origin/master` |
+| 2 | `/trinity:workflow:2_work-issue ICH-<n>` | Implementa l'issue nel worktree fino alla PR |
+| 3 | `/trinity:workflow:2_work-simplify ICH-<n>` | Semplifica il codice della PR |
+| 4 | `/trinity:workflow:2_work-verify ICH-<n>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
+| 5 | `/trinity:workflow:3_independent-review ICH-<n>` | Review avversaria in sola lettura |
 | 6 | Merge della PR | Lo fa l'utente |
-| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327-fable`) ed esegue la «Chiusura dopo il merge» |
+| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la «Chiusura dopo il merge» |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
@@ -86,14 +84,14 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   quello deciso, chiedi e scrivi nella domanda cosa hai trovato, oppure «niente in memoria». Le
   domande che una regola di questo file impone, per esempio prima di chiudere un'issue scoperta
   durante il lavoro, restano domande.
-- **Branch**: `<prefisso>/ICH-<n>-<modello>`. `1_create-worktree` sceglie il prefisso dal tipo
+- **Branch**: `<prefisso>/ICH-<n>`. `1_create-worktree` sceglie il prefisso dal tipo
   dell'issue: bug → `bug`, miglioramento o refactoring → `improvments`. Usa la label solo se il
   tipo manca. Chiede il prefisso quando né il tipo né la label lo indicano, per esempio con
   `Documentation` o `Performance`. Il nome esatto lo conferma lo step 1.
 - **Più issue in un branch** solo se hanno la stessa label. È una regola del progetto, più
   stretta del comando, che chiede solo lo stesso prefisso. Decidi il gruppo prima dello step 1:
   parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
-  elenco di issue a ogni comando (`master ICH-326 ICH-327 fable` → `bug/ICH-326-327-fable`): i
+  elenco di issue a ogni comando (`master ICH-326 ICH-327` → `bug/ICH-326-327`): i
   comandi successivi cercano il branch con il nome ricavato dalle issue.
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
   un'issue di sola spec, la spec deve fallire sul mutante descritto nell'issue. Per un panic o

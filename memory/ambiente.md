@@ -45,8 +45,8 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `gpt-bridge:reviewer`) può rifiutare `git worktree add`:
   considera il comando fuori dal suo ruolo di sola lettura, anche se `review.md` lo prevede, e
   restituisce «BLOCCATO» senza leggere il codice. Crea tu il worktree detached
-  `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come terzo
-  argomento di `review.md` (`<issue> <modello> <path>`). Nel prompt non scrivere «sei in sola
+  `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come ultimo
+  argomento di `review.md` (`<issue> <path>`). Nel prompt non scrivere «sei in sola
   lettura» senza dire che vale solo per il worktree di implementazione (PR #33, 2026-12-03).
 - Prima di `git worktree remove` ferma il `ruby-lsp` figlio della sessione che ha il worktree
   come directory corrente (`/proc/*/cwd`): `ExitWorktree` non lo chiude (2026-12-01).
