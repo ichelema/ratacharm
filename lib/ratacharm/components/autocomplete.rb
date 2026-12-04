@@ -15,7 +15,8 @@ module Ratacharm
     # Keys: typing, paste and TextInput's editing keys change the value (the
     # highlight keeps its row, clamped to the new matches); up/down move the
     # highlight; enter → Result.submitted(the highlighted suggestion, or value
-    # when nothing matches); escape → Result.cancelled.
+    # when nothing matches); escape → Result.cancelled. When the app changes
+    # suggestions in place, the highlight stays on the one it was on.
     # captures_text? is true: printable keys type before key bindings.
     # Mouse: a click on a suggestion submits it like enter, a click on the
     # input row places the cursor, the wheel moves the highlight.
@@ -56,7 +57,7 @@ module Ratacharm
       # A pick stays, left out or not: the input still shows it. One still
       # listed keeps the highlight if it had it, whatever its new row.
       def suggestions=(suggestions)
-        on_pick = @picked_as && same?(filtered_suggestions[selected_index], @picked_as)
+        on_pick = @picked_as && same?(@highlighted, @picked_as)
         @suggestions = Array(suggestions).map(&:to_s)
         (highlight_pick if on_pick) || clamp_selection
       end
@@ -127,10 +128,11 @@ module Ratacharm
         return @input.handle_mouse(event) if event.y.zero?
 
         index = @state.offset + event.y - 1
-        suggestion = filtered_suggestions[index]
+        matches = filtered_suggestions
+        suggestion = matches[index]
         return nil unless suggestion
 
-        @selected_index = index
+        clamp_selection(matches, index)
         submit(suggestion)
       end
 
@@ -138,7 +140,9 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
-        rows = filtered_suggestions.map { |suggestion| Ansi.utf8(suggestion) }
+        matches = filtered_suggestions
+        follow_highlight(matches)
+        rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
         list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
@@ -169,15 +173,16 @@ module Ratacharm
       # The pick is the highlighted row, so enter sends it. Nil without a
       # listed pick.
       def highlight_pick
-        index = @picked_as && filtered_suggestions.index { |suggestion| same?(suggestion, @picked_as) }
-        @selected_index = index if index
+        matches = filtered_suggestions
+        index = @picked_as && matches.index { |suggestion| same?(suggestion, @picked_as) }
+        clamp_selection(matches, index) if index
       end
 
-      # The app may have narrowed the matches in place since the last key:
+      # The app may have changed the matches in place since the last key:
       # enter sends the row drawn highlighted.
       def submit_highlighted
         matches = filtered_suggestions
-        clamp_selection(matches)
+        follow_highlight(matches)
         suggestion = matches[selected_index]
         suggestion ? submit(suggestion) : Result.submitted(value)
       end
@@ -199,8 +204,8 @@ module Ratacharm
       # From the row drawn highlighted: the app may have narrowed the matches in place.
       def move(delta)
         matches = filtered_suggestions
-        clamp_selection(matches)
-        @selected_index = (selected_index + delta).clamp(0, matches.length - 1) unless matches.empty?
+        follow_highlight(matches)
+        clamp_selection(matches, selected_index + delta)
         Result.handled
       end
 
@@ -213,8 +218,17 @@ module Ratacharm
         result
       end
 
-      def clamp_selection(matches = filtered_suggestions)
-        @selected_index = selected_index.clamp(0, [matches.length - 1, 0].max)
+      # The highlight's row within the matches, and the suggestion on it.
+      def clamp_selection(matches = filtered_suggestions, index = selected_index)
+        @selected_index = index.clamp(0, [matches.length - 1, 0].max)
+        @highlighted = matches[selected_index]
+      end
+
+      # The app may change suggestions in place between keys: the highlight
+      # stays on its suggestion, or else keeps its row within the matches.
+      def follow_highlight(matches)
+        index = matches.index { |suggestion| suggestion.equal?(@highlighted) } unless matches[selected_index].equal?(@highlighted)
+        clamp_selection(matches, index || selected_index)
       end
     end
   end
