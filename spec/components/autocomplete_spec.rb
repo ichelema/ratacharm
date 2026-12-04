@@ -159,15 +159,18 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(press_keys(files, "enter")).to submission(second)
     end
 
-    # The pick stood after suggestions= dropped it: value kept it while enter sent the row shown.
-    it "drops a pick suggestions= leaves out" do
+    # suggestions= dropped a pick it left out: value, and a Form, gave the UTF-8 copy.
+    it "keeps a pick suggestions= leaves out until the text changes, while enter sends the highlighted match" do
       first = "caf\xE9.txt".b
       second = "caf\xE8.txt".b
       files = described_class.new(suggestions: [first, second], value: first)
 
       files.suggestions = [second]
-      expect(files.value).to eq("caf\u{FFFD}.txt")
+      expect(files.value).to equal(first)
+      expect(rows(files, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "> caf\u{FFFD}.txt", ""])
       expect(press_keys(files, "enter")).to submission(second)
+      type_into(files, "x")
+      expect(files.value).to eq("caf\u{FFFD}.txtx")
     end
 
     # The default value: "" picked an empty suggestion, highlighted, and enter sent "".
@@ -189,28 +192,24 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(rows(files, width: 12, height: 3)).to eq(["caf", "> cafC\u{FFFD}", "  cafD\u{FFFD}"])
     end
 
-    # The pick came back once the app restored its bytes, though enter had already left it.
-    it "keeps a pick dropped once the app changed it in place" do
+    # Once the app changed the pick in place, value and enter fell to the UTF-8
+    # copy "caf\u{FFFD}.txt", a name no file has; before, they sent the new name
+    # the input did not show.
+    it "keeps the bytes the input shows once the app changes the pick in place, until the text changes" do
       raw = "caf\xE9.txt".b
+      shown = have_attributes(bytes: "caf\xE9.txt".bytes, encoding: Encoding::BINARY)
       files = described_class.new(suggestions: [raw])
       files.value = raw
 
       raw.replace("tea\xE9.txt".b)
-      expect(files.value).to eq("caf\u{FFFD}.txt")
-      raw.replace("caf\xE9.txt".b)
-      expect(files.value).to eq("caf\u{FFFD}.txt")
-    end
-
-    # After the app changed the pick in place, value and enter sent a name the input did not show.
-    it "drops a pick the app changes in place" do
-      raw = "caf\xE9.txt".b
-      files = described_class.new(suggestions: [raw])
-      files.value = raw
-
-      raw.replace("tea\xE9.txt".b)
-      expect(files.value).to eq("caf\u{FFFD}.txt")
+      expect(files.value).to shown
       expect(rows(files, width: 14, height: 2)).to eq(["caf\u{FFFD}.txt", ""])
-      expect(press_keys(files, "enter")).to eq(result.submitted("caf\u{FFFD}.txt"))
+      expect(press_keys(files, "enter")).to have_attributes(kind: :submitted, value: shown)
+
+      raw.replace("caf\xE9.txt".b)
+      expect(files.value).to equal(raw)
+      type_into(files, "x")
+      expect(files.value).to eq("caf\u{FFFD}.txtx")
     end
 
     # A Form puts the picked suggestion back with value=: value gave the UTF-8 copy.
