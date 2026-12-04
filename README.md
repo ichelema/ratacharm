@@ -167,8 +167,10 @@ of Windows-1258, EUC-TW or MacJapanese text only the ASCII characters show, and
 UTF-7 or ISO-2022-JP-2 text shows in its encoded form. A picked `Select`
 option comes back as the app gave it, and a picked `Autocomplete` suggestion as
 its `to_s` (a String as given), also as `Form` values: only the drawn text
-changes, so a Latin-1 file name still opens. Typed text, in `TextInput`,
-`TextArea` or `Autocomplete`, comes back as UTF-8.
+changes, so a Latin-1 file name still opens. A `Form` `validate:` gets that
+value too, so it may not be valid UTF-8: `scrub` it before a regex, which
+raises `ArgumentError` on invalid bytes. Typed text, in `TextInput`, `TextArea`
+or `Autocomplete`, comes back as UTF-8.
 
 ### Panes: mouse and Tab stops
 
