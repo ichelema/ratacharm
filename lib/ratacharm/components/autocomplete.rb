@@ -26,7 +26,9 @@ module Ratacharm
     # :muted. suggestions= swaps the candidates and value= the text (to clear
     # it after a submission); both reclamp the highlight. value is the text,
     # or the suggestion value= or value: put in (a Form does on a pick) as
-    # given until the text changes.
+    # given until the text changes or the app changes it in place; while it
+    # stands it is among the matches, highlighted unless selected_index: says
+    # otherwise.
     #
     #   slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rust go], placeholder: "language") }
     #   on_submit :lang, :chosen # chosen(value)
@@ -37,15 +39,16 @@ module Ratacharm
 
       attr_reader :selected_index
 
-      def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: 0,
+      def initialize(suggestions:, value: "", cursor: nil, placeholder: "", selected_index: nil,
         max_suggestions: DEFAULT_MAX_SUGGESTIONS, **assigns)
         super(**assigns)
         @suggestions = Array(suggestions).map(&:to_s)
         @input = TextInput.new(value: value, cursor: cursor, placeholder: placeholder)
-        @picked = picked(value)
-        @selected_index = selected_index
+        pick(value)
+        @selected_index = selected_index || 0
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
+        highlight_pick unless selected_index
         clamp_selection
       end
 
@@ -55,16 +58,13 @@ module Ratacharm
       end
 
       def value
-        @picked || @input.value
+        standing_pick || @input.value
       end
 
       def value=(value)
         @input.value = value
-        @picked = picked(value)
-        # The pick stays highlighted: the matches narrow to its text, where names
-        # read as bytes can draw alike (caf\xE9.txt and caf\xE8.txt as caf�.txt).
-        @selected_index = filtered_suggestions.index { |suggestion| same?(suggestion, @picked) } || selected_index if @picked
-        clamp_selection
+        pick(value)
+        highlight_pick || clamp_selection
       end
 
       def cursor
@@ -74,10 +74,21 @@ module Ratacharm
       # Matched on the input's text against each suggestion read as UTF-8 now,
       # so a name the app changes in place draws as it is sent: a picked value
       # may not be UTF-8, and comparing it raises Encoding::CompatibilityError.
+      # A standing pick always matches and keeps a place within
+      # max_suggestions: the input shows a tab in it as a space, so it may not
+      # match its own text, and names read as bytes can draw alike
+      # (caf\xE9.txt and caf\xE8.txt as caf�.txt).
       def filtered_suggestions
+        pick = standing_pick
         query = @input.value.downcase
-        matches = query.empty? ? @suggestions : @suggestions.select { |suggestion| Ansi.utf8(suggestion).downcase.include?(query) }
-        matches.first(@max_suggestions)
+        matches = @suggestions.select do |suggestion|
+          query.empty? || (pick && same?(suggestion, pick)) || Ansi.utf8(suggestion).downcase.include?(query)
+        end
+        shown = matches.first(@max_suggestions)
+        picked = pick && matches.find { |suggestion| same?(suggestion, pick) }
+        return shown if picked.nil? || shown.empty? || shown.any? { |suggestion| suggestion.equal?(picked) }
+
+        shown[0...-1] << picked
       end
 
       # Rows the view should give the pane: the input, then the suggestions.
@@ -92,7 +103,7 @@ module Ratacharm
       def handle_key(event)
         case Charming.key_of(event)
         when :escape then Result.cancelled
-        when :enter then Result.submitted(filtered_suggestions[selected_index] || value)
+        when :enter then submit_highlighted
         when :up then move(-1)
         when :down then move(+1)
         else edited { @input.handle_key(event) }
@@ -140,8 +151,31 @@ module Ratacharm
 
       private
 
-      def picked(value)
-        value if @suggestions.any? { |suggestion| same?(suggestion, value) }
+      # value= or value: with a suggestion picks it, beside a copy that tells
+      # when the app changes it in place. Returns the pick or nil.
+      def pick(value)
+        @picked = (value if @suggestions.any? { |suggestion| same?(suggestion, value) })
+        @picked_as = @picked&.dup
+        @picked
+      end
+
+      # Until an edit drops it (edited) or the app changes it in place: then
+      # the input no longer shows the name the pick holds.
+      def standing_pick
+        @picked if @picked && same?(@picked, @picked_as)
+      end
+
+      # The pick is the highlighted row, so enter sends it. Nil without a pick.
+      def highlight_pick
+        index = standing_pick && filtered_suggestions.index { |suggestion| same?(suggestion, @picked) }
+        @selected_index = index if index
+      end
+
+      # The app may have narrowed the matches in place since the last key:
+      # enter sends the row drawn highlighted.
+      def submit_highlighted
+        clamp_selection
+        Result.submitted(filtered_suggestions[selected_index] || value)
       end
 
       # Same bytes and encoding: == takes UTF-8 text for a BINARY suggestion

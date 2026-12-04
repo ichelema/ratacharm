@@ -113,6 +113,48 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(files.handle_mouse(mouse_at(3, 1))).to submission(name)
     end
 
+    # The matches narrowed below the highlight: the last row drew highlighted,
+    # but enter read past the matches and sent the typed text.
+    it "submits the highlighted row after the app narrows the matches in place" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+      files = described_class.new(suggestions: [first, second], value: "caf")
+      press_keys(files, "down")
+
+      first.replace("tea\xE9.txt".b)
+      expect(rows(files, width: 14, height: 3)).to eq(["caf", "> caf\u{FFFD}.txt", ""])
+      expect(press_keys(files, "enter")).to submission(second)
+    end
+
+    # value: and value= kept the pick but highlighted row 0 or cut it at
+    # max_suggestions: enter sent another name drawn alike.
+    it "highlights a pick from value: or value= and keeps it within max_suggestions" do
+      first = "caf\xE9.txt".b
+      second = "caf\xE8.txt".b
+
+      seeded = described_class.new(suggestions: [first, second], value: second)
+      expect(rows(seeded, width: 14, height: 3)).to eq(["caf\u{FFFD}.txt", "  caf\u{FFFD}.txt", "> caf\u{FFFD}.txt"])
+      expect(press_keys(seeded, "enter")).to submission(second)
+      expect(described_class.new(suggestions: [first, second], value: second, selected_index: 0).selected_index).to eq(0)
+
+      capped = described_class.new(suggestions: [first, second], max_suggestions: 1)
+      capped.value = second
+      expect(capped.filtered_suggestions).to match([equal(second)])
+      expect(press_keys(capped, "enter")).to submission(second)
+    end
+
+    # After the app changed the pick in place, value and enter sent a name the input did not show.
+    it "drops a pick the app changes in place" do
+      raw = "caf\xE9.txt".b
+      files = described_class.new(suggestions: [raw])
+      files.value = raw
+
+      raw.replace("tea\xE9.txt".b)
+      expect(files.value).to eq("caf\u{FFFD}.txt")
+      expect(rows(files, width: 14, height: 2)).to eq(["caf\u{FFFD}.txt", ""])
+      expect(press_keys(files, "enter")).to eq(result.submitted("caf\u{FFFD}.txt"))
+    end
+
     # A Form puts the picked suggestion back with value=: value gave the UTF-8 copy.
     it "is the value after value= or value: until the text changes" do
       given.each do |suggestion, drawn, _query|
@@ -316,7 +358,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     it "maps clicks on wide text by display column" do
       wide = described_class.new(suggestions: %w[日本語 日本], value: "日本")
-      expect(rows(wide, height: 3)).to eq(["日本", "> 日本語", "  日本"])
+      expect(rows(wide, height: 3)).to eq(["日本", "  日本語", "> 日本"]) # value: 日本 is a pick
 
       expect(wide.handle_mouse(mouse_at(2, 0))).to eq(result.handled)
       expect(wide.cursor).to eq(1) # column 2 starts 本
