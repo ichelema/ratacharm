@@ -131,3 +131,12 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     altro oggetto (per esempio `42`) resta come prima: mostra il suo `to_s`, non prende il
     colore aperto e non lo cambia. L'issue non lo diceva. Il commento con questa decisione non
     è su Linear: i permessi della sessione hanno rifiutato la scrittura.
+21. **2026-12-05 — Nomi riservati agli slot: prefisso `ratacharm_`** (scelta dell'utente,
+    ICH-357 e ICH-358, PR #39). Il reader di uno slot è un metodo privato del controller e
+    nasconde il metodo omonimo dei mixin. Per questo gli helper privati di `ControllerHelpers` e
+    `Shell` hanno il prefisso `ratacharm_`, e lo slot della palette di Shell è
+    `:ratacharm_palette`: una schermata può dichiarare il suo `slot(:palette)`. I metodi
+    pubblici (`draw`, `open_palette`, `close_palette`, …) e gli hook di Charming tengono il loro
+    nome: il README (App shell) li elenca come nomi che uno slot non può prendere.
+    Scartati: un errore chiaro su `slot(:palette)`, che lascerebbe il nome vietato alle app, e
+    `:command_palette`, che è il nome della palette di Charming.
