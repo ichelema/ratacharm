@@ -219,6 +219,7 @@ module Ratacharm
         return @lines if @lines && source == @source
 
         @source = source.dup
+        known, @ansi = @ansi, nil # a content without ANSI keeps no converted line of the one before
         @lines = case source
         when Array
           @source.map! { |line| line.is_a?(String) ? line.dup : line }
@@ -232,13 +233,13 @@ module Ratacharm
             escapes ||= line.include?("\e")
             line.include?("\n") ? line.lines(chomp: true) : [line]
           end
-          escapes ? ansi(raws, all: false) : raws
+          escapes ? ansi(raws, known, all: false) : raws
         when *STYLED then [source]
         else
           text = source.to_s
           text = Ansi.utf8(text) unless text.encoding.ascii_compatible? # include? raises on UTF-16
           raws = text.lines(chomp: true)
-          text.include?("\e") ? ansi(raws) : raws
+          text.include?("\e") ? ansi(raws, known) : raws
         end
       end
 
@@ -248,8 +249,8 @@ module Ratacharm
       # only where they must, a String with an escape or under a color left
       # open: the other Strings stay Strings, read by shown when in view, and
       # Lines, Spans and other objects stay as they are, the state past them.
-      def ansi(raws, all: true)
-        known = @ansi || {}
+      def ansi(raws, known, all: true)
+        known ||= {}
         @ansi = {}
         blank = state = Ansi.blank_state
         raws.map do |raw|
