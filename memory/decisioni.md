@@ -31,7 +31,7 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
    - L'`ApplicationController` generato include `Ratacharm::Shell`: ctrl+p apre la palette,
      e ogni screen generato aggiunge il suo comando (GEN-07).
 8. **2026-10-25 — DSL `layout` di Charming.** `draw` lo ignorava in silenzio. Ora
-   `ControllerHelpers#compose` avvolge la view in `self.class.layout` quando è una sottoclasse
+   `ControllerHelpers#ratacharm_compose` avvolge la view in `self.class.layout` quando è una sottoclasse
    di `Ratacharm::Layout`.
    - Il layout riceve gli assign di Charming: quelli della view, `content` (la view),
      `screen`, `controller`. Il `theme` della view non passa al layout: il layout
@@ -44,7 +44,7 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      il layout li legge con `controller.component_for`.
    - `Layout#draw` disegna la view in `content_area(area)`; `Layout#panes` sposta lì i pane
      della view. Le sottoclassi disegnano la cornice e chiamano `super`.
-   - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `compose`, non `draw`.
+   - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `ratacharm_compose`, non `draw`.
    - I layout a stringhe di Charming valgono solo per `render`; lambda e stringhe passate a
      `draw` disegnano tutto il frame.
    - `ratacharm generate layout [--style sidebar]` (`Generators::LayoutGenerator`, sottoclasse

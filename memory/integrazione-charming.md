@@ -109,7 +109,7 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
 22. **Coda degli eventi di test.** `inject_test_event` scrive in una coda globale che
     sopravvive a `restore_terminal`. `run_app` la svuota (`RatatuiRuby.clear_events`).
 23. **`known_slot?` accetta qualsiasi metodo**, anche quelli di Kernel e di
-    `Charming::Controller` (convenzione legacy). `ControllerHelpers#app_slot?` accetta solo
+    `Charming::Controller` (convenzione legacy). `ControllerHelpers#ratacharm_app_slot?` accetta solo
     `slot`, voci del `focus_ring` e metodi delle classi controller dell'app.
 24. **`content_focused?`.** `Dispatching#content_key_scope_active?` lo chiama quando il ring
     contiene `:content`, ma solo `Shell::Sidebar` lo definisce. **Compensato** da
@@ -136,7 +136,7 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     sollevava `TypeError` come chiave di un `Hash`. La soluzione esatta è un elenco preso da
     un processo Ruby pulito della stessa build.
 26. **DSL `layout`.** `render_with_layout` di Charming avvolge solo i body a stringa: `draw`
-    lo saltava. `ControllerHelpers#compose` avvolge la view in un `Ratacharm::Layout` con
+    lo saltava. `ControllerHelpers#ratacharm_compose` avvolge la view in un `Ratacharm::Layout` con
     gli stessi assign di `layout_assigns` (view + `content`, `screen`, `controller`).
     Il `theme` della view resta fuori: `layout_assigns` di Charming chiude il merge con
     `theme: theme`, quindi il layout dipinge con il tema dell'app (FR-04).

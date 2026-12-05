@@ -63,8 +63,8 @@
 14. **Pane calcolato dal componente.** Un componente che calcola il proprio pane (oggi solo
     `Toast#rect`) taglia l'area con `Component.visible_area(area, @screen_area)`, come il
     prepend `VisibleArea` fa nel draw con `frame.area`. `@screen_area` arriva dal controller:
-    `ControllerHelpers#sync_view` lo dà a ogni componente tra gli assign, e il probe di
-    `layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
+    `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
+    `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
     `@screen_area`: usa solo l'area che riceve (PR #27).
 
 ## Catalogo

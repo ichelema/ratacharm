@@ -165,6 +165,53 @@ module ControllerHelpersSpec
     theme :mocha, built_in: "catppuccin-mocha"
     routes { root "home#show" }
   end
+
+  # A slot's reader is a private method of the screen's controller, so it hides
+  # a mixin method of the same name: the mixins' own helpers carry a prefix.
+  # These are the names they had before: a screen may name its slots so.
+  OLD_HELPER_NAMES = %i[compose layout_slots sync_view register_view_artifacts layout_focus_slots app_slot?
+    focusable_slot? overlay_slot screen_area mouse_target open_palette_with close_palette_scope].freeze
+
+  Tag = SpecSupport::Tag
+
+  # One row per tag, below the layout's one-row header.
+  class TagsView < Ratacharm::View
+    def panes(area)
+      tags.keys.each_with_index.to_h { |name, row| [name, Rect.new(x: area.x, y: area.y + row, width: area.width, height: 1)] }
+    end
+
+    def draw(frame, area) = panes(area).each { |name, rect| tags[name].draw(frame, rect) }
+  end
+
+  class HeaderLayout < Ratacharm::Layout
+    def content_area(area) = Rect.new(x: area.x, y: area.y + 1, width: area.width, height: area.height - 1)
+  end
+
+  # A base controller with the mixins (and Shell, as the generated
+  # ApplicationController): screens subclass it and declare their slots.
+  def self.base_controller(shell:, layout: nil)
+    Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+      include Ratacharm::Shell if shell
+
+      layout(layout) if layout
+    end
+  end
+
+  # A screen whose slots carry the old helper names, under a layout.
+  def self.old_names_controller(shell:)
+    Class.new(base_controller(shell: shell, layout: HeaderLayout)) do
+      OLD_HELPER_NAMES.each { |name| slot(name) { Tag.new(text: name.to_s) } }
+
+      def show = draw(TagsView.new(tags: OLD_HELPER_NAMES.to_h { |name| [name, component_for(name)] }))
+    end
+  end
+
+  class ComposeView < Ratacharm::View
+    def panes(area) = {compose: area}
+
+    def draw(frame, area) = compose.draw(frame, area)
+  end
 end
 
 RSpec.describe Ratacharm::ControllerHelpers do
@@ -429,6 +476,51 @@ RSpec.describe Ratacharm::ControllerHelpers do
       themed.define_singleton_method(:show) { |_ = nil| draw(view) }
 
       expect(themed.dispatch(:show).body.theme).to equal(own)
+    end
+  end
+
+  describe "slots named like the mixins' former helpers" do
+    [false, true].each do |shell|
+      context(shell ? "with Shell" : "without Shell") do
+        it "draws a screen with a slot(:compose)" do
+          controller_class = Class.new(ControllerHelpersSpec.base_controller(shell: shell)) do
+            slot(:compose) { Ratacharm::Components::TextArea.new(value: "Dear Ann") }
+
+            def show = draw(ControllerHelpersSpec::ComposeView.new(compose: compose))
+          end
+
+          expect(build_controller(controller_class).dispatch(:show)).to render_text("Dear Ann", width: 20, height: 3)
+        end
+
+        it "draws, clicks and tabs through slots named like every one of them, under a layout" do
+          names = ControllerHelpersSpec::OLD_HELPER_NAMES
+          controller = build_controller(ControllerHelpersSpec.old_names_controller(shell: shell))
+
+          response = controller.dispatch(:show)
+          names.each { |name| expect(response).to render_text(name.to_s, width: 30, height: names.size + 1) }
+          expect(controller.mouse_targets.map { |target| target[:name] }).to eq(names)
+
+          controller.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 2, y: names.size)) # the last row
+          expect(controller.send(:component_for, names.last).clicks).to eq([[2, 0]])
+
+          controller.dispatch_key(key_event("tab"))
+          expect(controller.focus.current).to eq(names.first)
+          controller.dispatch_key(key_event("tab"))
+          expect(controller.focus.current).to eq(names[1])
+          frame = controller.dispatch(:show)
+          expect(frame).to render_text("*#{names[1]}", width: 30, height: names.size + 1)
+          expect(frame).not_to render_text("*#{names.first}", width: 30, height: names.size + 1)
+        end
+      end
+    end
+
+    it "opens and closes Shell's palette over slots named like its former helpers" do
+      controller = build_controller(ControllerHelpersSpec.old_names_controller(shell: true))
+
+      expect(controller.dispatch(:open_palette)).to render_text("Search commands", width: 40, height: 14)
+      expect(controller.palette_open?).to be true
+      controller.dispatch(:close_palette)
+      expect(controller.palette_open?).to be false
     end
   end
 end

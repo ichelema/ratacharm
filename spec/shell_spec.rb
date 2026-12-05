@@ -91,6 +91,37 @@ module ShellSpec
       screen :home, "home#show"
     end
   end
+
+  # A drawing screen with a palette of its own: a slot(:palette) of colors.
+  class PaintView < Ratacharm::View
+    def panes(_area) = {palette: Rect.new(x: 0, y: 0, width: 10, height: 3)}
+
+    def draw(frame, area)
+      palette.draw(frame, panes(area)[:palette])
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "picked=#{picked}"), Rect.new(x: 11, y: 0, width: area.width - 11, height: 1))
+    end
+  end
+
+  class PaintBaseController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+    include Ratacharm::Shell
+
+    key "ctrl+p", :open_palette, scope: :global
+    command "Mix colors", :show
+  end
+
+  class PaintController < PaintBaseController
+    on_select :palette, :pick
+    slot(:palette) { Ratacharm::Components::List.new(items: %w[red green blue]) }
+
+    def show = draw(PaintView.new(palette: palette, picked: @picked))
+
+    def pick(color) = (@picked = color) && show
+  end
+
+  class PaintApplication < Charming::Application
+    routes { root "paint#show" }
+  end
 end
 
 RSpec.describe Ratacharm::Shell do
@@ -99,7 +130,7 @@ RSpec.describe Ratacharm::Shell do
 
   def labels(palette) = palette.filtered.map { |command| command[:label] }
 
-  def palette_of(controller) = controller.send(:component_for, :palette)
+  def palette_of(controller) = controller.send(:component_for, :ratacharm_palette)
 
   describe "commands" do
     it "registers commands per class and inherits them in subclasses" do
@@ -120,7 +151,7 @@ RSpec.describe Ratacharm::Shell do
     it "opens on its key and closes on escape, giving the keys back to the screen" do
       frames = run_app(app, keystroke("ctrl+p"), keystroke("escape"), keystroke("down"), keystroke("enter"), width: 70, height: 14)
 
-      expect(frames[1]).to include("focus=:palette").and include("Command palette")
+      expect(frames[1]).to include("focus=:ratacharm_palette").and include("Command palette")
       expect(frames.last).to include("About log:  focus=:sidebar")
     end
 
@@ -172,6 +203,13 @@ RSpec.describe Ratacharm::Shell do
         expect(response).to render_text("Search commands", width: 40, height: 12)
         expect(response).to render_text("#{body.is_a?(String) ? "text" : "card"} body", width: 40, height: 12)
       end
+    end
+
+    it "opens over a screen with a slot(:palette) of its own, which still picks" do
+      frames = run_app(ShellSpec::PaintApplication.new, keystroke("ctrl+p"), keystroke("escape"), keystroke("down"), keystroke("enter"), width: 40, height: 12)
+
+      expect(frames[1]).to include("Command palette").and include("Mix colors")
+      expect(frames.last).to include("picked=green").and not_include("Command palette")
     end
 
     it "stays off the implicit focus ring, whatever the include order" do
