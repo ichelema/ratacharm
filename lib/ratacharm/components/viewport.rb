@@ -6,7 +6,8 @@ module Ratacharm
     # Array (one line per element: Strings, split at their own "\n", or styled
     # ratatui Text::Line / Text::Span) or a single Line or Span; an object that
     # responds to render (a Charming component or view) shows its render, as in
-    # Charming, anything else its to_s. ANSI colors in a String show as colors.
+    # Charming, anything else its to_s. ANSI colors in a String show as colors,
+    # also in the Strings of an Array: a color left open goes on in the next ones.
     # Strings read as UTF-8 (U+FFFD for stray bytes), tabs expand to 8-column
     # stops. content= refreshes it and keeps the scroll position, clamped:
     # reset it with scroll_to(0) when the document changes.
@@ -221,30 +222,39 @@ module Ratacharm
         @lines = case source
         when Array
           @source.map! { |line| line.is_a?(String) ? line.dup : line }
-          @source.flat_map do |line|
+          escapes = false
+          raws = @source.flat_map do |line|
             next [line] unless line.is_a?(String)
 
             # include? raises on UTF-16, so it is transcoded here; byte reads are left to
             # shown, which reads only the visible lines (a long log's appends stay fast).
             line = Ansi.utf8(line) unless line.encoding.ascii_compatible?
+            escapes ||= line.include?("\e")
             line.include?("\n") ? line.lines(chomp: true) : [line]
           end
+          escapes ? ansi(raws, all: false) : raws
         when *STYLED then [source]
         else
           text = source.to_s
           text = Ansi.utf8(text) unless text.encoding.ascii_compatible? # include? raises on UTF-16
-          text.include?("\e") ? ansi(Ansi.utf8(text)) : text.lines(chomp: true)
+          text.include?("\e") ? ansi(Ansi.utf8(text).lines(chomp: true)) : text.lines(chomp: true)
         end
       end
 
       # Styled Lines of ANSI text. SGR state carries across lines, like a
       # terminal: each line converts once per incoming state, so a growing log
-      # converts only its new lines.
-      def ansi(text)
+      # converts only its new lines. The lines of an Array (all: false) convert
+      # only where they must, a String with an escape or under a color left
+      # open: the other Strings stay Strings, read by shown when in view, and
+      # Lines, Spans and other objects stay as they are, the state past them.
+      def ansi(raws, all: true)
         known = @ansi || {}
         @ansi = {}
-        state = Ansi.blank_state
-        text.lines(chomp: true).map do |raw|
+        blank = state = Ansi.blank_state
+        raws.map do |raw|
+          convert = all || (raw.is_a?(String) && (state != blank || raw.include?("\e")))
+          next raw unless convert
+
           key = [raw, state]
           line, state = @ansi[key] ||= known[key] || ansi_line(raw, state)
           line
@@ -252,9 +262,10 @@ module Ratacharm
       end
 
       # Ansi.line moves the state it gets: the incoming one stays a cache key.
+      # Its split raises on stray bytes: an Array's byte reads are read as UTF-8.
       def ansi_line(raw, state)
         state = state.dup
-        [Ansi.line(raw, state), state]
+        [Ansi.line(Ansi.utf8(raw), state), state]
       end
 
       # ratatui drops "\t" from cells: String lines get spaces to the next
