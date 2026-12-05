@@ -21,8 +21,9 @@ module Ratacharm
     #
     # The list shows up to `height:` commands (default: as many as fit) and
     # scrolls to keep the highlight in view. Draw it LAST with the full screen
-    # area (like Modal); pair with focus.push_scope([:ratacharm_palette],
-    # origin: :ratacharm_palette) — Shell does both sides.
+    # area (like Modal); pair with focus.push_scope([:palette], origin: :palette)
+    # for a slot(:palette). Shell does both sides with its own slot,
+    # :ratacharm_palette: that name is Shell's, never an app's.
     class Palette < Component
       WIDTH = Charming::Components::CommandPaletteModal::DEFAULT_WIDTH
       TITLE = Charming::Components::CommandPaletteModal::DEFAULT_TITLE
