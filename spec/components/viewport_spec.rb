@@ -394,6 +394,18 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect((0..7).map { |y| cell(mixed, 0, y, height: 8).fg }).to eq([:green, :green, :red, :blue, nil, nil, :green, nil])
   end
 
+  # The state left open is not only a foreground: each of the others carries alone, too.
+  it "carries a background, a modifier or an underline color left open alone to the next String of an Array" do
+    seen = lambda do |sgr|
+      log = described_class.new(content: ["\e[#{sgr}mopen", "next", "\e[0mplain"])
+      (1..2).map { |y| cell(log, 0, y, height: 3).then { |at| [at.bg, at.modifiers, at.underline_color] } }
+    end
+
+    expect(seen["44"]).to eq([[:blue, [], nil], [nil, [], nil]])
+    expect(seen["1"]).to eq([[nil, [:bold], nil], [nil, [], nil]])
+    expect(seen["58;5;31"]).to eq([[nil, [], :indexed_31], [nil, [], nil]])
+  end
+
   it "converts Array Strings with newlines of their own and byte reads with escapes" do
     log = described_class.new(content: [
       "\e[32mok\e[0m\n\e[33mwarn",
