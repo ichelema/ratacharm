@@ -378,11 +378,10 @@ RSpec.describe Ratacharm::Layout do
   # The Renderer draws any object with draw(frame, area); without assigns it
   # has nothing to hand the layout, so it gets the whole frame.
   it "leaves a body that only responds to draw out of the layout, on the whole frame" do
+    given = nil
     card = Object.new
-    def card.area = @area
-
-    def card.draw(frame, area)
-      @area = area
+    card.define_singleton_method(:draw) do |frame, area|
+      given = area
       frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "card"), area)
     end
     controller.define_singleton_method(:card) { draw(card) }
@@ -391,6 +390,6 @@ RSpec.describe Ratacharm::Layout do
 
     expect(response.body).to equal(card)
     expect(screen_text(response, width: 20, height: 2).lines.map(&:rstrip)).to eq(["card", ""])
-    expect(card.area).to have_attributes(x: 0, y: 0, width: 20, height: 2)
+    expect(given).to have_attributes(x: 0, y: 0, width: 20, height: 2)
   end
 end
