@@ -6,6 +6,7 @@ RSpec.describe Ratacharm::Components::Viewport do
   let(:result) { Charming::Components::Result }
   let(:nord) { Charming::UI::Theme.load_builtin("nord") }
   let(:viewport) { described_class.new(content: numbered(30).join("\n")) }
+  let(:red) { RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: RatatuiRuby::Style::Style.new(fg: :red))]) }
 
   def key(name) = Charming::Events::KeyEvent.new(key: name)
 
@@ -113,7 +114,6 @@ RSpec.describe Ratacharm::Components::Viewport do
   end
 
   it "shows Array content one line per element: Strings, styled Lines and Spans, anything else as to_s" do
-    red = RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: RatatuiRuby::Style::Style.new(fg: :red))])
     array = described_class.new(content: ["a", red, RatatuiRuby::Text::Span.new(content: "span"), 42])
 
     expect(shown(array)).to eq(%w[a err span 42])
@@ -387,7 +387,6 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(shown(carried, height: 3)).to eq(%w[ok still plain])
     expect((0..2).map { |y| cell(carried, 0, y, height: 3).fg }).to eq([:green, :green, nil])
 
-    red = RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: RatatuiRuby::Style::Style.new(fg: :red))])
     span = RatatuiRuby::Text::Span.new(content: "span")
     mixed = described_class.new(content: ["\e[32mok", "mid", red, span, 42, "", "end\e[0m", "plain"])
     expect(shown(mixed, height: 8)).to eq(["ok", "mid", "err", "span", "42", "", "end", "plain"])
