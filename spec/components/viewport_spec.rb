@@ -387,11 +387,11 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(shown(carried, height: 3)).to eq(%w[ok still plain])
     expect((0..2).map { |y| cell(carried, 0, y, height: 3).fg }).to eq([:green, :green, nil])
 
-    span = RatatuiRuby::Text::Span.new(content: "span")
+    span = RatatuiRuby::Text::Span.new(content: "span", style: RatatuiRuby::Style::Style.new(fg: :blue))
     mixed = described_class.new(content: ["\e[32mok", "mid", red, span, 42, "", "end\e[0m", "plain"])
     expect(shown(mixed, height: 8)).to eq(["ok", "mid", "err", "span", "42", "", "end", "plain"])
-    # A String without an escape takes the open color; the Line keeps its own, the Span and the number take none.
-    expect((0..7).map { |y| cell(mixed, 0, y, height: 8).fg }).to eq([:green, :green, :red, nil, nil, nil, :green, nil])
+    # A String without an escape takes the open color; the Line and the Span keep their own, the number takes none.
+    expect((0..7).map { |y| cell(mixed, 0, y, height: 8).fg }).to eq([:green, :green, :red, :blue, nil, nil, :green, nil])
   end
 
   it "converts Array Strings with newlines of their own and byte reads with escapes" do
