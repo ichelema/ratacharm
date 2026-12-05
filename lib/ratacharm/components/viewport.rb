@@ -257,8 +257,9 @@ module Ratacharm
           convert = all || (raw.is_a?(String) && (state != blank || raw.include?("\e")))
           next raw unless convert
 
-          # The key is the line read as UTF-8: the same bytes in another encoding (a log
-          # read again as bytes) find their line. ASCII lines are equal in any encoding.
+          # Read as UTF-8 first: Ansi.line's split raises on stray bytes, and the same
+          # bytes in another encoding (a log read again as bytes) find their line.
+          # ASCII lines stay as they are: they are equal, and draw, in any encoding.
           raw = Ansi.utf8(raw) unless raw.ascii_only?
           key = [raw, state]
           line, state = @ansi[key] ||= known[key] || ansi_line(raw, state)
@@ -267,10 +268,9 @@ module Ratacharm
       end
 
       # Ansi.line moves the state it gets: the incoming one stays a cache key.
-      # Its split raises on stray bytes: the line is read as UTF-8 first.
       def ansi_line(raw, state)
         state = state.dup
-        [Ansi.line(Ansi.utf8(raw), state), state]
+        [Ansi.line(raw, state), state]
       end
 
       # ratatui drops "\t" from cells: String lines get spaces to the next
