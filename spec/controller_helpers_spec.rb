@@ -172,19 +172,7 @@ module ControllerHelpersSpec
   OLD_HELPER_NAMES = %i[compose layout_slots sync_view register_view_artifacts layout_focus_slots app_slot?
     focusable_slot? overlay_slot screen_area mouse_target open_palette_with close_palette_scope].freeze
 
-  # One row: its text, starred while focused; records the clicks it gets.
-  class Tag < Ratacharm::Component
-    def clicks = (@clicks ||= [])
-
-    def draw(frame, area)
-      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{"*" if focused}#{text}"), area)
-    end
-
-    def handle_mouse(event)
-      clicks << [event.x, event.y]
-      nil
-    end
-  end
+  Tag = SpecSupport::Tag
 
   # One row per tag, below the layout's one-row header.
   class TagsView < Ratacharm::View
