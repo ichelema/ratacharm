@@ -237,7 +237,8 @@ module Ratacharm
         else
           text = source.to_s
           text = Ansi.utf8(text) unless text.encoding.ascii_compatible? # include? raises on UTF-16
-          text.include?("\e") ? ansi(Ansi.utf8(text).lines(chomp: true)) : text.lines(chomp: true)
+          raws = text.lines(chomp: true)
+          text.include?("\e") ? ansi(raws) : raws
         end
       end
 
@@ -262,7 +263,7 @@ module Ratacharm
       end
 
       # Ansi.line moves the state it gets: the incoming one stays a cache key.
-      # Its split raises on stray bytes: an Array's byte reads are read as UTF-8.
+      # Its split raises on stray bytes: the line is read as UTF-8 first.
       def ansi_line(raw, state)
         state = state.dup
         [Ansi.line(Ansi.utf8(raw), state), state]
