@@ -57,6 +57,13 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("\e[32mgreen\nstill\e[0m")).to eq([[["green", [:green, nil, []]]], [["still", [:green, nil, []]]]])
   end
 
+  # ratatui drops the marks a span starts with: "cafe" showed for "café" with an SGR after its "e".
+  it "keeps the combining marks an SGR cuts from their letter in the letter's span, in its style" do
+    expect(spans("caf\e[31me\e[0ḿ au lait")).to eq([[["caf", nil], ["é", [:red, nil, []]], [" au lait", nil]]])
+    expect(spans("\e[31mo\e[1ṃ̂\e[0m")).to eq([[["ộ", [:red, nil, []]]]]) # two marks: no span is left of theirs
+    expect(spans("\e[31ḿx")).to eq([[["́x", [:red, nil, []]]]]) # no letter before it on the line
+  end
+
   # ratatui drops "\t" from cell content.
   it "expands tabs to the next 8-column stop by display width, across styled runs" do
     expect(spans("a\tb\n\t\tc")).to eq([[["a       b", nil]], [["                c", nil]]])

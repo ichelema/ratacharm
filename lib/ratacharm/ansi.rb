@@ -73,14 +73,26 @@ module Ratacharm
 
     def line(string, state)
       column = 0 if string.include?("\t")
-      spans = string.split(SGR_SPLIT).each_slice(2).flat_map do |chunk, sgr|
+      spans = []
+      string.split(SGR_SPLIT).each_slice(2) do |chunk, sgr|
         content = chunk.gsub(OTHER_ESCAPES, "").delete("\r")
         content, column = expand_tabs(content, column) if column
-        span = content.empty? ? [] : [RatatuiRuby::Text::Span.new(content: content, style: style_of(state))]
+        content = join_marks(spans, content) unless spans.empty?
+        spans << RatatuiRuby::Text::Span.new(content: content, style: style_of(state)) unless content.empty?
         apply(sgr[2..-2], state) if sgr
-        span
       end
       RatatuiRuby::Text::Line.new(spans: spans)
+    end
+
+    # The combining marks an SGR cuts from their letter ("e", SGR, U+0301) join
+    # it in the span before, in its style, as a terminal keeps them in the
+    # letter's cell: ratatui drops the marks a span starts with. Returns the
+    # content left for the new span.
+    def join_marks(spans, content)
+      marks = content[/\A\p{M}+/] or return content
+
+      spans[-1] = spans.last.with(content: spans.last.content + marks)
+      content[marks.length..]
     end
 
     # ratatui drops "\t": each one becomes spaces up to the next 8-column stop,
