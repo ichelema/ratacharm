@@ -24,7 +24,7 @@ module PaletteSpec
 
     def show
       @log ||= []
-      draw ShowView.new(log: @log.join(","), palette: (palette if palette_open?))
+      draw ShowView.new(log: @log.join(","), palette: (ratacharm_palette if palette_open?))
     end
 
     def mark_x = mark("x")
