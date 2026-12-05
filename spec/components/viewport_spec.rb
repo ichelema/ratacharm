@@ -459,6 +459,18 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(Ratacharm::Ansi).to have_received(:line).twice # once in each log
   end
 
+  # Ansi.line cut the grapheme at the SGR, and ratatui dropped the mark its span started with: "cafe".
+  it "keeps a combining mark an SGR cuts from its letter, a String or an Array" do
+    cut = "caf\e[31me\e[0ḿ au lait" # the reset comes between the e and its U+0301
+
+    [cut, [cut]].each do |content|
+      log = described_class.new(content: content)
+
+      expect(shown(log, width: 14, height: 1)).to eq(["café au lait"])
+      expect(cell(log, 3, 0, width: 14, height: 1)).to have_attributes(symbol: "é", fg: :red)
+    end
+  end
+
   it "measures only the new lines when a wrapped log grows" do
     log = described_class.new(content: numbered(50).join("\n"), wrap: true, follow: true)
     shown(log, width: 10, height: 5)
