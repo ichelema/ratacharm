@@ -80,3 +80,10 @@ nel progetto Linear Ratacharm.
     come String e come Array, fermerebbe chi estende i controlli `ascii_compatible?` di
     `viewport.rb:232` e `:240`. Le spec di TextInput e TextArea scrivono «è» in un valore
     ISO-8859-1, non Windows-1252: stesso percorso.
+20. **Due spec in più per il content Array del Viewport** (low). Ultima review della PR #37,
+    senza finding. Nessuna spec fissa una riga solo ASCII letta come byte con un escape, come
+    `["\e[31mred\e[0m".b, "\e[32mopen".b, "next".b]` (attesi «red» rosso, «open» e «next»
+    verdi): `Viewport#ansi` non la passa da `Ansi.utf8` (`viewport.rb:263`), perché una riga
+    ASCII si disegna uguale in ogni codifica. Nessuna spec mette uno Span senza stile sotto un
+    colore aperto: per la decisione 20 di [decisioni.md](decisioni.md) resta senza colore. I
+    due casi oggi passano, controllati con una prova diretta.

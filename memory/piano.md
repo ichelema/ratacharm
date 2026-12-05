@@ -27,7 +27,9 @@ stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il pr
 - F3 chiusa: ICH-333…ICH-343, PR #17…#22, #25 e #26. Le PR #23 e #24 hanno chiuso ICH-209 e
   ICH-589, fuori dalla revisione. La review della PR #26 ha aperto ICH-629, chiusa con la
   PR #27.
-- F4 in corso.
+- F4 chiusa: ICH-344…ICH-355, PR #28…#37. La PR #37 ha corretto anche, fuori dall'issue, il
+  grafema che un SGR taglia in `Ansi.line`.
+- F5 in corso.
 
 ## Le issue in Linear
 

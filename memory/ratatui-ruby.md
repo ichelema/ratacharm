@@ -95,8 +95,11 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   grafema che un SGR taglia, e usa i grafemi di Ruby (`each_grapheme_cluster`). Ruby 4.0.7
   (Unicode 17) e ratatui dividono allo stesso modo 16 casi di confine: segni combinanti,
   U+102B (cella sua), dakuten a mezza larghezza, congiunti devanagari, bandiere, sequenze ZWJ,
-  toni della pelle, jamo, U+0600 (PR #37, 2026-12-05). Se le due versioni Unicode divergono,
-  un grafema può finire nello span sbagliato. La larghezza non è additiva sui pezzi di un
+  toni della pelle, jamo, U+0600 (PR #37, 2026-12-05). ratatui_ruby 1.5.2 usa la crate
+  `unicode-segmentation` 1.12.0 (`Cargo.lock` della gem): se la sua versione Unicode e quella
+  di Ruby dividono un caso in modo diverso, un grafema può finire nello span sbagliato. Fa
+  danno solo il caso in cui ratatui unisce ciò che Ruby separa: lo span dopo l'SGR comincia
+  con un'estensione, e ratatui la perde. La larghezza non è additiva sui pezzi di un
   grafema (`✈` 1, U+FE0F 0, insieme 2): i tab si misurano dopo.
 
 ## Colori
