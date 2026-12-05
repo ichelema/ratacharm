@@ -519,6 +519,9 @@ RSpec.describe Ratacharm::ControllerHelpers do
           expect(controller.focus.current).to eq(names.first)
           controller.dispatch_key(key_event("tab"))
           expect(controller.focus.current).to eq(names[1])
+          frame = controller.dispatch(:show)
+          expect(frame).to render_text("*#{names[1]}", width: 30, height: names.size + 1)
+          expect(frame).not_to render_text("*#{names.first}", width: 30, height: names.size + 1)
         end
       end
     end
