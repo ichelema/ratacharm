@@ -300,7 +300,12 @@ keys. Size its pane with `select.height`, so clicks on the options reach it.
 ### App shell
 
 `Ratacharm::Shell` mirrors Charming's `Shell::Palette`: a `command` class DSL
-(inherited by subclasses), a `:palette` slot, and the theme picker.
+(inherited by subclasses), a `:ratacharm_palette` slot, and the theme picker.
+Slot names that start with `ratacharm_` are reserved for Shell and
+`ControllerHelpers`: a slot's reader is a private controller method, so it would
+hide theirs. A screen can declare its own `slot(:palette)`. The open palette
+is the focus scope `[:ratacharm_palette]` (`focus.current` is
+`:ratacharm_palette`), and `component_for(:ratacharm_palette)` returns it.
 
 ```ruby
 include Ratacharm::Shell

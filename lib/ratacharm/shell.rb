@@ -4,9 +4,9 @@ require "delegate"
 
 module Ratacharm
   # Opt-in app chrome, mirroring Charming's Shell::Palette for ratatui views:
-  # a `command` class DSL + a memoized :palette slot wired to it, and the theme
-  # picker (`open_theme_palette` lists the app's registered themes). Include in
-  # a base controller (with ControllerHelpers) and bind the openers:
+  # a `command` class DSL + a memoized :ratacharm_palette slot wired to it, and
+  # the theme picker (`open_theme_palette` lists the app's registered themes).
+  # Include in a base controller (with ControllerHelpers) and bind the openers:
   #
   #   include Ratacharm::Shell
   #   key "ctrl+p", :open_palette, scope: :global
@@ -25,27 +25,32 @@ module Ratacharm
   # no-op, closing pops only that scope, and screen_exited closes it: Charming
   # keeps focus scopes in the session, so one left behind would capture the
   # keys when the user comes back. Call super when you override screen_exited.
+  #
+  # A slot's reader is a private method of the controller, so a screen's slot
+  # hides a Shell method of the same name. The palette's slot and Shell's
+  # private helpers are named ratacharm_*: those names are reserved, while a
+  # screen can still declare its own slot(:palette).
   module Shell
     def self.included(base)
       base.extend(ClassMethods)
       base.prepend(DrawsPalette)
-      base.slot(:palette) { Components::Palette.new(commands: self.class.palette_commands) }
-      base.on_select(:palette, :run_palette_command)
-      base.on_cancel(:palette, :close_palette)
+      base.slot(:ratacharm_palette) { Components::Palette.new(commands: self.class.palette_commands) }
+      base.on_select(:ratacharm_palette, :run_palette_command)
+      base.on_cancel(:ratacharm_palette, :close_palette)
     end
 
-    # Prepended, so it wraps ControllerHelpers#compose whatever the include
-    # order: the palette goes over everything, the screen's layout included.
+    # Prepended, so it wraps ControllerHelpers#ratacharm_compose whatever the
+    # include order: the palette goes over everything, the screen's layout included.
     module DrawsPalette
       private
 
-      def compose(view)
+      def ratacharm_compose(view)
         body = super
         return body unless palette_open?
 
-        palette.focused = true
-        palette.app_theme = ratacharm_theme
-        PaletteOverlay.new(body, palette)
+        ratacharm_palette.focused = true
+        ratacharm_palette.app_theme = ratacharm_theme
+        PaletteOverlay.new(body, ratacharm_palette)
       end
     end
 
@@ -88,11 +93,11 @@ module Ratacharm
     end
 
     def palette_open?
-      focus.overlay? && focus.ring == [:palette]
+      focus.overlay? && focus.ring == [:ratacharm_palette]
     end
 
     def open_palette
-      open_palette_with(self.class.palette_commands, placeholder: "Search commands", height: 6)
+      ratacharm_open_palette_with(self.class.palette_commands, placeholder: "Search commands", height: 6)
     end
 
     # Charming's theme picker: one command per registered theme (:dracula_dark → "Dracula Dark").
@@ -100,17 +105,17 @@ module Ratacharm
       themes = application.class.themes.keys.map do |name|
         {label: name.to_s.tr("_", "-").split("-").map(&:capitalize).join(" "), value: -> { use_theme(name) }}
       end
-      open_palette_with(themes, placeholder: "Search themes", height: 10)
+      ratacharm_open_palette_with(themes, placeholder: "Search themes", height: 10)
     end
 
     def close_palette
-      close_palette_scope
+      ratacharm_close_palette_scope
       render_default_action
     end
 
     # The command's own response (navigate/show/quit) is the dispatch response.
     def run_palette_command(command)
-      close_palette_scope
+      ratacharm_close_palette_scope
       value = command[:value]
       value.respond_to?(:call) ? instance_exec(&value) : send(value)
     end
@@ -119,21 +124,21 @@ module Ratacharm
     # and the controller lives for the whole screen). Building it here would run
     # every slot factory on exit: one that raises breaks quit and navigation.
     def screen_exited
-      close_palette_scope if @focus
+      ratacharm_close_palette_scope if @focus
       super
     end
 
     private
 
-    def open_palette_with(commands, **options)
+    def ratacharm_open_palette_with(commands, **options)
       unless palette_open?
-        palette.reset(commands: commands, **options)
-        focus.push_scope([:palette], origin: :palette)
+        ratacharm_palette.reset(commands: commands, **options)
+        focus.push_scope([:ratacharm_palette], origin: :ratacharm_palette)
       end
       render_default_action
     end
 
-    def close_palette_scope
+    def ratacharm_close_palette_scope
       focus.pop_scope while palette_open?
     end
   end
