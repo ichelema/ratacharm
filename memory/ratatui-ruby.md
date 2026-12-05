@@ -90,6 +90,14 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   test di RatatuiRuby, `Backend#poll` chiama `poll_event(timeout:)` come prima.
 - crossterm 0.29 non scrive nessun colore se `NO_COLOR` non è vuoto. L'`Image` di Kitty
   codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`.
+- Uno span che comincia con un grafema a larghezza zero (U+0301, U+FE0F, U+FF9E) lo perde: il
+  grafema non ha una cella. `Ansi.line` rimette quindi intero, nello span dove comincia, ogni
+  grafema che un SGR taglia, e usa i grafemi di Ruby (`each_grapheme_cluster`). Ruby 4.0.7
+  (Unicode 17) e ratatui dividono allo stesso modo 16 casi di confine: segni combinanti,
+  U+102B (cella sua), dakuten a mezza larghezza, congiunti devanagari, bandiere, sequenze ZWJ,
+  toni della pelle, jamo, U+0600 (PR #37, 2026-12-05). Se le due versioni Unicode divergono,
+  un grafema può finire nello span sbagliato. La larghezza non è additiva sui pezzi di un
+  grafema (`✈` 1, U+FE0F 0, insieme 2): i tab si misurano dopo.
 
 ## Colori
 

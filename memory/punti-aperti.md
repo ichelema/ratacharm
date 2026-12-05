@@ -44,7 +44,10 @@ nel progetto Linear Ratacharm.
 10. **Performance su log enormi** (low). Lo scroll orizzontale del Viewport costa ~40 ms a tasto
     su 70k righe. `BarChart#bars` costruisce un `Bar` per ogni dato a ogni draw (R1 della review
     di ICH-316: 19 ms a frame con 16_390 barre, 310 ms con 200_000); basterebbe la finestra
-    visibile più il `max:` letto dai valori.
+    visibile più il `max:` letto dai valori. Un log con colori cerca in cache ogni riga
+    convertita a ogni aggiunta: su 70k righe ~200 ms come String, o come Array con un colore
+    lasciato aperto, e 67 ms come Array con il 10% di righe colorate; senza colori ~29 ms
+    (misura di ICH-355, 2026-12-05).
 11. **BarChart grezzo** (low). Un `RatatuiRuby::Widgets::BarChart` grezzo disegnato da una view,
     con migliaia di barre, va ancora in panic: la protezione andrebbe in `ClippedFrame#safe`.
 12. **Componente Ratacharm dentro un Block di RatatuiRuby** (low). Review di ICH-334: un
@@ -71,14 +74,9 @@ nel progetto Linear Ratacharm.
 18. **SGR dentro un payload DCS** (low). Seconda review della PR #30: `a\ePx\e[31mred\e\\b` dà
     `axredb` sia in `Ansi.strip` sia in `Ansi.text`, con `redb` in rosso. Il reviewer lo ha
     controllato con una prova diretta; nessun esempio di `ansi_spec` lo fissa.
-19. **SGR dentro un grafema decomposto** (low). Review della PR #31: `caf\e[31me\e[0m` seguito
-    da U+0301 mostra `cafe`; senza escape mostra `café`. `Ansi.line` divide il testo in span
-    sugli SGR, e lo span che comincia con il segno combinante lo perde. Vale per ogni
-    componente che usa `Ansi.text`: controllato su `Image` e `Paragraph` (2026-12-03). C'era
-    già prima della PR #31.
-20. **Spec Windows-1252 per Viewport e Markdown** (low). Review della PR #35: Viewport e
+19. **Spec Windows-1252 per Viewport e Markdown** (low). Review della PR #35: Viewport e
     Markdown disegnano testo ISO-8859-1, Windows-1252 e Shift_JIS (prova diretta), ma solo
     Markdown ha una spec, e solo Latin-1. Una spec con `"Caffè\n“q” –".encode("Windows-1252")`,
     come String e come Array, fermerebbe chi estende i controlli `ascii_compatible?` di
-    `viewport.rb:229` e `:235`. Le spec di TextInput e TextArea scrivono «è» in un valore
+    `viewport.rb:232` e `:240`. Le spec di TextInput e TextArea scrivono «è» in un valore
     ISO-8859-1, non Windows-1252: stesso percorso.

@@ -6,7 +6,8 @@ module Ratacharm
     # Array (one line per element: Strings, split at their own "\n", or styled
     # ratatui Text::Line / Text::Span) or a single Line or Span; an object that
     # responds to render (a Charming component or view) shows its render, as in
-    # Charming, anything else its to_s. ANSI colors in a String show as colors.
+    # Charming, anything else its to_s. ANSI colors in a String show as colors,
+    # also in the Strings of an Array: a color left open goes on in the next ones.
     # Strings read as UTF-8 (U+FFFD for stray bytes), tabs expand to 8-column
     # stops. content= refreshes it and keeps the scroll position, clamped:
     # reset it with scroll_to(0) when the document changes.
@@ -218,33 +219,48 @@ module Ratacharm
         return @lines if @lines && source == @source
 
         @source = source.dup
+        known, @ansi = @ansi, nil # a content without ANSI keeps no converted line of the one before
         @lines = case source
         when Array
           @source.map! { |line| line.is_a?(String) ? line.dup : line }
-          @source.flat_map do |line|
+          escapes = false
+          raws = @source.flat_map do |line|
             next [line] unless line.is_a?(String)
 
             # include? raises on UTF-16, so it is transcoded here; byte reads are left to
             # shown, which reads only the visible lines (a long log's appends stay fast).
             line = Ansi.utf8(line) unless line.encoding.ascii_compatible?
+            escapes ||= line.include?("\e")
             line.include?("\n") ? line.lines(chomp: true) : [line]
           end
+          escapes ? ansi(raws, known, all: false) : raws
         when *STYLED then [source]
         else
           text = source.to_s
           text = Ansi.utf8(text) unless text.encoding.ascii_compatible? # include? raises on UTF-16
-          text.include?("\e") ? ansi(Ansi.utf8(text)) : text.lines(chomp: true)
+          raws = text.lines(chomp: true)
+          text.include?("\e") ? ansi(raws, known) : raws
         end
       end
 
       # Styled Lines of ANSI text. SGR state carries across lines, like a
       # terminal: each line converts once per incoming state, so a growing log
-      # converts only its new lines.
-      def ansi(text)
-        known = @ansi || {}
+      # converts only its new lines. The lines of an Array (all: false) convert
+      # only where they must, a String with an escape or under a color left
+      # open: the other Strings stay Strings, read by shown when in view, and
+      # Lines, Spans and other objects stay as they are, the state past them.
+      def ansi(raws, known, all: true)
+        known ||= {}
         @ansi = {}
-        state = Ansi.blank_state
-        text.lines(chomp: true).map do |raw|
+        blank = state = Ansi.blank_state
+        raws.map do |raw|
+          convert = all || (raw.is_a?(String) && (state != blank || raw.include?("\e")))
+          next raw unless convert
+
+          # Read as UTF-8 first: Ansi.line's split raises on stray bytes, and the same
+          # bytes in another encoding (a log read again as bytes) find their line.
+          # ASCII lines stay as they are: they are equal, and draw, in any encoding.
+          raw = Ansi.utf8(raw) unless raw.ascii_only?
           key = [raw, state]
           line, state = @ansi[key] ||= known[key] || ansi_line(raw, state)
           line
