@@ -460,14 +460,23 @@ RSpec.describe Ratacharm::Components::Viewport do
   end
 
   # Ansi.line cut the grapheme at the SGR, and ratatui dropped the mark its span started with: "cafe".
-  it "keeps a combining mark an SGR cuts from its letter, a String or an Array" do
-    cut = "caf\e[31me\e[0ḿ au lait" # the reset comes between the e and its U+0301
+  it "keeps a grapheme an SGR cuts whole in its first style, a String or an Array, and the next tab stop with it" do
+    lines = [
+      "caf\e[31me\e[0ḿ au lait", # the reset comes between the e and its U+0301
+      "\e[31mｶ\e[0mﾞ!", # a halfwidth dakuten
+      "\e[31mက\e[34mါ\e[0m!", # U+102B has a cell of its own: it stays blue
+      "A\e[31m✈\e[0m️\tX" # with its U+FE0F the airplane is two columns wide
+    ]
 
-    [cut, [cut]].each do |content|
+    [lines.join("\n"), lines].each do |content|
       log = described_class.new(content: content)
+      seen = ->(x, y) { cell(log, x, y, width: 9, height: 4).then { |at| [at.symbol, at.fg] } }
 
-      expect(shown(log, width: 14, height: 1)).to eq(["café au lait"])
-      expect(cell(log, 3, 0, width: 14, height: 1)).to have_attributes(symbol: "é", fg: :red)
+      expect(shown(log, width: 14, height: 4).first).to eq("café au lait")
+      expect(seen[3, 0]).to eq(["é", :red])
+      expect(seen[0, 1]).to eq(["ｶﾞ", :red])
+      expect([seen[0, 2], seen[1, 2]]).to eq([["က", :red], ["ါ", :blue]])
+      expect([seen[1, 3], seen[8, 3]]).to eq([["✈️", :red], ["X", nil]]) # X is in view in a pane 9 columns wide
     end
   end
 
