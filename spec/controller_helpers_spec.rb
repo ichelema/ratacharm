@@ -199,16 +199,20 @@ module ControllerHelpersSpec
     def content_area(area) = Rect.new(x: area.x, y: area.y + 1, width: area.width, height: area.height - 1)
   end
 
-  # A screen whose slots carry the old helper names, under a base controller
-  # with the mixins (and Shell, as the generated ApplicationController).
-  def self.old_names_controller(shell:)
-    base = Class.new(Charming::Controller) do
+  # A base controller with the mixins (and Shell, as the generated
+  # ApplicationController): screens subclass it and declare their slots.
+  def self.base_controller(shell:, layout: nil)
+    Class.new(Charming::Controller) do
       include Ratacharm::ControllerHelpers
       include Ratacharm::Shell if shell
 
-      layout HeaderLayout
+      layout(layout) if layout
     end
-    Class.new(base) do
+  end
+
+  # A screen whose slots carry the old helper names, under a layout.
+  def self.old_names_controller(shell:)
+    Class.new(base_controller(shell: shell, layout: HeaderLayout)) do
       OLD_HELPER_NAMES.each { |name| slot(name) { Tag.new(text: name.to_s) } }
 
       def show = draw(TagsView.new(tags: OLD_HELPER_NAMES.to_h { |name| [name, component_for(name)] }))
@@ -491,11 +495,7 @@ RSpec.describe Ratacharm::ControllerHelpers do
     [false, true].each do |shell|
       context(shell ? "with Shell" : "without Shell") do
         it "draws a screen with a slot(:compose)" do
-          base = Class.new(Charming::Controller) do
-            include Ratacharm::ControllerHelpers
-            include Ratacharm::Shell if shell
-          end
-          controller_class = Class.new(base) do
+          controller_class = Class.new(ControllerHelpersSpec.base_controller(shell: shell)) do
             slot(:compose) { Ratacharm::Components::TextArea.new(value: "Dear Ann") }
 
             def show = draw(ControllerHelpersSpec::ComposeView.new(compose: compose))
