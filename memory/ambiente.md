@@ -30,11 +30,6 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `lib/charming/welcome/show_view.rb` (2026-11-17). Per la suite con il fork da un worktree
   usa un `Gemfile` temporaneo fuori dal repo, con `gemspec path: "<worktree>"` e
   `gem "charming", path: "<fork>"`, passato con `BUNDLE_GEMFILE` (ICH-325, 2026-11-20).
-- Senza `Gemfile.lock` il plugin `ruby-lsp` di Claude Code non parte: `ruby-lsp` 0.26.11 esce
-  con codice 78 ("Project contains a Gemfile, but no Gemfile.lock"), e un worktree nuovo non
-  ha il lock. Sul clone Linux l'hook locale `.git/hooks/post-checkout`, non versionato, esegue
-  `bundle install --local` quando il lock manca; git lo esegue anche dopo `git worktree add`.
-  Su Windows l'hook non c'è (2026-12-01).
 - Una sessione entrata in un worktree con `EnterWorktree` è isolata lì: rifiuta
   `git worktree add` verso un altro path di `.claude/worktrees/`, i comandi git composti e le
   funzioni di shell, e i subagenti che lancia ereditano l'isolamento (ogni loro Bash in un
@@ -48,8 +43,6 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come ultimo
   argomento di `review.md` (`<issue> <path>`). Nel prompt non scrivere «sei in sola
   lettura» senza dire che vale solo per il worktree di implementazione (PR #33, 2026-12-03).
-- Prima di `git worktree remove` ferma il `ruby-lsp` figlio della sessione che ha il worktree
-  come directory corrente (`/proc/*/cwd`): `ExitWorktree` non lo chiude (2026-12-01).
 - Sul clone Linux l'hook Blast Radius mette in coda ogni comando con un `rm -rf` fuori da
   `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. La pulizia
   di `.review-tmp` nel worktree di review resta quindi in attesa; `git worktree remove` da solo
