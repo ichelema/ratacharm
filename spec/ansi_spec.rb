@@ -57,6 +57,31 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("\e[32mgreen\nstill\e[0m")).to eq([[["green", [:green, nil, []]]], [["still", [:green, nil, []]]]])
   end
 
+  # ratatui drops what a span starts with when it has no width: "cafe" showed for "café" with an SGR after its "e".
+  it "keeps a grapheme an SGR cuts whole, in the span it starts in and in its style" do
+    red = [:red, nil, []]
+
+    expect(spans("caf\e[31me\e[0ḿ au lait")).to eq([[["caf", nil], ["é", red], [" au lait", nil]]])
+    expect(spans("\e[31mo\e[1m̂\e[4ṃ\e[0mx")).to eq([[["ộ", red], ["x", nil]]]) # cut twice: no span is left of the marks
+    expect(spans("\e[31mｶ\e[0mﾞ!")).to eq([[["ｶﾞ", red], ["!", nil]]]) # a halfwidth dakuten is a letter (Lm), not a mark
+    expect(spans("\e[31m؀\e[0m1 x")).to eq([[["؀1", red], [" x", nil]]]) # an ASCII digit after an Arabic number sign
+    expect(spans("\e[31ḿx")).to eq([[["́x", red]]]) # no letter before it on the line
+  end
+
+  # A mark is not always part of the letter before it: U+102B has a cell of its own, and so has a third regional indicator.
+  it "leaves a grapheme that starts after an SGR in its own style" do
+    red, blue = [:red, nil, []], [:blue, nil, []]
+
+    expect(spans("\e[31mက\e[34mါ\e[0m!")).to eq([[["က", red], ["ါ", blue], ["!", nil]]])
+    expect(spans("\e[31m\u{1F1EE}\e[0m\u{1F1F9}\e[34m\u{1F1EB}")).to eq([[["\u{1F1EE}\u{1F1F9}", red], ["\u{1F1EB}", blue]]])
+  end
+
+  # The tab was measured on the cut pieces: U+2708 is one column wide, and two with its U+FE0F.
+  it "puts the tab stop after a grapheme an SGR cuts at its whole width" do
+    expect(spans("A\e[31m✈\e[0m️\tX")).to eq([[["A", nil], ["✈️", [:red, nil, []]], ["     X", nil]]])
+    expect(spans("A\e[31m✈\e[0m️\e[1m\tX")).to eq([[["A", nil], ["✈️", [:red, nil, []]], ["     X", [nil, nil, [:bold]]]]])
+  end
+
   # ratatui drops "\t" from cell content.
   it "expands tabs to the next 8-column stop by display width, across styled runs" do
     expect(spans("a\tb\n\t\tc")).to eq([[["a       b", nil]], [["                c", nil]]])

@@ -6,6 +6,7 @@ RSpec.describe Ratacharm::Components::Viewport do
   let(:result) { Charming::Components::Result }
   let(:nord) { Charming::UI::Theme.load_builtin("nord") }
   let(:viewport) { described_class.new(content: numbered(30).join("\n")) }
+  let(:red) { RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: RatatuiRuby::Style::Style.new(fg: :red))]) }
 
   def key(name) = Charming::Events::KeyEvent.new(key: name)
 
@@ -113,7 +114,6 @@ RSpec.describe Ratacharm::Components::Viewport do
   end
 
   it "shows Array content one line per element: Strings, styled Lines and Spans, anything else as to_s" do
-    red = RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "err", style: RatatuiRuby::Style::Style.new(fg: :red))])
     array = described_class.new(content: ["a", red, RatatuiRuby::Text::Span.new(content: "span"), 42])
 
     expect(shown(array)).to eq(%w[a err span 42])
@@ -364,6 +364,132 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_31)
     log.content = "\e[4;58;5;35mx\ny"
     expect(cell(log, 0, 1, height: 2).underline_color).to eq(:indexed_35)
+  end
+
+  # Unlike an Array, a String with an escape converts all its lines: left a String,
+  # the plain line would count its "\r" as a column and wrap one glyph early.
+  it "converts every line of a String with an escape, the plain ones too" do
+    log = described_class.new(content: "\e[31mx\e[0m\nab\rcd\nend", wrap: true)
+
+    expect(shown(log, width: 4, height: 4)).to eq(["x", "abcd", "end", ""])
+  end
+
+  # The Strings of an Array were only split at "\n": ratatui dropped the ESC and showed "[31mred[0m line".
+  it "shows the ANSI colors of the Strings of an Array, as a String content does" do
+    log = described_class.new(content: ["\e[31mred\e[0m line", "plain"])
+
+    expect(shown(log, height: 2)).to eq(["red line", "plain"])
+    expect([cell(log, 0, 0, height: 2).fg, cell(log, 4, 0, height: 2).fg, cell(log, 0, 1, height: 2).fg]).to eq([:red, nil, nil])
+  end
+
+  it "carries a color left open to the next Strings of an Array, past the elements that are not Strings" do
+    carried = described_class.new(content: ["\e[32mok", "still\e[0m", "plain"])
+    expect(shown(carried, height: 3)).to eq(%w[ok still plain])
+    expect((0..2).map { |y| cell(carried, 0, y, height: 3).fg }).to eq([:green, :green, nil])
+
+    span = RatatuiRuby::Text::Span.new(content: "span", style: RatatuiRuby::Style::Style.new(fg: :blue))
+    mixed = described_class.new(content: ["\e[32mok", "mid", red, span, 42, "", "end\e[0m", "plain"])
+    expect(shown(mixed, height: 8)).to eq(["ok", "mid", "err", "span", "42", "", "end", "plain"])
+    # A String without an escape takes the open color; the Line and the Span keep their own, the number takes none.
+    expect((0..7).map { |y| cell(mixed, 0, y, height: 8).fg }).to eq([:green, :green, :red, :blue, nil, nil, :green, nil])
+  end
+
+  # The state left open is not only a foreground: each of the others carries alone, too.
+  it "carries a background, a modifier or an underline color left open alone to the next String of an Array" do
+    seen = lambda do |sgr|
+      log = described_class.new(content: ["\e[#{sgr}mopen", "next", "\e[0mplain"])
+      (1..2).map { |y| cell(log, 0, y, height: 3).then { |at| [at.bg, at.modifiers, at.underline_color] } }
+    end
+
+    expect(seen["44"]).to eq([[:blue, [], nil], [nil, [], nil]])
+    expect(seen["1"]).to eq([[nil, [:bold], nil], [nil, [], nil]])
+    expect(seen["58;5;31"]).to eq([[nil, [], :indexed_31], [nil, [], nil]])
+  end
+
+  it "converts Array Strings with newlines of their own and byte reads with escapes" do
+    log = described_class.new(content: [
+      "\e[32mok\e[0m\n\e[33mwarn",
+      "caf\xC3\xA9\e[0m \e[31mx\e[0m".b, # File.binread
+      "caf\xC3\xA9 \e[31mx\e[0m".dup.force_encoding(Encoding::US_ASCII), # File.read in a C locale
+      "ab\xFF\e[34my\e[0m", # a stray byte: Ansi.line's split raises on it
+      "\e[1mbold\e[0m".encode("UTF-16LE")
+    ])
+
+    expect(shown(log, height: 6)).to eq(["ok", "warn", "café x", "café x", "ab\u{FFFD}y", "bold"])
+    expect([[0, 0], [0, 1], [0, 2], [5, 2], [5, 3], [3, 4]].map { |x, y| cell(log, x, y, height: 6).fg })
+      .to eq(%i[green yellow yellow red red blue])
+    expect(cell(log, 0, 5, height: 6).modifiers).to include(:bold)
+  end
+
+  it "converts only the Array Strings with an escape or under an open color, once: a growing log converts only its new colored line" do
+    log = ["plain", "\e[31ma", "b\e[0m"]
+    viewport = described_class.new(content: log)
+    allow(Ratacharm::Ansi).to receive(:line).and_call_original
+
+    log << "more"
+    viewport.content = log
+    expect(shown(viewport, height: 5)).to eq(["plain", "a", "b", "more", ""])
+    expect(cell(viewport, 0, 2, height: 5).fg).to eq(:red)
+    expect(Ratacharm::Ansi).not_to have_received(:line) # a and b come from the cache, more stays a String
+    log << "\e[32mc\e[0m"
+    viewport.content = log
+    expect(shown(viewport, height: 5)).to eq(%w[plain a b more c])
+    expect(cell(viewport, 0, 4, height: 5).fg).to eq(:green)
+    expect(Ratacharm::Ansi).to have_received(:line).once
+  end
+
+  # The cache key held the line as given: the same bytes read again as BINARY converted a second time.
+  it "finds a converted line again when the log comes in another encoding, a String or an Array: only the new line converts" do
+    text = "\e[31mcafé\e[0m"
+    string = described_class.new(content: text)
+    array = described_class.new(content: [text])
+    allow(Ratacharm::Ansi).to receive(:line).and_call_original
+
+    string.content = "#{text}\n".b + "\e[32mnew\e[0m" # File.binread after File.read
+    array.content = [text.b, "\e[32mnew\e[0m"]
+    [string, array].each do |log|
+      expect(shown(log, height: 2)).to eq(%w[café new])
+      expect([cell(log, 0, 0, height: 2).fg, cell(log, 0, 1, height: 2).fg]).to eq(%i[red green])
+    end
+    expect(Ratacharm::Ansi).to have_received(:line).twice # new, once in each log
+  end
+
+  # A content without ANSI skipped the cache, which went on holding every line of the log before it.
+  it "keeps no converted line of a log once the content has no ANSI, a String or an Array: they convert again" do
+    colored = "\e[31ma\e[0m"
+    string = described_class.new(content: colored)
+    array = described_class.new(content: [colored])
+    allow(Ratacharm::Ansi).to receive(:line).and_call_original
+
+    string.content = "cleared"
+    array.content = [] # the log is emptied
+    expect(shown(string, height: 1)).to eq(["cleared"])
+    expect(Ratacharm::Ansi).not_to have_received(:line)
+    string.content = colored
+    array.content = [colored]
+    expect([string, array].map { |log| cell(log, 0, 0, height: 1).fg }).to eq(%i[red red])
+    expect(Ratacharm::Ansi).to have_received(:line).twice # once in each log
+  end
+
+  # Ansi.line cut the grapheme at the SGR, and ratatui dropped the mark its span started with: "cafe".
+  it "keeps a grapheme an SGR cuts whole in its first style, a String or an Array, and the next tab stop with it" do
+    lines = [
+      "caf\e[31me\e[0ḿ au lait", # the reset comes between the e and its U+0301
+      "\e[31mｶ\e[0mﾞ!", # a halfwidth dakuten
+      "\e[31mက\e[34mါ\e[0m!", # U+102B has a cell of its own: it stays blue
+      "A\e[31m✈\e[0m️\tX" # with its U+FE0F the airplane is two columns wide
+    ]
+
+    [lines.join("\n"), lines].each do |content|
+      log = described_class.new(content: content)
+      seen = ->(x, y) { cell(log, x, y, width: 9, height: 4).then { |at| [at.symbol, at.fg] } }
+
+      expect(shown(log, width: 14, height: 4).first).to eq("café au lait")
+      expect(seen[3, 0]).to eq(["é", :red])
+      expect(seen[0, 1]).to eq(["ｶﾞ", :red])
+      expect([seen[0, 2], seen[1, 2]]).to eq([["က", :red], ["ါ", :blue]])
+      expect([seen[1, 3], seen[8, 3]]).to eq([["✈️", :red], ["X", nil]]) # X is in view in a pane 9 columns wide
+    end
   end
 
   it "measures only the new lines when a wrapped log grows" do
