@@ -426,6 +426,22 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(Ratacharm::Ansi).to have_received(:line).once
   end
 
+  # The cache key held the line as given: the same bytes read again as BINARY converted a second time.
+  it "finds a converted line again when the log comes in another encoding, a String or an Array: only the new line converts" do
+    text = "\e[31mcafé\e[0m"
+    string = described_class.new(content: text)
+    array = described_class.new(content: [text])
+    allow(Ratacharm::Ansi).to receive(:line).and_call_original
+
+    string.content = "#{text}\n".b + "\e[32mnew\e[0m" # File.binread after File.read
+    array.content = [text.b, "\e[32mnew\e[0m"]
+    [string, array].each do |log|
+      expect(shown(log, height: 2)).to eq(%w[café new])
+      expect([cell(log, 0, 0, height: 2).fg, cell(log, 0, 1, height: 2).fg]).to eq(%i[red green])
+    end
+    expect(Ratacharm::Ansi).to have_received(:line).twice # new, once in each log
+  end
+
   it "measures only the new lines when a wrapped log grows" do
     log = described_class.new(content: numbered(50).join("\n"), wrap: true, follow: true)
     shown(log, width: 10, height: 5)

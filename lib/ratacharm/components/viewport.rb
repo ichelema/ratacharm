@@ -256,6 +256,9 @@ module Ratacharm
           convert = all || (raw.is_a?(String) && (state != blank || raw.include?("\e")))
           next raw unless convert
 
+          # The key is the line read as UTF-8: the same bytes in another encoding (a log
+          # read again as bytes) find their line. ASCII lines are equal in any encoding.
+          raw = Ansi.utf8(raw) unless raw.ascii_only?
           key = [raw, state]
           line, state = @ansi[key] ||= known[key] || ansi_line(raw, state)
           line
