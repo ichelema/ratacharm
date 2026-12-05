@@ -73,26 +73,40 @@ module Ratacharm
 
     def line(string, state)
       column = 0 if string.include?("\t")
-      spans = []
-      string.split(SGR_SPLIT).each_slice(2) do |chunk, sgr|
-        content = chunk.gsub(OTHER_ESCAPES, "").delete("\r")
+      pieces = string.split(SGR_SPLIT).each_slice(2).map { |chunk, sgr| [chunk.gsub(OTHER_ESCAPES, "").delete("\r"), sgr] }
+      whole_graphemes(pieces) unless string.ascii_only?
+      spans = pieces.filter_map do |content, sgr|
         content, column = expand_tabs(content, column) if column
-        content = join_marks(spans, content) unless spans.empty?
-        spans << RatatuiRuby::Text::Span.new(content: content, style: style_of(state)) unless content.empty?
+        span = RatatuiRuby::Text::Span.new(content: content, style: style_of(state)) unless content.empty?
         apply(sgr[2..-2], state) if sgr
+        span
       end
       RatatuiRuby::Text::Line.new(spans: spans)
     end
 
-    # The combining marks an SGR cuts from their letter ("e", SGR, U+0301) join
-    # it in the span before, in its style, as a terminal keeps them in the
-    # letter's cell: ratatui drops the marks a span starts with. Returns the
-    # content left for the new span.
-    def join_marks(spans, content)
-      marks = content[/\A\p{M}+/] or return content
+    # A grapheme an SGR cuts ("e", SGR, U+0301) goes whole to the piece it starts
+    # in, so it takes the style it starts with, as a terminal keeps a mark in the
+    # cell of its letter: ratatui drops what a span starts with when it has no
+    # width, and a tab stop needs the width of the whole grapheme. The graphemes
+    # are those of the line's whole text: where one ends depends on what comes
+    # before it (a third regional indicator starts a new flag). Offsets in bytes.
+    def whole_graphemes(pieces)
+      text = pieces.map(&:first).join
+      starts = pieces.each_with_object([0]) { |(content, _), all| all << all.last + content.bytesize }
+      # Two ASCII characters never share a grapheme: most lines stop here.
+      return if starts[1...-1].all? { |at| at.zero? || at == text.bytesize || (text.getbyte(at - 1) < 128 && text.getbyte(at) < 128) }
 
-      spans[-1] = spans.last.with(content: spans.last.content + marks)
-      content[marks.length..]
+      from = 0
+      index = 1
+      text.each_grapheme_cluster do |grapheme|
+        to = from + grapheme.bytesize
+        while starts[index] < to # the last start is the end of the text: never moved
+          starts[index] = to if starts[index] > from
+          index += 1
+        end
+        from = to
+      end
+      pieces.each_with_index { |piece, i| piece[0] = text.byteslice(starts[i]...starts[i + 1]) }
     end
 
     # ratatui drops "\t": each one becomes spaces up to the next 8-column stop,
