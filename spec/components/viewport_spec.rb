@@ -442,6 +442,23 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(Ratacharm::Ansi).to have_received(:line).twice # new, once in each log
   end
 
+  # A content without ANSI skipped the cache, which went on holding every line of the log before it.
+  it "keeps no converted line of a log once the content has no ANSI, a String or an Array: they convert again" do
+    colored = "\e[31ma\e[0m"
+    string = described_class.new(content: colored)
+    array = described_class.new(content: [colored])
+    allow(Ratacharm::Ansi).to receive(:line).and_call_original
+
+    string.content = "cleared"
+    array.content = [] # the log is emptied
+    expect(shown(string, height: 1)).to eq(["cleared"])
+    expect(Ratacharm::Ansi).not_to have_received(:line)
+    string.content = colored
+    array.content = [colored]
+    expect([string, array].map { |log| cell(log, 0, 0, height: 1).fg }).to eq(%i[red red])
+    expect(Ratacharm::Ansi).to have_received(:line).twice # once in each log
+  end
+
   it "measures only the new lines when a wrapped log grows" do
     log = described_class.new(content: numbered(50).join("\n"), wrap: true, follow: true)
     shown(log, width: 10, height: 5)
