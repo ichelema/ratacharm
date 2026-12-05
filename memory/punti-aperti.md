@@ -44,7 +44,10 @@ nel progetto Linear Ratacharm.
 10. **Performance su log enormi** (low). Lo scroll orizzontale del Viewport costa ~40 ms a tasto
     su 70k righe. `BarChart#bars` costruisce un `Bar` per ogni dato a ogni draw (R1 della review
     di ICH-316: 19 ms a frame con 16_390 barre, 310 ms con 200_000); basterebbe la finestra
-    visibile più il `max:` letto dai valori.
+    visibile più il `max:` letto dai valori. Un log con colori cerca in cache ogni riga
+    convertita a ogni aggiunta: su 70k righe ~200 ms come String, o come Array con un colore
+    lasciato aperto, e 67 ms come Array con il 10% di righe colorate; senza colori ~29 ms
+    (misura di ICH-355, 2026-12-05).
 11. **BarChart grezzo** (low). Un `RatatuiRuby::Widgets::BarChart` grezzo disegnato da una view,
     con migliaia di barre, va ancora in panic: la protezione andrebbe in `ClippedFrame#safe`.
 12. **Componente Ratacharm dentro un Block di RatatuiRuby** (low). Review di ICH-334: un

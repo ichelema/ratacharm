@@ -125,3 +125,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     `Form` dicono di usare `scrub` prima. Solo `required` legge la copia `Ansi.utf8`.
     Scartato: passare al validatore la copia `Ansi.utf8`, che valida un valore diverso da
     quello inviato.
+20. **2026-12-05 — Viewport: colore aperto ed elementi dell'Array che non sono String** (scelta
+    dell'utente, ICH-355). In un content Array un colore lasciato aperto passa alle String
+    successive. Una `Text::Line` o uno `Text::Span` in mezzo non lo chiude e resta com'è. Un
+    altro oggetto (per esempio `42`) resta come prima: mostra il suo `to_s`, non prende il
+    colore aperto e non lo cambia. L'issue non lo diceva. Il commento con questa decisione non
+    è su Linear: i permessi della sessione hanno rifiutato la scrittura.
