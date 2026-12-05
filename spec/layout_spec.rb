@@ -3,21 +3,7 @@
 require "spec_helper"
 
 module LayoutSpec
-  # One row: its text, starred while focused; records the clicks it gets.
-  class Tag < Ratacharm::Component
-    def height = 1
-
-    def clicks = (@clicks ||= [])
-
-    def draw(frame, area)
-      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{"*" if focused}#{text}"), area)
-    end
-
-    def handle_mouse(event)
-      clicks << [event.x, event.y]
-      nil
-    end
-  end
+  Tag = SpecSupport::Tag
 
   # A 6-column sidebar slot on the left, the screen's view beside it.
   class AppLayout < Ratacharm::Layout

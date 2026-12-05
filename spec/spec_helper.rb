@@ -3,6 +3,7 @@
 require_relative "support/coverage"
 require "ratacharm"
 require "ratacharm/test_helper"
+require_relative "support/tag"
 
 # Charming picks its color depth from NO_COLOR/COLORTERM/TERM: pin truecolor so
 # theme colors compare as "#rrggbb" on every terminal and in CI.
