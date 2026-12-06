@@ -129,8 +129,11 @@ above). `theme_style(:muted)` returns the app theme's style for a token, or nil
 without a theme. `assigns`, `call`, `draw`, `panes` and Ruby's own methods of
 every object (`hash`, `method`, `display`, …) cannot be assign names: `new`
 raises ArgumentError. Methods a library adds to every object (ActiveSupport's
-`presence` and `try` in a `--database` app) can: the view reads the assign over
-them, and called with arguments they keep working.
+`presence` and `try` in a `--database` app) can, and so can the private ones
+(Kernel's `select`, a top-level `def`): the view reads the assign over them,
+and called with arguments, keywords or a block they keep working. A method of
+the view's own class, or of a module it includes, stays the view's: an assign
+of the same name does not replace it.
 
 `ControllerHelpers#draw` responds with the view itself. Do not pass Ratacharm
 views to Charming's `render`: `render` turns every body into a String.
