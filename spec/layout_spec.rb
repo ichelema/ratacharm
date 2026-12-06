@@ -312,9 +312,9 @@ RSpec.describe Ratacharm::Layout do
   # The probe's reader is the view's: called with arguments the name reaches
   # the method it hides, which raised ArgumentError.
   it "lets the layout call the method a slot hides with arguments" do
-    Object.define_method(:presence) { |rows = nil, **options| rows || options[:rows] || self }
+    Object.define_method(:presence) { |rows = nil, **options, &block| block&.call || rows || options[:rows] || self }
     picker = picker_named(:presence) do
-      def content_area(area) = area.with(y: area.y + presence(1), height: area.height - presence(rows: 1))
+      def content_area(area) = area.with(y: area.y + presence(1), height: area.height - presence(rows: 1) - presence { 0 })
     end
 
     expect(picker_rows(picker)).to eq(%w[*pick main])
