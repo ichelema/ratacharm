@@ -25,7 +25,7 @@ module Ratacharm
         method = self.name.snake_name.to_sym
         accessor = :"#{method}_state"
         view_methods = Ratacharm::View::RESERVED + Ratacharm::View.instance_methods(false) + Ratacharm::View.private_instance_methods(false)
-        unread_private = Object.private_method_defined?(method) && !Ratacharm::View.kernel_private?(method)
+        unread_private = Object.private_method_defined?(method) && !Ratacharm::View.object_private?(method)
         reason =
           if view_methods.include?(method) then "a Ratacharm::View method"
           elsif Ratacharm::View.ruby_method?(method) || unread_private then "#{Object.instance_method(method).owner}##{method}, a method of every Ruby object"

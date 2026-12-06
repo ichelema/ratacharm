@@ -30,11 +30,24 @@ module Ratacharm
       [Kernel, BasicObject].include?(method.owner) && (file.nil? || file.start_with?("<internal:"))
     end
 
-    # A private method of Kernel the view reads an assign over (select, test),
-    # initialize_copy and the like aside. Other private methods every object
-    # has (singleton_method_added) win over the assign.
-    def self.kernel_private?(name)
-      name.match?(/\A[a-z_]\w*\z/) && Kernel.private_method_defined?(name) && !name.start_with?("initialize")
+    # A private method of every object the view reads an assign over: Kernel's
+    # (select, test) and Object's, as a top-level def is. The hooks Ruby calls
+    # itself win over the assign: BasicObject's (singleton_method_added),
+    # initialize_copy and the like, respond_to_missing?.
+    def self.object_private?(name)
+      name.match?(/\A(?![[:upper:]\p{Lt}])[[:alpha:]_][[:word:]]*\z/) && Object.private_method_defined?(name) && !name.start_with?("initialize") &&
+        Object.instance_method(name).owner != BasicObject
+    end
+
+    # True when a view of *view_class* reads an assign named *name* over the
+    # method every object has: a private one above, or a public one a library
+    # adds. A method of the class itself, or of a module it includes, stays the
+    # view's; one the class undefines leaves the assign to method_missing.
+    def self.reads_over_object?(view_class, name)
+      return false unless view_class.method_defined?(name) || view_class.private_method_defined?(name)
+
+      every_object = object_private?(name) || (Object.public_method_defined?(name) && !ruby_method?(name))
+      every_object && Object.ancestors.include?(view_class.instance_method(name).owner)
     end
 
     def initialize(**assigns)
@@ -75,14 +88,17 @@ module Ratacharm
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), frame.area) if style
     end
 
-    # Kernel's private methods (select, format, test, system...) and the public
-    # ones a library adds to every object (ActiveSupport's presence, try) win
-    # over method_missing, so such an assign read as the method. Called
-    # without arguments the name now reads the assign; with them, the method.
+    # The private methods of every object (Kernel's select, format, test; a
+    # top-level def) and the public ones a library adds (ActiveSupport's
+    # presence, try) win over method_missing, so such an assign read as the
+    # method. Called without arguments the name now reads the assign; with
+    # them, the method.
     def read_over_object(name)
-      return unless View.kernel_private?(name) || Object.public_method_defined?(name) # Ruby's own public ones are reserved
+      return unless View.reads_over_object?(self.class, name)
 
-      define_singleton_method(name) { |*args, &block| (args.empty? && block.nil?) ? @assigns[name] : super(*args, &block) }
+      define_singleton_method(name) do |*args, **kwargs, &block|
+        (args.empty? && kwargs.empty? && block.nil?) ? @assigns[name] : super(*args, **kwargs, &block)
+      end
     end
 
     def respond_to_missing?(name, include_private = false)
