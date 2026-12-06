@@ -44,7 +44,7 @@ module Ratacharm
     # adds. A method of the class itself, or of a module it includes, stays the view's.
     def self.reads_over_object?(view_class, name)
       every_object = object_private?(name) || (Object.public_method_defined?(name) && !ruby_method?(name))
-      every_object && !(view_class.ancestors - Object.ancestors).include?(view_class.instance_method(name).owner)
+      every_object && Object.ancestors.include?(view_class.instance_method(name).owner)
     end
 
     def initialize(**assigns)
