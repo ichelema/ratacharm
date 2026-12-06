@@ -35,7 +35,7 @@ module Ratacharm
     # itself win over the assign: BasicObject's (singleton_method_added),
     # initialize_copy and the like, respond_to_missing?.
     def self.object_private?(name)
-      name.match?(/\A[[:lower:]_][[:word:]]*\z/) && Object.private_method_defined?(name) && !name.start_with?("initialize") &&
+      name.match?(/\A(?![[:upper:]\p{Lt}])[[:alpha:]_][[:word:]]*\z/) && Object.private_method_defined?(name) && !name.start_with?("initialize") &&
         Object.instance_method(name).owner != BasicObject
     end
 
