@@ -138,6 +138,31 @@ RSpec.describe Ratacharm::Layout do
 
   def component(name) = controller.component_for(name)
 
+  # PickerController with its slot named *name*: panes and content_area size
+  # from the slot. *own* adds methods to the layout class; *slot* builds the
+  # slot's component, *show* replaces the controller's action.
+  def picker_named(name, slot: proc { LayoutSpec::Tag.new(text: "pick") }, show: nil, &own)
+    layout_class = Class.new(Ratacharm::Layout) do
+      define_method(:picked) { send(name) }
+      define_method(:panes) { |area| {name => area.with(height: picked.height), **super(area)} }
+
+      def content_area(area) = area.with(y: area.y + picked.height, height: area.height - picked.height)
+
+      def draw(frame, area)
+        picked.draw(frame, area.with(height: picked.height))
+        super
+      end
+    end
+    layout_class.class_eval(&own) if own
+    Class.new(LayoutSpec::HomeController) do
+      layout layout_class
+      slot(name, &slot)
+      define_method(:show, &show) if show
+    end.then { |controller_class| build_controller(controller_class) }
+  end
+
+  def picker_rows(picker) = screen_text(picker.dispatch(:show), width: 10, height: 2).lines.map(&:rstrip)
+
   it "draws the chrome and the screen's view in content_area" do
     lines = screen_text(controller.dispatch(:show), width: 20, height: 2).lines
 
@@ -260,6 +285,84 @@ RSpec.describe Ratacharm::Layout do
 
     expect(screen_text(response, width: 10, height: 2).lines.map(&:rstrip)).to eq(%w[*pick main])
     expect(picker.mouse_targets.map { |target| target[:name] }).to eq(%i[select tag])
+  end
+
+  # ActiveSupport's Object#presence returns the object itself: the probe read
+  # the layout instead of the slot, and .height raised NoMethodError.
+  it "lets panes and content_area read a slot named like a public method a library adds to every object" do
+    Object.define_method(:presence) { self }
+    picker = picker_named(:presence)
+
+    expect(picker_rows(picker)).to eq(%w[*pick main])
+    expect(picker.mouse_targets.map { |target| target[:name] }).to eq(%i[presence tag])
+  ensure
+    Object.remove_method(:presence)
+  end
+
+  it "lets panes and content_area read a slot named like a private method of Object, as a top-level def is" do
+    Object.class_eval { private def status = :helper }
+    picker = picker_named(:status)
+
+    expect(picker_rows(picker)).to eq(%w[*pick main])
+    expect(picker.mouse_targets.map { |target| target[:name] }).to eq(%i[status tag])
+  ensure
+    Object.remove_method(:status)
+  end
+
+  # The probe's reader is the view's: called with arguments the name reaches
+  # the method it hides, which raised ArgumentError.
+  it "lets the layout call the method a slot hides with arguments" do
+    Object.define_method(:presence) { |rows = nil, **options, &block| block&.call || rows || options[:rows] || self }
+    picker = picker_named(:presence) do
+      def content_area(area) = area.with(y: area.y + presence(1), height: area.height - presence(rows: 1) - presence { 0 })
+    end
+
+    expect(picker_rows(picker)).to eq(%w[*pick main])
+  ensure
+    Object.remove_method(:presence)
+  end
+
+  # As in the layout that draws, a slot without a component leaves the
+  # view's assign of the same name to the probe.
+  it "lets the probe read the view's assign when the slot of that name has no component" do
+    Object.define_method(:presence) { self }
+    picker = picker_named(:presence, slot: proc {},
+      show: proc { draw(LayoutSpec::TagView.new(tag: tag, presence: LayoutSpec::Tag.new(text: "assign"))) })
+
+    expect(picker_rows(picker)).to eq(%w[*assign main])
+  ensure
+    Object.remove_method(:presence)
+  end
+
+  # The probe keeps the layout's own method too: format is a row count here,
+  # which the slot's component cannot stand for.
+  it "keeps the layout's own method over a slot of the same name in the probe" do
+    layout_class = Class.new(Ratacharm::Layout) do
+      def format = 1
+
+      def panes(area) = {format: area.with(height: format), **super}
+
+      def content_area(area) = area.with(y: area.y + format, height: area.height - format)
+    end
+    picker = Class.new(LayoutSpec::HomeController) do
+      layout layout_class
+      slot(:format) { LayoutSpec::Tag.new(text: "pick") }
+    end.then { |controller_class| build_controller(controller_class) }
+
+    expect(picker_rows(picker)).to eq(["", "main"])
+  end
+
+  # The layout's own methods, its class's or an included module's, win over a
+  # slot of the same name in the probe and in the layout that draws.
+  it "keeps the layout's own methods over a slot named like a method of every object" do
+    Object.define_method(:presence) { self }
+    own_presence = picker_named(:presence) { def presence = LayoutSpec::Tag.new(text: "own") }
+    helpers = Module.new { def format = LayoutSpec::Tag.new(text: "own") }
+    own_format = picker_named(:format) { include helpers }
+
+    expect([picker_rows(own_presence), picker_rows(own_format)]).to eq([%w[own main], %w[own main]])
+  ensure
+    Object.remove_method(:presence)
   end
 
   it "sizes a slot pane from the slot's component when the view has an assign of that name" do

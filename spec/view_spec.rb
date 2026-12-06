@@ -34,6 +34,112 @@ RSpec.describe Ratacharm::View do
     Object.remove_method(:presence)
   end
 
+  # ActiveSupport adds try with a module included in Object (Tryable), so the
+  # method's owner is the module. A C extension can mix in a method written in
+  # C, with no source file like Ruby's own (public_call): the view reads over both.
+  it "reads assigns named like methods a module mixes into every object" do
+    library = Module.new do
+      def try(*) = :lib
+      define_method(:public_call, Kernel.instance_method(:public_send))
+    end
+    Object.include(library)
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{try} #{try(:x)} #{public_call} #{public_call(:frozen?)}"), area)
+    end.new(try: "t", public_call: "c")
+
+    expect(screen_text(view, width: 16, height: 1)).to eq("t lib c false   \n")
+  ensure
+    # A module stays among Object's ancestors: empty it instead.
+    %i[try public_call].each { |name| library.remove_method(name) }
+  end
+
+  # Ruby makes a top-level def a private method of Object: a helper in another
+  # spec file, or in a one-file app, hid the assign.
+  it "reads assigns named like private methods of Object, as a top-level def is" do
+    Object.class_eval do
+      private def title(suffix = nil) = suffix ? "helper #{suffix}" : "helper"
+      private def età = :helper # simple identifiers too, though not ASCII,
+      private def 名前 = :helper # in a script without letter case as well
+    end
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{title} #{title(:x)}"), area)
+    end.new(title: "Inbox")
+    accented = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{età} #{名前}"), area)
+    end.new(:età => 42, :名前 => 7) # standardrb wants rockets for non-ASCII keys
+
+    expect(screen_text(view, width: 16, height: 1)).to eq("Inbox helper x  \n")
+    expect(screen_text(accented, width: 4, height: 1)).to eq("42 7\n")
+  ensure
+    Object.remove_method(:title)
+    Object.remove_method(:età)
+    Object.remove_method(:名前)
+  end
+
+  # A top-level `include FileUtils` (or Rake::DSL) makes a module's private
+  # methods private methods of every object: their owner is the module.
+  it "reads assigns named like private methods a module mixes into every object" do
+    library = Module.new do
+      private
+
+      def touch(*) = :lib
+    end
+    Object.include(library)
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{touch} #{touch(:x)}"), area)
+    end.new(touch: "assign")
+
+    expect(screen_text(view, width: 12, height: 1)).to eq("assign lib  \n")
+  ensure
+    library.send(:remove_method, :touch)
+  end
+
+  # undef_method in the view's class removes the method every object has:
+  # the assign reads through method_missing, as for any other name.
+  it "reads an assign named like a method the view's class undefines" do
+    view = Class.new(described_class) { undef_method :select }.new(select: "picked")
+
+    expect(view.select).to eq("picked")
+  end
+
+  it "does not read over the private methods Ruby calls on its own" do
+    expect(%i[select test title].map { |name| described_class.object_private?(name) }).to eq([true, true, false])
+    # Integer and Array are Kernel's privates too, but a capitalized name reads as a constant.
+    expect(%i[initialize initialize_copy initialize_dup method_missing singleton_method_added respond_to_missing? Integer Array]
+      .map { |name| described_class.object_private?(name) }).to all(be(false))
+  end
+
+  # The reader forwarded keywords as a positional Hash: warn printed them, and a
+  # method taking keywords only (ActiveSupport 7.1's Object#with) raised.
+  it "passes keywords on to the method an assign reads over" do
+    deprecated = Warning[:deprecated]
+    Warning[:deprecated] = true
+    Object.define_method(:with) { |**options, &block| block ? :block : options }
+    view = described_class.new(with: "assign", warn: "careful")
+
+    expect([view.with, view.with(name: "x"), view.with {}]).to eq(["assign", {name: "x"}, :block])
+    expect { view.warn("low disk", category: :deprecated) }.to output("low disk\n").to_stderr
+  ensure
+    Warning[:deprecated] = deprecated
+    Object.remove_method(:with)
+  end
+
+  # A method of the view's class, or of a module it includes, is the view's
+  # own: an assign of the same name does not replace it, as for any other name.
+  it "keeps the view's own methods over assigns named like methods of every object" do
+    Object.define_method(:presence) { :library }
+    helpers = Module.new { def format(*) = "own format" }
+    view = Class.new(described_class) do
+      include helpers
+
+      def presence = "own presence"
+    end.new(presence: "assign", format: "assign")
+
+    expect([view.presence, view.format]).to eq(["own presence", "own format"])
+  ensure
+    Object.remove_method(:presence)
+  end
+
   # A gem can add them to Kernel too (module Kernel; def helper): only the
   # methods Ruby itself defines, in C (display) or <internal:kernel> (tap), stay reserved.
   it "reads assigns named like public methods a gem adds to Kernel" do
@@ -52,6 +158,8 @@ RSpec.describe Ratacharm::View do
     expect { described_class.new(panes: {}, title: "x") }.to raise_error(ArgumentError, /panes/)
     expect { described_class.new(hash: "a1b2c3d", method: "GET", display: "compact", title: "x") }
       .to raise_error(ArgumentError, /\(hash, method, display\)/)
+    # The layout's probe asks the same rule for a slot: Ruby's own stay Ruby's.
+    expect(%i[hash display tap].map { |name| described_class.reads_over_object?(described_class, name) }).to all(be(false))
   end
 
   it "requires subclasses to implement draw" do

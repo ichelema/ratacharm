@@ -51,19 +51,26 @@ module Ratacharm
     # assign: the slot's component is their assign, over a view assign of the
     # same name too (a component-less focus_ring entry leaves that alone).
     # Panes and content_area may size from slot components, so the probe reads
-    # them on demand, over view assigns as the layout will, but not over its
-    # own methods (Kernel's private ones aside) nor Charming's layout assigns.
+    # them on demand, over view assigns and over the methods every object has
+    # as the layout will (View.reads_over_object?), but not over its own
+    # methods nor Charming's layout assigns.
     # They come with the screen's area, as ratacharm_sync_view hands it to the
     # layout's assigns: the probe and the layout compute the same panes (Toast#rect).
     def ratacharm_layout_slots(probe)
       controller = self
       area = ratacharm_screen_area
       self.class.slot_definitions.each_key do |name|
-        own = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
-        next if LAYOUT_ASSIGNS.include?(name) || (own && !Kernel.private_method_defined?(name))
+        defined = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
+        next if LAYOUT_ASSIGNS.include?(name) || (defined && !View.reads_over_object?(probe.class, name))
 
-        probe.define_singleton_method(name) do
-          controller.component_for(name).tap { |component| component.screen_area = area if component.is_a?(Ratacharm::Component) }
+        probe.define_singleton_method(name) do |*args, **kwargs, &block|
+          next super(*args, **kwargs, &block) unless args.empty? && kwargs.empty? && block.nil?
+
+          component = controller.component_for(name)
+          next assigns[name] if component.nil? && assigns.key?(name) # as ratacharm_compose keeps it
+
+          component.screen_area = area if component.is_a?(Ratacharm::Component)
+          component
         end
       end
       probe.panes(area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && ratacharm_app_slot?(name) }

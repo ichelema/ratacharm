@@ -122,9 +122,14 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     `draw`, `panes` e i metodi pubblici di Ruby stesso, cioè con owner `Kernel` o
     `BasicObject` e definiti in C (`hash`, `display`) o in `<internal:kernel>` (`tap`), mai
     nel file di una gem: `View.new` solleva ArgumentError (`View.reserved?` e
-    `View.ruby_method?`, la stessa regola di `generate screen`). La View non legge sopra i
-    privati che non vengono da `Kernel` e quelli che iniziano con `initialize`:
-    `generate screen` rifiuta questi nomi (`initialize_copy`, `singleton_method_added`) e i
+    `View.ruby_method?`, la stessa regola di `generate screen`). La View legge sopra ogni
+    privato di `Object`, anche un def al top level (ICH-360), ma non sopra gli hook di
+    `BasicObject`, i nomi che iniziano con `initialize` e quelli che non sono identificatori
+    semplici (`respond_to_missing?`): è `View.object_private?`. Un metodo della classe della
+    view o di un modulo che la classe include vince sull'assign (ICH-361). La regola intera è
+    `View.reads_over_object?`, usata da `read_over_object` e dal layout di prova di
+    `ratacharm_layout_slots`. Il lettore inoltra argomenti, keyword e blocco (ICH-362).
+    `generate screen` rifiuta i privati esclusi (`initialize_copy`, `singleton_method_added`) e i
     nomi il cui accessor `<nome>_state` sostituisce un metodo di `Charming::Controller`
     (`with_dispatch`, `component`; ICH-209). Charming lascia vincere i metodi in silenzio.
     Limite accettato (review della PR #23): un metodo pubblico che una gem aggiunge a
