@@ -140,3 +140,8 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     nome: il README (App shell) li elenca come nomi che uno slot non può prendere.
     Scartati: un errore chiaro su `slot(:palette)`, che lascerebbe il nome vietato alle app, e
     `:command_palette`, che è il nome della palette di Charming.
+22. **2026-12-06 — ICH-359…ICH-362 in una sola PR** (scelta dell'utente). ICH-359 ha la
+    label `Improvement` (sola spec), ICH-360, ICH-361 e ICH-362 hanno `Bug`, ma passano tutte
+    dal punto comune `read_over_object` (`lib/ratacharm/view.rb`) e si citano come «Nella
+    stessa PR». L'utente ha voluto un solo branch e una sola PR: è un'eccezione alla regola
+    delle label di [CLAUDE.md](../CLAUDE.md), come la decisione 11.
