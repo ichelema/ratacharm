@@ -58,20 +58,22 @@ RSpec.describe Ratacharm::View do
   it "reads assigns named like private methods of Object, as a top-level def is" do
     Object.class_eval do
       private def title(suffix = nil) = suffix ? "helper #{suffix}" : "helper"
-      private def età = :helper # a simple identifier too, though not ASCII
+      private def età = :helper # simple identifiers too, though not ASCII,
+      private def 名前 = :helper # in a script without letter case as well
     end
     view = Class.new(described_class) do
       def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{title} #{title(:x)}"), area)
     end.new(title: "Inbox")
     accented = Class.new(described_class) do
-      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: età.to_s), area)
-    end.new(:età => 42) # standardrb wants a rocket for a non-ASCII key
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{età} #{名前}"), area)
+    end.new(:età => 42, :名前 => 7) # standardrb wants rockets for non-ASCII keys
 
     expect(screen_text(view, width: 16, height: 1)).to eq("Inbox helper x  \n")
-    expect(screen_text(accented, width: 2, height: 1)).to eq("42\n")
+    expect(screen_text(accented, width: 4, height: 1)).to eq("42 7\n")
   ensure
     Object.remove_method(:title)
     Object.remove_method(:età)
+    Object.remove_method(:名前)
   end
 
   # A top-level `include FileUtils` (or Rake::DSL) makes a module's private
@@ -102,7 +104,8 @@ RSpec.describe Ratacharm::View do
 
   it "does not read over the private methods Ruby calls on its own" do
     expect(%i[select test title].map { |name| described_class.object_private?(name) }).to eq([true, true, false])
-    expect(%i[initialize initialize_copy initialize_dup method_missing singleton_method_added respond_to_missing?]
+    # Integer and Array are Kernel's privates too, but a capitalized name reads as a constant.
+    expect(%i[initialize initialize_copy initialize_dup method_missing singleton_method_added respond_to_missing? Integer Array]
       .map { |name| described_class.object_private?(name) }).to all(be(false))
   end
 
