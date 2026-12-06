@@ -119,6 +119,10 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   `error_response` solleva quando la cartella dell'app non è ASCII e il messaggio non ASCII
   ha un'altra codifica, e l'app esce prima dell'ErrorScreen. Il log deve ricevere il
   messaggio originale, quindi la patch di ICH-352 sull'ErrorScreen non lo copre.
+- ICH-667 (dalla review della PR #40, priorità media, classe "Nomi che collidono con i
+  metodi"): uno slot con un pane del layout chiamato `theme` arriva al layout come assign
+  `theme:`, e `View#theme` lo usa come tema dell'app (`NoMethodError` su `style`). Il piano
+  sceglie tra nome riservato e tema separato dagli assign. Collegata a ICH-363.
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
@@ -143,6 +147,11 @@ Una modifica nel punto comune chiude più issue della classe.
 Una spec di contratto prova una classe su tutti i componenti, come
 `spec/components/contract_spec.rb` per le aree vuote e, dalla PR #26, per i pane oltre lo
 schermo. Finora è l'unico mezzo che ha fermato una classe intera.
+
+Le issue della revisione di «Nomi che collidono con i metodi» sono chiuse dalla PR #40
+(2026-12-06); resta ICH-667, nata dalla sua review. La spec di contratto è
+stata valutata e non aggiunta: la regola è una sola, `View.reads_over_object?`, e le spec
+puntuali su View, layout di prova e layout finale fermano tutti i 23 mutanti provati.
 
 ## Perché 104 finding (sintesi)
 

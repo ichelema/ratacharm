@@ -47,7 +47,9 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. La pulizia
   di `.review-tmp` nel worktree di review resta quindi in attesa; `git worktree remove` da solo
   passa (2026-12-02). Il 2026-12-03 il `rm -rf` di `.review-tmp` è passato senza coda: guarda
-  l'esito del comando prima di aspettare l'utente.
+  l'esito del comando prima di aspettare l'utente. Il 2026-12-06 un `rm -rf "$d/.review-tmp"`
+  in un ciclo è andato in coda (l'hook non risolve le variabili: «delete nothing»), mentre lo
+  stesso `rm -rf` con i percorsi assoluti scritti per intero è passato subito.
 
 ## Comandi
 
