@@ -66,6 +66,32 @@ RSpec.describe Ratacharm::View do
     Object.remove_method(:title)
   end
 
+  # A top-level `include FileUtils` (or Rake::DSL) makes a module's private
+  # methods private methods of every object: their owner is the module.
+  it "reads assigns named like private methods a module mixes into every object" do
+    library = Module.new do
+      private
+
+      def touch(*) = :lib
+    end
+    Object.include(library)
+    view = Class.new(described_class) do
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{touch} #{touch(:x)}"), area)
+    end.new(touch: "assign")
+
+    expect(screen_text(view, width: 12, height: 1)).to eq("assign lib  \n")
+  ensure
+    library.send(:remove_method, :touch)
+  end
+
+  # undef_method in the view's class removes the method every object has:
+  # the assign reads through method_missing, as for any other name.
+  it "reads an assign named like a method the view's class undefines" do
+    view = Class.new(described_class) { undef_method :select }.new(select: "picked")
+
+    expect(view.select).to eq("picked")
+  end
+
   it "does not read over the private methods Ruby calls on its own" do
     expect(%i[select test title].map { |name| described_class.object_private?(name) }).to eq([true, true, false])
     expect(%i[initialize initialize_copy initialize_dup method_missing singleton_method_added respond_to_missing?]
