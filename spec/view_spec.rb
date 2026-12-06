@@ -56,14 +56,18 @@ RSpec.describe Ratacharm::View do
   # Ruby makes a top-level def a private method of Object: a helper in another
   # spec file, or in a one-file app, hid the assign.
   it "reads assigns named like private methods of Object, as a top-level def is" do
-    Object.class_eval { private def title(suffix = nil) = suffix ? "helper #{suffix}" : "helper" }
+    Object.class_eval do
+      private def title(suffix = nil) = suffix ? "helper #{suffix}" : "helper"
+      private def età = :helper # a simple identifier too, though not ASCII
+    end
     view = Class.new(described_class) do
-      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{title} #{title(:x)}"), area)
-    end.new(title: "Inbox")
+      def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{title} #{title(:x)} #{età}"), area)
+    end.new(title: "Inbox", età: 42)
 
-    expect(screen_text(view, width: 16, height: 1)).to eq("Inbox helper x  \n")
+    expect(screen_text(view, width: 18, height: 1)).to eq("Inbox helper x 42 \n")
   ensure
     Object.remove_method(:title)
+    Object.remove_method(:età)
   end
 
   # A top-level `include FileUtils` (or Rake::DSL) makes a module's private
