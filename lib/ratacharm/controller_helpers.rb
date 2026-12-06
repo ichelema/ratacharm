@@ -63,8 +63,14 @@ module Ratacharm
         defined = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
         next if LAYOUT_ASSIGNS.include?(name) || (defined && !View.reads_over_object?(probe.class, name))
 
-        probe.define_singleton_method(name) do
-          controller.component_for(name).tap { |component| component.screen_area = area if component.is_a?(Ratacharm::Component) }
+        probe.define_singleton_method(name) do |*args, **kwargs, &block|
+          next super(*args, **kwargs, &block) unless args.empty? && kwargs.empty? && block.nil?
+
+          component = controller.component_for(name)
+          next assigns[name] if component.nil? && assigns.key?(name) # as ratacharm_compose keeps it
+
+          component.screen_area = area if component.is_a?(Ratacharm::Component)
+          component
         end
       end
       probe.panes(area).keys.select { |name| !LAYOUT_ASSIGNS.include?(name) && !View.reserved?(name) && ratacharm_app_slot?(name) }
