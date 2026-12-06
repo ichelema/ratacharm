@@ -41,8 +41,11 @@ module Ratacharm
 
     # True when a view of *view_class* reads an assign named *name* over the
     # method every object has: a private one above, or a public one a library
-    # adds. A method of the class itself, or of a module it includes, stays the view's.
+    # adds. A method of the class itself, or of a module it includes, stays the
+    # view's; one the class undefines leaves the assign to method_missing.
     def self.reads_over_object?(view_class, name)
+      return false unless view_class.method_defined?(name) || view_class.private_method_defined?(name)
+
       every_object = object_private?(name) || (Object.public_method_defined?(name) && !ruby_method?(name))
       every_object && Object.ancestors.include?(view_class.instance_method(name).owner)
     end
