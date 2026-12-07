@@ -74,12 +74,14 @@ module Ratacharm
       def focusable? = !child.respond_to?(:focusable?) || child.focusable?
 
       def draw(frame, area)
+        # A live title may read the child's own slot, and component_for hands
+        # the child that slot's flag: the child keeps the one it had.
+        flag = child.focused if child.respond_to?(:focused=)
         block = widget
+        child.focused = flag if child.respond_to?(:focused=)
         frame.render_widget(block, area)
         inside = child_area(block, area)
         @child_rect = inside.offset(-area.x, -area.y) # pane-local, like mouse events
-        # A live title may read the child's own slot, and component_for hands it that slot's flag.
-        child.focused = focused if child.respond_to?(:focused=)
         # Nothing fits: spares the child, maybe a plain View, the zero-size edge case.
         child.draw(frame, inside) unless inside.empty?
       end
