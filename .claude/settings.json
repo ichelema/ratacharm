@@ -14,5 +14,12 @@
         ]
       }
     ]
+  },
+  "pluginConfigs": {
+    "jev-skill-suggestion": {
+      "options": {
+        "alwaysListed": "ratatuiRuby,chiusura-issue,hindsight-ratacharm"
+      }
+    }
   }
 }
