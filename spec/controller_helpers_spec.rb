@@ -491,6 +491,22 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(build_controller(own, app: app).dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
     end
 
+    # Both reads come back through component_for while it asks for the theme.
+    it "follows a controller theme that reads a slot or the focus" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      picks = [
+        proc { list && application.class.themes[:mocha] },
+        proc { application.class.themes[focused?(:list) ? :mocha : :nord] }
+      ]
+
+      themes = picks.map do |pick|
+        own = Class.new(ControllerHelpersSpec::HomeController) { define_method(:theme, &pick) }
+        build_controller(own, app: app).dispatch(:show).body.theme
+      end
+
+      expect(themes).to all(equal(app.class.themes[:mocha]))
+    end
+
     # Charming's deprecated convention: a private method named after the slot.
     it "themes a slot resolved by its method, read with component_for" do
       app = ControllerHelpersSpec::ThemedApplication.new

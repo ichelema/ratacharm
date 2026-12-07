@@ -28,10 +28,19 @@ module Ratacharm
     # pane, a reserved pane name) with controller.component_for while the
     # screen draws, after ratacharm_sync_view, and may build them right then.
     # Charming builds the focus ring through here, so the flag waits for it.
+    # A controller's theme may read slots or the focus, which come back here:
+    # those inner reads leave the theme alone.
     def component_for(slot)
       component = super
       if component.is_a?(Ratacharm::Component)
-        component.app_theme = ratacharm_theme
+        unless @ratacharm_theming
+          begin
+            @ratacharm_theming = true
+            component.app_theme = ratacharm_theme
+          ensure
+            @ratacharm_theming = false
+          end
+        end
         component.focused = slot.to_sym == @focus.current&.to_sym if @focus
       end
       component
