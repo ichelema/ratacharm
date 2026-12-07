@@ -18,7 +18,7 @@ progetto sono in [memory/indice.md](memory/indice.md).
 | `memory/` | Memoria del progetto, con l'indice in `memory/indice.md` |
 | `REPORT_REVIEW.md` | Revisione completa del 2026-11-06: scenario, prova e correzione di ogni finding |
 | `hindsight.config.json` | Missioni e pagine del bank Hindsight del progetto |
-| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (prova su un terminale vero), `context7-mcp` |
+| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (prova su un terminale vero), `chiusura-issue` (chiusura dopo il merge, `handoff.md`, retain e reflect), `context7-mcp` |
 | `.claude/rules/context7.md` | Quando usare Context7 |
 | `.claude/worktrees/` | Worktree delle issue, ignorati da git |
 
@@ -53,7 +53,7 @@ suoi argomenti e fermati.
 | 4 | `/trinity:workflow:2_work-verify ICH-<n>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
 | 5 | `/trinity:workflow:3_independent-review ICH-<n>` | Review avversaria in sola lettura |
 | 6 | Merge della PR | Lo fa l'utente |
-| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la «Chiusura dopo il merge» |
+| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la chiusura di `.claude/skills/chiusura-issue/SKILL.md` |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
@@ -141,39 +141,12 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `git:en`), come il README e i commenti nel codice. Il testo delle issue (label `lang:it`),
   `handoff.md`, `memory/` e questo file sono in italiano.
 
-### Chiusura dopo il merge
+### Chiusura dell'issue e handoff.md
 
-`5_remove-worktree` esegue questa procedura dopo il merge, per intero e in ordine, senza
-aspettare che l'utente la chieda. Prima di scrivere, controlla che il checkout principale sia su
-`master`, allineato a `origin/master`, e che i file da toccare non abbiano modifiche. Se una
-condizione manca, non scrivere e non committare: segnala all'utente che la chiusura resta da
-fare.
-
-1. Per ogni issue della PR, nella sua riga in `memory/bug.md` scrivi lo stato `corretto`, la
-   PR, il commit di merge e la correzione in breve.
-2. Controlla lo stato di ogni issue in Linear: dopo il merge deve essere Done.
-3. Fai il retain in Hindsight (sezione «Hindsight»).
-4. Se la classe dell'issue resta senza issue aperte, valuta la spec di contratto descritta in
-   [memory/piano.md](memory/piano.md).
-5. Se la fase è chiusa, aggiorna «Avanzamento» in [memory/piano.md](memory/piano.md).
-6. Riscrivi [handoff.md](handoff.md) con il prossimo passo (sezione «Come scrivere handoff.md»).
-7. Committa su `master` i file cambiati, aggiunti per nome
-   (`docs: record PR #<pr> merge for <ID>, next issue ICH-<m>`), e fai il push.
-
-### Come scrivere handoff.md
-
-[handoff.md](handoff.md) dice solo cosa fare nella prossima sessione. Riscrivilo per intero
-quando l'utente chiude la sessione e dopo ogni merge. Scrivilo nel checkout principale, su
-`master`: la sessione nuova legge quel file. Tre sezioni:
-
-- **Stato**: data, ultimo merge su `master` (PR e commit), issue, branch, worktree e PR in
-  corso, ultima suite.
-- **Prossimo passo**: passi numerati, con il comando da proporre all'utente. Il primo passo
-  rimanda ai passi 1–4 di «Come riprendere il lavoro».
-- **Decisioni che servono all'utente**: le domande aperte, oppure «Nessuna».
-
-Non scrivere in `handoff.md` la storia del lavoro (è in git, in Linear e in `memory/bug.md`) né
-i fatti durevoli (vanno in `memory/`).
+Dopo il merge della PR, `5_remove-worktree` esegue la procedura di chiusura di
+`.claude/skills/chiusura-issue/SKILL.md`: leggi il file per intero ed eseguila in ordine, senza
+aspettare che l'utente la chieda. Leggi lo stesso file per riscrivere [handoff.md](handoff.md)
+quando l'utente chiude la sessione.
 
 ## Memoria del progetto
 
@@ -215,25 +188,23 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   domanda o sul sintomo.
 
 - **Pagine**: all'avvio l'hook mostra solo «Apprendimenti ricorrenti e criticità». Le altre
-  pagine del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») si
-  leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con
-  `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM: come
-  il recall, è un consiglio da controllare sul codice.
+  pagine del bank si leggono con `mcp__hindsight__get_page` e il loro id:
 
-- **Retain** (`mcp__hindsight__retain`) dopo il merge (passo 3 della chiusura): causa radice,
-  correzione (file e metodo), decisioni, approcci scartati e trappole delle spec, con l'OS su cui
-  li hai osservati.
-  - `context`: una sola riga, che inizia con `Claude Code riferisce il proprio lavoro:` e nomina
-    il dominio, per esempio `Claude Code riferisce il proprio lavoro: scroll del Modal di
-    ratacharm`.
-  - `content`: testo ricco e concreto, in forma attiva, con soggetto `Claude Code`.
-  - `tags`: `["claude-code", "repo:ratacharm"]`. Aggiungi `branch:<nome>` solo per un fatto
-    valido su un solo branch; per un fatto valido in tutti i progetti usa solo `claude-code`.
-    Nessun altro tag.
-- Non salvare segreti, stato della sessione, output grezzo dei tool o regole già scritte qui.
-- **Reflect** (`mcp__hindsight__reflect`) solo al passo 4 della chiusura, quando una classe resta
-  senza issue aperte e valuti la spec di contratto: mette insieme cause radice, correzioni e
-  confini delle issue della classe. Costa una decina di chiamate LLM: per un fatto singolo
-  bastano recall e pagine.
+  <!-- prettier-ignore -->
+  | Pagina | `page_id` |
+  |---|---|
+  | Decisions | `kp-20e0f25401ef4d4cb93c2008e400469f` |
+  | Conventions | `kp-7e1550aecd4b46b6b1170cc52cf47d5d` |
+  | Feature Work | `kp-52368e0baf514ec0b855e9b9ec407ee7` |
+  | Components | `kp-602860cb2a794bb0b4ddcf6c01933f0e` |
+  | Concepts | `kp-da4441e809824754908404fd40447637` |
+
+  Se `get_page` risponde che la pagina non esiste, trova l'id con `mcp__hindsight__search_pages`
+  e correggi questa tabella. È testo già sintetizzato, senza chiamate LLM: come il recall, è un
+  consiglio da controllare sul codice.
+
+- **Retain e reflect**: il retain (`mcp__hindsight__retain`) al passo 3 della chiusura, il
+  reflect (`mcp__hindsight__reflect`) solo al passo 4. Formato e casi d'uso sono in
+  `.claude/skills/chiusura-issue/SKILL.md`.
 - La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non
   risponde, prosegui e dillo in una riga.
