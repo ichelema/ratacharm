@@ -123,6 +123,52 @@ module LayoutSpec
     routes { root "home#show" }
   end
 
+  # A status bar on the last row, read with controller.component_for as the
+  # README says: no pane, so no assign. The explicit focus_ring leaves the slot
+  # unbuilt until the layout draws it.
+  class StatusLayout < Ratacharm::Layout
+    def content_area(area) = area.with(height: area.height - 1)
+
+    def draw(frame, area)
+      controller.component_for(:status).draw(frame, area.with(y: area.y + area.height - 1, height: 1))
+      super
+    end
+  end
+
+  class StatusController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout StatusLayout
+    focus_ring :tag
+    slot(:tag) { Tag.new(text: "main") }
+    slot(:status) { Ratacharm::Components::StatusBar.new(left: "3 jobs") }
+
+    def show = draw(TagView.new(tag: tag))
+  end
+
+  # A pane named like Object#display, which no assign can take: the layout
+  # reads its slot with controller.component_for.
+  class DisplayLayout < Ratacharm::Layout
+    def panes(area) = {display: area.with(height: 1), **super}
+
+    def content_area(area) = area.with(y: area.y + 1, height: area.height - 1)
+
+    def draw(frame, area)
+      controller.component_for(:display).draw(frame, area.with(height: 1))
+      super
+    end
+  end
+
+  class DisplayController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout DisplayLayout
+    slot(:display) { Tag.new(text: "shown") }
+    slot(:tag) { Tag.new(text: "main") }
+
+    def show = draw(TagView.new(tag: tag))
+  end
+
   # A screen previewing another theme: its view pins its own `theme:`.
   class PreviewView < Ratacharm::View
     def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "x", style: theme_style(:text)), area.with(width: 1, height: 1))
@@ -205,6 +251,32 @@ RSpec.describe Ratacharm::Layout do
 
     expect([body.theme, body.content.theme]).to all(equal(nord))
     expect([themed.component_for(:sidebar).theme, themed.component_for(:tag).theme]).to all(equal(nord))
+  end
+
+  it "themes a slot the layout reads with controller.component_for, built while the layout draws" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::StatusController, app: app)
+    footer = Ratacharm::Theme.style(app.class.themes[:nord], :footer)
+    body = controller.dispatch(:show).body
+
+    cell = headless(20, 2) do
+      Ratacharm::Renderer.new.render(body)
+      RatatuiRuby.get_cell_at(0, 1).then { |status| [status.fg, status.bg] }
+    end
+
+    expect(cell).to eq([footer.fg, footer.bg])
+    expect(controller.component_for(:status)).to have_attributes(theme: equal(app.class.themes[:nord]), focused: false)
+  end
+
+  it "gives focus and theme to the slot of a pane with a reserved name, and takes the focus back" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::DisplayController, app: app)
+    rows = ->(response) { screen_text(response, width: 10, height: 2).lines.map(&:rstrip) }
+
+    expect(rows.call(controller.dispatch(:show))).to eq(["*shown", "main"])
+    expect(controller.component_for(:display).theme).to equal(app.class.themes[:nord])
+    expect(controller.component_for("display").focused).to be(true) # Charming takes a String too
+    expect(rows.call(controller.dispatch_key(key_event("tab")))).to eq(["shown", "*main"])
   end
 
   # Charming's layout_assigns end with the controller's theme.
