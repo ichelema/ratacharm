@@ -220,8 +220,7 @@ hands over the app theme. `component_for(:name)`, which slot readers call too,
 does the same for the slot's component on every read, so a component a layout
 reads that way while drawing gets them as well. Each read sets both again: give
 a component a theme of its own with `theme:` in its constructor, not with
-`app_theme=`. The flag follows the slot read: a slot's component that is also
-the child of another slot's Block shows its own slot's focus once read.
+`app_theme=`. A Block hands its own flag to its child as it draws it.
 Components with `focusable?` false (display-only components, overlays) are no
 Tab stops.
 
