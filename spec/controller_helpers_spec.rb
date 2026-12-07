@@ -325,6 +325,157 @@ RSpec.describe Ratacharm::ControllerHelpers do
     expect([first.focused, second.focused]).to eq([true, false])
   end
 
+  it "keeps focused on an assign named after a component-less ring entry, holding another slot's component" do
+    editor = Ratacharm::Components::Button.new(label: "x")
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :one, :two
+      slot(:editor) { editor }
+      define_method(:show) { draw Ratacharm::View.new(one: component_for(:editor)) }
+    end
+
+    build_controller(controller_class).dispatch(:show)
+
+    expect(editor.focused).to be(true)
+  end
+
+  # Charming memoizes a slot once its factory returns: a read inside the factory
+  # must not build the focused slot again.
+  it "builds a focused slot whose factory reads another slot once, flagging it when read" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :list, :detail
+      slot(:list) { Ratacharm::Components::List.new(items: %w[a b]) }
+      slot(:detail) { SpecSupport::Tag.new(text: "about #{list.selected_item}") }
+      define_method(:show) { draw Ratacharm::View.new(list: list, detail: (detail if focused?(:detail))) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+    controller.dispatch_key(key_event("tab"))
+
+    expect([controller.component_for(:detail).focused, controller.component_for(:list).focused]).to eq([true, false])
+  end
+
+  # Charming's deprecated convention builds the component again on every call.
+  it "leaves a focused slot resolved by its method alone when other slots are read" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :editor, :list
+      slot(:list) { Ratacharm::Components::List.new(items: %w[a b]) }
+      attr_reader :built
+
+      define_method(:show) { draw Ratacharm::View.new(editor: editor, list: list) }
+
+      private
+
+      def editor = (@built = built.to_i + 1) && SpecSupport::Tag.new(text: "e")
+    end
+    allow(Charming).to receive(:deprecate) # its warning is no part of this example
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect { 3.times { controller.component_for(:list) } }.not_to change(controller, :built)
+    expect(controller.component_for("editor").focused).to be(true) # no memo: matched by its name, a String too
+  end
+
+  # A Block hands its flag to its child, which may be a slot of its own.
+  it "keeps the focused Block's child focused when its slot is read" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :panel
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:panel) { Ratacharm::Components::Block.new(child: input, title: "Name") }
+      define_method(:show) { draw Ratacharm::View.new(panel: panel) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect(controller.component_for(:input).focused).to be(true)
+  end
+
+  it "keeps the child of nested focused Blocks focused when its slot is read" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :panel
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:inner) { Ratacharm::Components::Block.new(child: input, title: "Name") }
+      slot(:panel) { Ratacharm::Components::Block.new(child: inner, title: "Form") }
+      define_method(:show) { draw Ratacharm::View.new(panel: panel) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect([controller.component_for(:inner).focused, controller.component_for(:input).focused]).to eq([true, true])
+  end
+
+  # Only a Block hands its flag to its child: another component's child, maybe
+  # a method that takes an argument or another slot's component, is no frame.
+  it "keeps the child rule to Blocks" do
+    tree_class = Class.new(SpecSupport::Tag) { def child(index) = index }
+    linked_class = Class.new(SpecSupport::Tag) { attr_accessor :child }
+
+    flags = [tree_class, linked_class].map do |master_class|
+      controller_class = Class.new(Charming::Controller) do
+        include Ratacharm::ControllerHelpers
+
+        focus_ring :master, :detail
+        slot(:detail) { SpecSupport::Tag.new(text: "d") }
+        slot(:master) { master_class.new(text: "m").tap { |master| master.child = detail if master.respond_to?(:child=) } }
+        define_method(:show) { draw Ratacharm::View.new(master: master, detail: detail) }
+      end
+      controller = build_controller(controller_class)
+      controller.dispatch(:show)
+      controller.component_for(:detail).focused
+    end
+
+    expect(flags).to eq([false, false])
+  end
+
+  # Block#height runs the live title too, before the draw: a pane sized with it.
+  it "draws the focused Block's child with its cursor when a live title reads the child's slot" do
+    view_class = Class.new(Ratacharm::View) do
+      def panes(area) = {panel: area.with(height: panel.height)}
+
+      def draw(frame, area) = panel.draw(frame, panes(area)[:panel])
+    end
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :panel
+      slot(:entry) { Ratacharm::Components::Form.new(fields: [{name: :title, input: Ratacharm::Components::TextInput.new}]) }
+      slot(:panel) { Ratacharm::Components::Block.new(child: entry, title: -> { "Edit #{entry.height}" }) }
+      define_method(:show) { draw view_class.new(panel: panel) }
+    end
+    body = build_controller(controller_class).dispatch(:show).body
+
+    cursor = headless(30, 6) do
+      Ratacharm::Renderer.new.render(body)
+      RatatuiRuby.get_cursor_position
+    end
+
+    expect(cursor).to eq([3, 2]) # in the field, as with a static title; [0, 0] when unfocused
+  end
+
+  it "flags the focused slot's component when component_for reads it under another slot's name" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :main
+      slot(:main) { SpecSupport::Tag.new(text: "m") }
+      slot(:current) { main }
+      define_method(:show) { draw Ratacharm::View.new(main: main) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect(controller.component_for(:current).focused).to be(true)
+  end
+
   it "syncs focused onto component assigns from the focus ring" do
     controller.dispatch(:show)
     list = controller.send(:component_for, :list)
@@ -467,6 +618,62 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
       app.use_theme(:mocha)
       expect(themed.dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
+    end
+
+    it "follows a controller that picks its own theme, as Charming's views do" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      own = Class.new(ControllerHelpersSpec::HomeController) { define_method(:theme) { application.class.themes[:mocha] } }
+
+      expect(build_controller(own, app: app).dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
+    end
+
+    # Both reads come back through component_for while it asks for the theme.
+    it "follows a controller theme that reads a slot or the focus" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      picks = [
+        proc { list && application.class.themes[:mocha] },
+        proc { application.class.themes[focused?(:list) ? :mocha : :nord] }
+      ]
+
+      themes = picks.map do |pick|
+        own = Class.new(ControllerHelpersSpec::HomeController) { define_method(:theme, &pick) }
+        build_controller(own, app: app).dispatch(:show).body.theme
+      end
+
+      expect(themes).to all(equal(app.class.themes[:mocha]))
+    end
+
+    # The controller outlives an error screen: later reads still get the theme.
+    it "hands the theme again after a controller theme raised once" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      own = Class.new(ControllerHelpersSpec::HomeController) do
+        define_method(:theme) { (@raised ||= false) ? application.class.themes[:mocha] : (@raised = true) && raise("no theme yet") }
+      end
+      controller = build_controller(own, app: app)
+
+      expect { controller.component_for(:list) }.to raise_error("no theme yet")
+      expect(controller.component_for(:list).theme).to equal(app.class.themes[:mocha])
+    end
+
+    # Charming's deprecated convention: a private method named after the slot.
+    it "themes a slot resolved by its method, read with component_for" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      named = Class.new(ControllerHelpersSpec::HomeController) do
+        private
+
+        def status = @status ||= Ratacharm::Components::StatusBar.new(left: "x")
+      end
+      allow(Charming).to receive(:deprecate) # its warning is no part of this example
+
+      expect(build_controller(named, app: app).component_for(:status).theme).to equal(app.class.themes[:nord])
+    end
+
+    # The slot's reader hides Charming's Controller#theme.
+    it "themes a slot named theme from the application" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      named = Class.new(ControllerHelpersSpec::HomeController) { slot(:theme) { SpecSupport::Tag.new(text: "t") } }
+
+      expect(build_controller(named, app: app).component_for(:theme).theme).to equal(app.class.themes[:nord])
     end
 
     it "keeps a theme the view brings itself" do

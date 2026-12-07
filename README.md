@@ -216,8 +216,16 @@ through their setters (`items=`, `rows=`, `content=`).
 
 Before every draw, `ControllerHelpers#draw` sets `focused` on every component
 assign (true for the component of the focused slot, under any assign name) and
-hands over the app theme. Components with `focusable?` false (display-only
-components, overlays) are no Tab stops.
+hands over the app theme. `component_for(:name)`, which slot readers call too,
+does the same for the slot's component on every read, so a component a layout
+reads that way while drawing gets them as well. Each read sets both again, and
+so does every action that responds, for each slot built so far: give a
+component a theme of its own with `theme:` in its constructor, not with
+`app_theme=`, and leave `focused` to the focus ring. A read keeps a focused
+Block's child focused, down nested Blocks; it does not know the children of
+other composites, nor a slot resolved by a method: read their children through
+them, not as slots of their own. Components with `focusable?` false
+(display-only components, overlays) are no Tab stops.
 
 ### Layouts
 
@@ -262,8 +270,10 @@ the app theme: a `theme:` assign of the view stays the view's. A layout pane
 named after a controller slot (`sidebar` above) also receives the slot's
 component as an assign, with its focus flag and theme, even when the view has
 an assign of the same name; `panes` and `content_area` can read it too. Slots
-without a layout pane are no assigns of the layout: read them with
-`controller.component_for(:name)`.
+without a layout pane, and slots whose pane has a name no assign can take
+(`display`, `hash`), are no assigns of the layout: read them with
+`controller.component_for(:name)`, which hands them their focus flag and the
+app theme too.
 Charming's string layouts keep wrapping `render` only; with a `Ratacharm::Layout`,
 Charming's `render` (and its implicit `render("")`) shows the String without the
 layout. `ratacharm generate layout` writes this layout into an app; see also

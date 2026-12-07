@@ -182,11 +182,35 @@ RSpec.describe Ratacharm::Shell do
       expect(frames.last).to include("Home log:  focus=:sidebar").and not_include("Command palette")
     end
 
-    it "hands the open palette the app theme and the focus" do
-      controller.dispatch(:open_palette)
+    # Read off the drawn frame: a read through component_for would hand them over
+    # itself. The cursor sits in the query only while the palette is focused.
+    def expect_focused_themed_palette(body)
+      lines = screen_text(body, width: 70, height: 14).lines
+      y = lines.index { |line| line.include?("╭Command palette") }
+      x = lines[y].index("╭")
 
-      expect(palette_of(controller).theme).to equal(app.theme)
-      expect(palette_of(controller).focused).to be true
+      corner, cursor = headless(70, 14) do
+        Ratacharm::Renderer.new.render(body)
+        [RatatuiRuby.get_cell_at(x, y).fg, RatatuiRuby.get_cursor_position]
+      end
+
+      expect([corner, cursor]).to eq([Ratacharm::Theme.style(app.theme, :border).fg, [x + 3, y + 1]])
+    end
+
+    it "draws the open palette with the app theme and the focus" do
+      expect_focused_themed_palette(controller.dispatch(:open_palette).body)
+    end
+
+    # No assigns: ratacharm_sync_view leaves the palette to its slot reader.
+    it "draws the open palette with the app theme and the focus over a lambda body" do
+      controller_class = Class.new(Charming::Controller) do
+        include Ratacharm::ControllerHelpers
+        include Ratacharm::Shell
+
+        define_method(:show) { draw(->(_frame) {}) }
+      end
+
+      expect_focused_themed_palette(build_controller(controller_class, app: app).dispatch(:open_palette).body)
     end
 
     it "draws over String bodies and objects that only #draw, as the Renderer does" do

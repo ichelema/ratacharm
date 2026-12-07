@@ -120,7 +120,85 @@ module LayoutSpec
 
   class ThemedApplication < Charming::Application
     theme :nord, built_in: "nord"
+    theme :mocha, built_in: "catppuccin-mocha"
     routes { root "home#show" }
+  end
+
+  # A status bar on the last row, read with controller.component_for as the
+  # README says: no pane, so no assign. The explicit focus_ring leaves the slot
+  # unbuilt until the layout draws it.
+  class StatusLayout < Ratacharm::Layout
+    def content_area(area) = area.with(height: area.height - 1)
+
+    def draw(frame, area)
+      controller.component_for(:status).draw(frame, area.with(y: area.y + area.height - 1, height: 1))
+      super
+    end
+  end
+
+  class StatusController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout StatusLayout
+    focus_ring :tag
+    slot(:tag) { Tag.new(text: "main") }
+    slot(:status) { Ratacharm::Components::StatusBar.new(left: "3 jobs") }
+    slot(:panel) { Ratacharm::View.new } # a plain View: no focus flag to take
+
+    def show = draw(TagView.new(tag: tag))
+  end
+
+  # A Tag painted with the theme: its focus style while focused.
+  class ThemedTag < Tag
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{"*" if focused}#{text}", style: focused ? focus_style : theme_style(:text)), area)
+    end
+  end
+
+  # A pane named like Object#display, which no assign can take: the layout
+  # reads its slot with controller.component_for.
+  class DisplayLayout < Ratacharm::Layout
+    def panes(area) = {display: area.with(height: 1), **super}
+
+    def content_area(area) = area.with(y: area.y + 1, height: area.height - 1)
+
+    def draw(frame, area)
+      controller.component_for(:display).draw(frame, area.with(height: 1))
+      super
+    end
+  end
+
+  class DisplayController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+
+    layout DisplayLayout
+    slot(:display) { ThemedTag.new(text: "shown") }
+    slot(:tag) { Tag.new(text: "main") }
+
+    def show = draw(TagView.new(tag: tag))
+  end
+
+  # DisplayLayout's slot under the content and read once, in panes: before
+  # Charming moves the focus to the first pane (tag) when the action returns.
+  class MemoLayout < Ratacharm::Layout
+    def panes(area) = {**super, display: row(area)}
+
+    def content_area(area) = area.with(height: area.height - shown.height)
+
+    def draw(frame, area)
+      shown.draw(frame, row(area))
+      super
+    end
+
+    private
+
+    def shown = @shown ||= controller.component_for(:display)
+
+    def row(area) = area.with(y: area.y + area.height - shown.height, height: shown.height)
+  end
+
+  class MemoController < DisplayController
+    layout MemoLayout
   end
 
   # A screen previewing another theme: its view pins its own `theme:`.
@@ -205,6 +283,73 @@ RSpec.describe Ratacharm::Layout do
 
     expect([body.theme, body.content.theme]).to all(equal(nord))
     expect([themed.component_for(:sidebar).theme, themed.component_for(:tag).theme]).to all(equal(nord))
+  end
+
+  it "themes a slot the layout reads with controller.component_for, built while the layout draws, following use_theme" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::StatusController, app: app)
+    footer = ->(name) { Ratacharm::Theme.style(app.class.themes[name], :footer).then { |style| [style.fg, style.bg] } }
+    status_cell = lambda do
+      body = controller.dispatch(:show).body
+      headless(20, 2) do
+        Ratacharm::Renderer.new.render(body)
+        RatatuiRuby.get_cell_at(0, 1).then { |status| [status.fg, status.bg] }
+      end
+    end
+
+    expect(status_cell.call).to eq(footer.call(:nord))
+    app.use_theme(:mocha)
+    expect(status_cell.call).to eq(footer.call(:mocha))
+    expect(footer.call(:mocha)).not_to eq(footer.call(:nord))
+    expect(controller.component_for(:status).focused).to be(false)
+    expect(controller.component_for(:panel)).to be_a(Ratacharm::View) # no focused= on a plain View
+  end
+
+  it "themes a slot read before the focus exists and leaves its focus flag alone" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::StatusController, app: app)
+
+    expect(controller.component_for(:status)).to have_attributes(theme: equal(app.class.themes[:nord]), focused: nil)
+  end
+
+  it "gives focus and theme to the slot of a pane with a reserved name, and takes the focus back" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::DisplayController, app: app)
+    rows = ->(response) { screen_text(response, width: 10, height: 2).lines.map(&:rstrip) }
+
+    response = controller.dispatch(:show)
+    expect(rows.call(response)).to eq(["*shown", "main"])
+    focus_fg = headless(10, 2) do
+      Ratacharm::Renderer.new.render(response.body)
+      RatatuiRuby.get_cell_at(0, 0).fg
+    end
+    expect(focus_fg).to eq(Ratacharm::Theme.style(app.class.themes[:nord], :title).fg)
+    expect(controller.component_for("display").focused).to be(true) # Charming takes a String too
+    expect(rows.call(controller.dispatch_key(key_event("tab")))).to eq(["shown", "*main"])
+  end
+
+  it "shows one focus on the first frame when a layout keeps a slot it read before the focus moved" do
+    controller = build_controller(LayoutSpec::MemoController)
+
+    expect(screen_text(controller.dispatch(:show), width: 10, height: 2).lines.map(&:rstrip)).to eq(["*main", "shown"])
+  end
+
+  # Charming keeps a scope's names as given.
+  it "focuses a slot read by its Symbol when a scope names it with a String" do
+    controller = build_controller(LayoutSpec::DisplayController)
+    controller.dispatch(:show)
+    controller.focus.push_scope(["display"])
+
+    expect(controller.component_for(:display).focused).to be(true)
+  end
+
+  # Charming would call Kernel#format as a slot of that name.
+  it "unfocuses a slot read while a scope focuses a name that is no slot" do
+    controller = build_controller(LayoutSpec::DisplayController)
+    controller.dispatch(:show)
+    controller.focus.push_scope([:format])
+
+    expect(controller.component_for(:display).focused).to be(false)
   end
 
   # Charming's layout_assigns end with the controller's theme.

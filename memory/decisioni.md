@@ -40,8 +40,17 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      arrivano anche a lui. Il componente vince su un assign della view con lo stesso
      nome (GE-01: `generate screen sidebar` disegna `ShowView.new(sidebar:
      sidebar_state)`). `panes` e `content_area` del layout possono leggere gli slot (il
-     layout di prova li riceve pigri). Gli slot senza pane del layout non sono assign:
-     il layout li legge con `controller.component_for`.
+     layout di prova li riceve pigri). Gli slot senza pane del layout, e quelli con un
+     pane dal nome riservato (`display`, `hash`), non sono assign: il layout li legge
+     con `controller.component_for`, che a ogni lettura dà al componente Ratacharm il
+     tema dell'app e il flag `focused` (ICH-363). Il flag aspetta il focus: Charming
+     costruisce il ring chiamando `component_for` su ogni slot. Il flag è vero per lo slot a
+     fuoco letto con il suo nome, per il suo componente letto con un altro nome e, se quel
+     componente è un Block, per i `child` della sua catena di Block (`Block#focused=` passa il
+     flag). Il `child` degli altri componenti non conta. Il componente a fuoco viene solo
+     dal memo di Charming (`@slots`): costruirlo nella lettura riesegue la sua factory mentre
+     gira (`SystemStackError`). `commit_render_artifacts` rilegge gli slot già costruiti prima
+     di `ratacharm_sync_view`, perché il commit può spostare il focus.
    - `Layout#draw` disegna la view in `content_area(area)`; `Layout#panes` sposta lì i pane
      della view. Le sottoclassi disegnano la cornice e chiamano `super`.
    - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `ratacharm_compose`, non `draw`.

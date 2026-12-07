@@ -23,6 +23,36 @@ module Ratacharm
       assign_response(Charming::Response.render(body), "draw(#{view.class})")
     end
 
+    # Charming's lookup, handing a Ratacharm component the app theme and its
+    # focus flag on every read: a layout reads the slots no assign carries (no
+    # pane, a reserved pane name) with controller.component_for while the
+    # screen draws, after ratacharm_sync_view, and may build them right then.
+    # Charming builds the focus ring through here, so the flag waits for it.
+    # A controller's theme may read slots or the focus, which come back here:
+    # those inner reads leave the theme alone.
+    def component_for(slot)
+      component = super
+      if component.is_a?(Ratacharm::Component)
+        unless @ratacharm_theming
+          begin
+            @ratacharm_theming = true
+            component.app_theme = ratacharm_theme
+          ensure
+            @ratacharm_theming = false
+          end
+        end
+        if @focus
+          # The focused slot read by its name, or its component, under any name,
+          # or what it frames (a Block hands its flag to its child). Its component
+          # comes from Charming's memo (@slots): building it here would run its
+          # factory again while it runs, and a method-resolved slot on every read.
+          current = @focus.current&.to_sym
+          component.focused = slot.to_sym == current || ratacharm_framed_by?(component, @slots&.[](current))
+        end
+      end
+      component
+    end
+
     private
 
     # A slot's reader is a private method of the screen's controller, so it
@@ -113,16 +143,35 @@ module Ratacharm
 
     # Charming defines the layout focus scope when the action returns, which can
     # move the focus (first frame, changed panes): sync again before the paint.
+    # The slots built so far (Charming's memo, @slots) are read again first, as a
+    # layout may keep a component it read in panes, before the move; the view's
+    # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
       super
-      ratacharm_sync_view(response.body) if response
+      return unless response
+
+      @slots&.keys&.each { |name| component_for(name) }
+      ratacharm_sync_view(response.body)
     end
 
     # The application's active Charming theme once it registers any
     # (`theme :dark, built_in: "tokyonight"` + `use_theme`); nil keeps ratatui's
-    # terminal-default look, so apps opt into theming explicitly.
+    # terminal-default look, so apps opt into theming explicitly. A slot(:theme)
+    # reader hides Controller#theme and would recurse through component_for:
+    # then the application's, as Controller#theme reads it.
     def ratacharm_theme
-      theme if application.class.themes.any?
+      return unless application.class.themes.any?
+
+      self.class.slot_definitions.key?(:theme) ? application.theme : theme
+    end
+
+    # The frame itself, or a child down its chain of Blocks: Block#focused=
+    # hands the flag down. Other components' children are no frame.
+    def ratacharm_framed_by?(component, frame)
+      return false if frame.nil?
+      return true if component.equal?(frame)
+
+      frame.is_a?(Components::Block) && ratacharm_framed_by?(component, frame.child)
     end
 
     # Charming's implicit ring (no explicit `focus_ring`) keeps only slots holding a
