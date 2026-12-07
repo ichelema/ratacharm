@@ -89,8 +89,11 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   tipo manca. Chiede il prefisso quando né il tipo né la label lo indicano, per esempio con
   `Documentation` o `Performance`. Il nome esatto lo conferma lo step 1.
 - **Più issue in un branch** solo se hanno la stessa label. È una regola del progetto, più
-  stretta del comando, che chiede solo lo stesso prefisso. Decidi il gruppo prima dello step 1:
-  parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
+  stretta del comando, che chiede solo lo stesso prefisso. Eccezione: issue della stessa classe
+  di [memory/piano.md](memory/piano.md) che si citano a vicenda nella riga «Nella stessa PR»
+  vanno nello stesso branch anche con label diverse. Il prefisso segue la label della
+  maggioranza, `bug` a parità: allo step 1 usalo senza chiedere. Decidi il gruppo prima dello
+  step 1: parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
   elenco di issue a ogni comando (`master ICH-326 ICH-327` → `bug/ICH-326-327`): i
   comandi successivi cercano il branch con il nome ricavato dalle issue.
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
