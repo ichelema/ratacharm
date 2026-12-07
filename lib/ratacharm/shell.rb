@@ -48,8 +48,8 @@ module Ratacharm
         body = super
         return body unless palette_open?
 
-        ratacharm_palette.focused = true
-        ratacharm_palette.app_theme = ratacharm_theme
+        # The slot reader goes through component_for: the open palette, the
+        # focus ring's only slot, comes focused and themed.
         PaletteOverlay.new(body, ratacharm_palette)
       end
     end
