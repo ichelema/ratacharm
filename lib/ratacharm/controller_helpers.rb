@@ -32,7 +32,7 @@ module Ratacharm
       component = super
       if component.is_a?(Ratacharm::Component)
         component.app_theme = ratacharm_theme
-        component.focused = slot.to_sym == @focus.current if @focus
+        component.focused = slot.to_sym == @focus.current&.to_sym if @focus
       end
       component
     end

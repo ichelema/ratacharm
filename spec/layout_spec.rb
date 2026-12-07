@@ -305,6 +305,15 @@ RSpec.describe Ratacharm::Layout do
     expect(rows.call(controller.dispatch_key(key_event("tab")))).to eq(["shown", "*main"])
   end
 
+  # Charming keeps a scope's names as given.
+  it "focuses a slot read by its Symbol when a scope names it with a String" do
+    controller = build_controller(LayoutSpec::DisplayController)
+    controller.dispatch(:show)
+    controller.focus.push_scope(["display"])
+
+    expect(controller.component_for(:display).focused).to be(true)
+  end
+
   # Charming's layout_assigns end with the controller's theme.
   it "paints the chrome with the app theme under a view that pins its own, which keeps it" do
     app = LayoutSpec::ThemedApplication.new
