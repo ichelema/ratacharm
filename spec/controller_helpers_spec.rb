@@ -397,6 +397,45 @@ RSpec.describe Ratacharm::ControllerHelpers do
     expect(controller.component_for(:input).focused).to be(true)
   end
 
+  it "keeps the child of nested focused Blocks focused when its slot is read" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :panel
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:inner) { Ratacharm::Components::Block.new(child: input, title: "Name") }
+      slot(:panel) { Ratacharm::Components::Block.new(child: inner, title: "Form") }
+      define_method(:show) { draw Ratacharm::View.new(panel: panel) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect([controller.component_for(:inner).focused, controller.component_for(:input).focused]).to eq([true, true])
+  end
+
+  # Only a Block hands its flag to its child: another component's child, maybe
+  # a method that takes an argument or another slot's component, is no frame.
+  it "keeps the child rule to Blocks" do
+    tree_class = Class.new(SpecSupport::Tag) { def child(index) = index }
+    linked_class = Class.new(SpecSupport::Tag) { attr_accessor :child }
+
+    flags = [tree_class, linked_class].map do |master_class|
+      controller_class = Class.new(Charming::Controller) do
+        include Ratacharm::ControllerHelpers
+
+        focus_ring :master, :detail
+        slot(:detail) { SpecSupport::Tag.new(text: "d") }
+        slot(:master) { master_class.new(text: "m").tap { |master| master.child = detail if master.respond_to?(:child=) } }
+        define_method(:show) { draw Ratacharm::View.new(master: master, detail: detail) }
+      end
+      controller = build_controller(controller_class)
+      controller.dispatch(:show)
+      controller.component_for(:detail).focused
+    end
+
+    expect(flags).to eq([false, false])
+  end
+
   # Block#height runs the live title too, before the draw: a pane sized with it.
   it "draws the focused Block's child with its cursor when a live title reads the child's slot" do
     view_class = Class.new(Ratacharm::View) do
@@ -602,6 +641,18 @@ RSpec.describe Ratacharm::ControllerHelpers do
       end
 
       expect(themes).to all(equal(app.class.themes[:mocha]))
+    end
+
+    # The controller outlives an error screen: later reads still get the theme.
+    it "hands the theme again after a controller theme raised once" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      own = Class.new(ControllerHelpersSpec::HomeController) do
+        define_method(:theme) { (@raised ||= false) ? application.class.themes[:mocha] : (@raised = true) && raise("no theme yet") }
+      end
+      controller = build_controller(own, app: app)
+
+      expect { controller.component_for(:list) }.to raise_error("no theme yet")
+      expect(controller.component_for(:list).theme).to equal(app.class.themes[:mocha])
     end
 
     # Charming's deprecated convention: a private method named after the slot.

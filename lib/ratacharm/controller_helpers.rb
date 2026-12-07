@@ -43,13 +43,11 @@ module Ratacharm
         end
         if @focus
           # The focused slot read by its name, or its component, under any name,
-          # or that component's child (a Block hands it its flag). Its component
+          # or what it frames (a Block hands its flag to its child). Its component
           # comes from Charming's memo (@slots): building it here would run its
           # factory again while it runs, and a method-resolved slot on every read.
           current = @focus.current&.to_sym
-          target = @slots&.[](current)
-          component.focused = slot.to_sym == current || (!target.nil? &&
-            (component.equal?(target) || (target.respond_to?(:child) && component.equal?(target.child))))
+          component.focused = slot.to_sym == current || ratacharm_framed_by?(component, @slots&.[](current))
         end
       end
       component
@@ -165,6 +163,15 @@ module Ratacharm
       return unless application.class.themes.any?
 
       self.class.slot_definitions.key?(:theme) ? application.theme : theme
+    end
+
+    # The frame itself, or a child down its chain of Blocks: Block#focused=
+    # hands the flag down. Other components' children are no frame.
+    def ratacharm_framed_by?(component, frame)
+      return false if frame.nil?
+      return true if component.equal?(frame)
+
+      frame.is_a?(Components::Block) && ratacharm_framed_by?(component, frame.child)
     end
 
     # Charming's implicit ring (no explicit `focus_ring`) keeps only slots holding a

@@ -45,8 +45,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      con `controller.component_for`, che a ogni lettura dà al componente Ratacharm il
      tema dell'app e il flag `focused` (ICH-363). Il flag aspetta il focus: Charming
      costruisce il ring chiamando `component_for` su ogni slot. Il flag è vero per lo slot a
-     fuoco letto con il suo nome, per il suo componente letto con un altro nome e per il
-     `child` di quel componente (un Block gli passa il flag). Il componente a fuoco viene solo
+     fuoco letto con il suo nome, per il suo componente letto con un altro nome e, se quel
+     componente è un Block, per i `child` della sua catena di Block (`Block#focused=` passa il
+     flag). Il `child` degli altri componenti non conta. Il componente a fuoco viene solo
      dal memo di Charming (`@slots`): costruirlo nella lettura riesegue la sua factory mentre
      gira (`SystemStackError`). `commit_render_artifacts` rilegge gli slot già costruiti prima
      di `ratacharm_sync_view`, perché il commit può spostare il focus.
