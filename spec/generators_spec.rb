@@ -328,7 +328,9 @@ RSpec.describe "ratacharm generators" do
       output
     end
 
-    it "bundles against the local checkouts, boots fresh, passes its own specs, and navigates" do
+    # :e2e — a mutation run with `rspec -I <copy>/lib` excludes it (`--tag '~e2e'`): the
+    # generated app bundles the gem from the copy, which has no gemspec, and always fails.
+    it "bundles against the local checkouts, boots fresh, passes its own specs, and navigates", :e2e do
       app = generate_app
       sh("bundle install --local", app)
       boot = %(bundle exec ruby -e 'require "demo"; require "ratacharm/test_helper"; puts Ratacharm::TestHelper.run_app(Demo::Application.new).last')

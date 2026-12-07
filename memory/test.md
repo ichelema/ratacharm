@@ -16,7 +16,12 @@ con `LANG=C LC_ALL=C`. Struttura nuova:
   `spec/integration/examples_spec.rb`: avvia ogni esempio di `examples/`.
   `spec/integration/gallery_spec.rb`: la galleria con tutti i componenti.
 - Ogni fix ha una spec che fallisce sul codice vecchio; le review hanno controllato le spec
-  con mutazioni (togliere il fix deve far fallire almeno un esempio).
+  con mutazioni (togliere il fix deve far fallire almeno un esempio). Una corsa di mutazione
+  su una copia di `lib/` usa `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
+  senza virgolette diventa una cartella con nome e il comando fallisce): l'esempio `:e2e`
+  di `spec/generators_spec.rb` fa `bundle install --local` di un'app generata che prende la
+  gem dalla copia, senza gemspec, e fallisce sempre. Con quattro suite in parallelo può
+  fallire anche `spec/integration/hangup_spec.rb`: non conta come mutante fermato.
 - `spec/generators_spec.rb` e `spec/cli_spec.rb`: generatori e CLI. Un test genera un'app,
   esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete). Le app
   `--database` non si installano in suite (activerecord non è nel bundle né installato):
