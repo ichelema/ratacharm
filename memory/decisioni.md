@@ -44,7 +44,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      pane dal nome riservato (`display`, `hash`), non sono assign: il layout li legge
      con `controller.component_for`, che a ogni lettura dà al componente Ratacharm il
      tema dell'app e il flag `focused` (ICH-363). Il flag aspetta il focus: Charming
-     costruisce il ring chiamando `component_for` su ogni slot.
+     costruisce il ring chiamando `component_for` su ogni slot. `commit_render_artifacts`
+     rilegge gli slot già costruiti (`@slots`) prima di `ratacharm_sync_view`, perché il
+     commit può spostare il focus; un Block ridà il proprio flag al figlio prima di disegnarlo.
    - `Layout#draw` disegna la view in `content_area(area)`; `Layout#panes` sposta lì i pane
      della view. Le sottoclassi disegnano la cornice e chiamano `super`.
    - La palette di `Shell` resta sopra il layout: `DrawsPalette` avvolge `ratacharm_compose`, non `draw`.
