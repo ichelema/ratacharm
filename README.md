@@ -218,11 +218,11 @@ Before every draw, `ControllerHelpers#draw` sets `focused` on every component
 assign (true for the component of the focused slot, under any assign name) and
 hands over the app theme. `component_for(:name)`, which slot readers call too,
 does the same for the slot's component on every read, so a component a layout
-reads that way while drawing gets them as well. Each read sets both again: give
-a component a theme of its own with `theme:` in its constructor, not with
-`app_theme=`.
-Components with `focusable?` false (display-only components, overlays) are no
-Tab stops.
+reads that way while drawing gets them as well. Each read sets both again, and
+so does every action that responds, for each slot built so far: give a
+component a theme of its own with `theme:` in its constructor, not with
+`app_theme=`, and leave `focused` to the focus ring. Components with
+`focusable?` false (display-only components, overlays) are no Tab stops.
 
 ### Layouts
 
