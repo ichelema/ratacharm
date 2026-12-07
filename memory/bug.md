@@ -10,6 +10,7 @@ documentato). "e2e" = riprodotto con il runtime reale sul terminale di test. I p
 |---|---|---|---|
 | ENV-1 | `Gemfile` con path Windows assoluto: `bundle install` fallisce su Linux | `Gemfile` | corretto (nel repo) |
 | ENV-2 | `exe/ratacharm` tracciato come `100644`: non eseguibile in un clone Linux | `exe/ratacharm` | corretto (bf1967b: modo `100755`) |
+| ENV-3 | In un worktree sotto `.claude/worktrees/<nome>` il `Gemfile` non trova il fork di charming (`../../Fork/…` punta dentro `.claude`) e Bundler usa in silenzio charming 0.4.0 di rubygems: la suite di una PR gira su un Charming diverso da `master` | `Gemfile` | corretto (bc0c707, 2026-12-07, senza issue: `root` toglie `/.claude/worktrees/<nome>` da `__dir__` e i percorsi del fork partono da lì. Provato in un worktree: fork caricato, tre suite verdi. Non provato su Windows/MSYS2) |
 | KEY-1 | i chord ctrl/alt conservano `char`: `ctrl+a` non associato scrive `a` nel TextInput (e2e) | `backend.rb`, `component.rb` | corretto |
 | KEY-2 | lo spazio arriva come `:" "`: `key "space"` e Select con spazio non funzionano (e2e) | `backend.rb` | corretto |
 | KEY-3 | le maiuscole arrivano con `shift: true`: `key "G"` non scatta (e2e) | `backend.rb` | corretto |
