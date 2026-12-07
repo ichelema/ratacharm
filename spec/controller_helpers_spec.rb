@@ -325,6 +325,21 @@ RSpec.describe Ratacharm::ControllerHelpers do
     expect([first.focused, second.focused]).to eq([true, false])
   end
 
+  it "keeps focused on an assign named after a component-less ring entry, holding another slot's component" do
+    editor = Ratacharm::Components::Button.new(label: "x")
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :one, :two
+      slot(:editor) { editor }
+      define_method(:show) { draw Ratacharm::View.new(one: component_for(:editor)) }
+    end
+
+    build_controller(controller_class).dispatch(:show)
+
+    expect(editor.focused).to be(true)
+  end
+
   it "syncs focused onto component assigns from the focus ring" do
     controller.dispatch(:show)
     list = controller.send(:component_for, :list)

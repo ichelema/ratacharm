@@ -178,6 +178,29 @@ module LayoutSpec
     def show = draw(TagView.new(tag: tag))
   end
 
+  # DisplayLayout's slot under the content and read once, in panes: before
+  # Charming moves the focus to the first pane (tag) when the action returns.
+  class MemoLayout < Ratacharm::Layout
+    def panes(area) = {**super, display: row(area)}
+
+    def content_area(area) = area.with(height: area.height - shown.height)
+
+    def draw(frame, area)
+      shown.draw(frame, row(area))
+      super
+    end
+
+    private
+
+    def shown = @shown ||= controller.component_for(:display)
+
+    def row(area) = area.with(y: area.y + area.height - shown.height, height: shown.height)
+  end
+
+  class MemoController < DisplayController
+    layout MemoLayout
+  end
+
   # A screen previewing another theme: its view pins its own `theme:`.
   class PreviewView < Ratacharm::View
     def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "x", style: theme_style(:text)), area.with(width: 1, height: 1))
@@ -303,6 +326,12 @@ RSpec.describe Ratacharm::Layout do
     expect(focus_fg).to eq(Ratacharm::Theme.style(app.class.themes[:nord], :title).fg)
     expect(controller.component_for("display").focused).to be(true) # Charming takes a String too
     expect(rows.call(controller.dispatch_key(key_event("tab")))).to eq(["shown", "*main"])
+  end
+
+  it "shows one focus on the first frame when a layout keeps a slot it read before the focus moved" do
+    controller = build_controller(LayoutSpec::MemoController)
+
+    expect(screen_text(controller.dispatch(:show), width: 10, height: 2).lines.map(&:rstrip)).to eq(["*main", "shown"])
   end
 
   # Charming keeps a scope's names as given.
