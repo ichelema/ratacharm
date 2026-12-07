@@ -18,7 +18,7 @@ progetto sono in [memory/indice.md](memory/indice.md).
 | `memory/` | Memoria del progetto, con l'indice in `memory/indice.md` |
 | `REPORT_REVIEW.md` | Revisione completa del 2026-11-06: scenario, prova e correzione di ogni finding |
 | `hindsight.config.json` | Missioni e pagine del bank Hindsight del progetto |
-| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (prova su un terminale vero), `chiusura-issue` (chiusura dopo il merge, `handoff.md`, retain e reflect), `context7-mcp` |
+| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (prova su un terminale vero), `chiusura-issue` (chiusura dopo il merge e `handoff.md`), `hindsight-ratacharm` (retain e reflect), `context7-mcp` |
 | `.claude/rules/context7.md` | Quando usare Context7 |
 | `.claude/worktrees/` | Worktree delle issue, ignorati da git |
 
@@ -203,8 +203,9 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   e correggi questa tabella. È testo già sintetizzato, senza chiamate LLM: come il recall, è un
   consiglio da controllare sul codice.
 
-- **Retain e reflect**: il retain (`mcp__hindsight__retain`) al passo 3 della chiusura, il
-  reflect (`mcp__hindsight__reflect`) solo al passo 4. Formato e casi d'uso sono in
-  `.claude/skills/chiusura-issue/SKILL.md`.
+- **Retain e reflect**: il retain (`mcp__hindsight__retain`) al passo 3 della chiusura e alla
+  fine di ogni task significativo fuori dalle issue; il reflect (`mcp__hindsight__reflect`) solo al
+  passo 4 della chiusura. Prima di chiamarli leggi `.claude/skills/hindsight-ratacharm/SKILL.md`:
+  formato di `context`, `content` e `tags`, cosa non salvare e quando il reflect serve.
 - La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non
   risponde, prosegui e dillo in una riga.
