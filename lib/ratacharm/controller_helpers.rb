@@ -23,6 +23,20 @@ module Ratacharm
       assign_response(Charming::Response.render(body), "draw(#{view.class})")
     end
 
+    # Charming's lookup, handing a Ratacharm component the app theme and its
+    # focus flag on every read: a layout reads the slots no assign carries (no
+    # pane, a reserved pane name) with controller.component_for while the
+    # screen draws, after ratacharm_sync_view, and may build them right then.
+    # Charming builds the focus ring through here, so the flag waits for it.
+    def component_for(slot)
+      component = super
+      if component.is_a?(Ratacharm::Component)
+        component.app_theme = ratacharm_theme
+        component.focused = slot.to_sym == @focus.current if @focus
+      end
+      component
+    end
+
     private
 
     # A slot's reader is a private method of the screen's controller, so it
