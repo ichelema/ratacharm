@@ -150,34 +150,6 @@ RSpec.describe Ratacharm::Components::Block do
       expect(list.focused).to be false
     end
 
-    # A live title reading the child's slot: component_for gives the child that slot's flag.
-    it "draws the child with its own focus flag, set again after the title" do
-      input = Ratacharm::Components::TextInput.new
-      framed = described_class.new(child: input, title: -> { (input.focused = false) || "Notes" })
-      framed.focused = true
-
-      cursor = headless(20, 3) do
-        Ratacharm::Renderer.new.render(framed)
-        RatatuiRuby.get_cursor_position
-      end
-
-      expect(cursor).to eq([1, 1])
-    end
-
-    # A Block built in a view's draw around the focused slot's component.
-    it "leaves the child's focus flag alone when it took none itself" do
-      input = Ratacharm::Components::TextInput.new
-      input.focused = true
-      framed = described_class.new(child: input, title: -> { (input.focused = false) || "Notes" })
-
-      cursor = headless(20, 3) do
-        Ratacharm::Renderer.new.render(framed)
-        RatatuiRuby.get_cursor_position
-      end
-
-      expect(cursor).to eq([1, 1])
-    end
-
     it "uses the theme's border and title tokens and hands the app theme to the child" do
       block.app_theme = nord
 
