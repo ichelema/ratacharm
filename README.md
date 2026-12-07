@@ -221,8 +221,11 @@ does the same for the slot's component on every read, so a component a layout
 reads that way while drawing gets them as well. Each read sets both again, and
 so does every action that responds, for each slot built so far: give a
 component a theme of its own with `theme:` in its constructor, not with
-`app_theme=`, and leave `focused` to the focus ring. Components with
-`focusable?` false (display-only components, overlays) are no Tab stops.
+`app_theme=`, and leave `focused` to the focus ring. A read keeps a focused
+Block's child focused, down nested Blocks; it does not know the children of
+other composites, nor a slot resolved by a method: read their children through
+them, not as slots of their own. Components with `focusable?` false
+(display-only components, overlays) are no Tab stops.
 
 ### Layouts
 
