@@ -42,10 +42,14 @@ module Ratacharm
           end
         end
         if @focus
-          # ratacharm_sync_view's rule: the focused slot's component, under any name.
-          current = @focus.current
-          target = super(current) if current && ratacharm_app_slot?(current)
-          component.focused = component.equal?(target)
+          # The focused slot read by its name, or its component, under any name,
+          # or that component's child (a Block hands it its flag). Its component
+          # comes from Charming's memo (@slots): building it here would run its
+          # factory again while it runs, and a method-resolved slot on every read.
+          current = @focus.current&.to_sym
+          target = @slots&.[](current)
+          component.focused = slot.to_sym == current || (!target.nil? &&
+            (component.equal?(target) || (target.respond_to?(:child) && component.equal?(target.child))))
         end
       end
       component
