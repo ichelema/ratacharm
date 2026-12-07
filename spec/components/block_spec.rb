@@ -164,6 +164,20 @@ RSpec.describe Ratacharm::Components::Block do
       expect(cursor).to eq([1, 1])
     end
 
+    # A Block built in a view's draw around the focused slot's component.
+    it "leaves the child's focus flag alone when it took none itself" do
+      input = Ratacharm::Components::TextInput.new
+      input.focused = true
+      framed = described_class.new(child: input, title: "Notes")
+
+      cursor = headless(20, 3) do
+        Ratacharm::Renderer.new.render(framed)
+        RatatuiRuby.get_cursor_position
+      end
+
+      expect(cursor).to eq([1, 1])
+    end
+
     it "uses the theme's border and title tokens and hands the app theme to the child" do
       block.app_theme = nord
 
