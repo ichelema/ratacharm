@@ -120,6 +120,7 @@ module LayoutSpec
 
   class ThemedApplication < Charming::Application
     theme :nord, built_in: "nord"
+    theme :mocha, built_in: "catppuccin-mocha"
     routes { root "home#show" }
   end
 
@@ -142,6 +143,7 @@ module LayoutSpec
     focus_ring :tag
     slot(:tag) { Tag.new(text: "main") }
     slot(:status) { Ratacharm::Components::StatusBar.new(left: "3 jobs") }
+    slot(:panel) { Ratacharm::View.new } # a plain View: no focus flag to take
 
     def show = draw(TagView.new(tag: tag))
   end
@@ -253,19 +255,31 @@ RSpec.describe Ratacharm::Layout do
     expect([themed.component_for(:sidebar).theme, themed.component_for(:tag).theme]).to all(equal(nord))
   end
 
-  it "themes a slot the layout reads with controller.component_for, built while the layout draws" do
+  it "themes a slot the layout reads with controller.component_for, built while the layout draws, following use_theme" do
     app = LayoutSpec::ThemedApplication.new
     controller = build_controller(LayoutSpec::StatusController, app: app)
-    footer = Ratacharm::Theme.style(app.class.themes[:nord], :footer)
-    body = controller.dispatch(:show).body
-
-    cell = headless(20, 2) do
-      Ratacharm::Renderer.new.render(body)
-      RatatuiRuby.get_cell_at(0, 1).then { |status| [status.fg, status.bg] }
+    footer = ->(name) { Ratacharm::Theme.style(app.class.themes[name], :footer).then { |style| [style.fg, style.bg] } }
+    status_cell = lambda do
+      body = controller.dispatch(:show).body
+      headless(20, 2) do
+        Ratacharm::Renderer.new.render(body)
+        RatatuiRuby.get_cell_at(0, 1).then { |status| [status.fg, status.bg] }
+      end
     end
 
-    expect(cell).to eq([footer.fg, footer.bg])
-    expect(controller.component_for(:status)).to have_attributes(theme: equal(app.class.themes[:nord]), focused: false)
+    expect(status_cell.call).to eq(footer.call(:nord))
+    app.use_theme(:mocha)
+    expect(status_cell.call).to eq(footer.call(:mocha))
+    expect(footer.call(:mocha)).not_to eq(footer.call(:nord))
+    expect(controller.component_for(:status).focused).to be(false)
+    expect(controller.component_for(:panel)).to be_a(Ratacharm::View) # no focused= on a plain View
+  end
+
+  it "themes a slot read before the focus exists and leaves its focus flag alone" do
+    app = LayoutSpec::ThemedApplication.new
+    controller = build_controller(LayoutSpec::StatusController, app: app)
+
+    expect(controller.component_for(:status)).to have_attributes(theme: equal(app.class.themes[:nord]), focused: nil)
   end
 
   it "gives focus and theme to the slot of a pane with a reserved name, and takes the focus back" do
