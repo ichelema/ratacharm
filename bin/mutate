@@ -1,0 +1,90 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Mutation check: each mutant replaces one exact snippet in a copy of lib/, and the specs
+# run against the copy. A mutant is killed when at least one spec fails.
+#
+#   bin/mutate MUTANTS.yml
+#
+# MUTANTS.yml is a list of entries:
+#
+#   - id: no_kwargs_empty
+#     file: lib/ratacharm/view.rb
+#     from: "args.empty? && kwargs.empty?"   # must occur exactly once in the file
+#     to: "args.empty?"
+#     specs: [spec/view_spec.rb]            # optional; the whole suite when missing
+#
+# A mutant that survives its listed specs runs again on the whole suite: a spec in another
+# file may stop it. The `:e2e` example is left out (`--tag ~e2e`): it bundles the gem from
+# the copy, which has no gemspec. Mutants run one at a time, as the hangup specs can fail
+# under parallel load. Exits 1 unless every mutant is killed.
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+require "yaml"
+
+ROOT = File.expand_path("..", __dir__)
+# Proves the specs loaded the mutated copy, not the gem's own lib/.
+PROBE = <<~'RUBY'
+  at_exit { warn("MUTATE_PROBE loaded=#{$LOADED_FEATURES.include?(ENV.fetch("MUTATE_TARGET"))}") }
+RUBY
+
+def load_mutants(path)
+  mutants = YAML.safe_load_file(path)
+  abort "#{path}: expected a list of mutants" unless mutants.is_a?(Array) && !mutants.empty?
+  mutants.each_with_index do |mutant, index|
+    missing = %w[id file from to].reject { |key| mutant.is_a?(Hash) && mutant[key].is_a?(String) }
+    abort "#{path}: mutant #{index + 1} lacks #{missing.join(", ")}" if missing.any?
+    abort "#{path}: #{mutant["id"]}: file must be under lib/" unless mutant["file"].start_with?("lib/")
+  end
+end
+
+# The rspec result on the mutated copy: :killed, :survived or :unloaded, with the failing specs.
+def run(copy, target, specs)
+  probe = File.join(copy, "mutate_probe.rb")
+  File.write(probe, PROBE)
+  command = ["bundle", "exec", "rspec", "-I", File.join(copy, "lib"), "-r", probe, "--tag", "~e2e", *specs]
+  output, = Open3.capture2e({"MUTATE_TARGET" => target}, *command, chdir: ROOT)
+  broken = output.match?(/[1-9]\d* errors? occurred outside of examples/)
+  # A mutant that breaks the syntax never enters $LOADED_FEATURES: its error names the copy.
+  loaded = output.include?("MUTATE_PROBE loaded=true") || (broken && output.include?(target))
+  return [:unloaded, []] unless loaded
+
+  failing = output.scan(/^rspec (\S+)/).flatten.map { |spec| spec.delete_prefix("#{ROOT}/").delete_prefix("./") }
+  [(failing.any? || broken) ? :killed : :survived, broken ? ["(load error)"] : failing]
+end
+
+def mutate(mutant)
+  Dir.mktmpdir("ratacharm-mutate-") do |dir|
+    copy = File.realpath(dir)
+    FileUtils.cp_r(File.join(ROOT, "lib"), copy)
+    target = File.join(copy, mutant["file"])
+    return ["ERROR", "#{mutant["file"]} not found"] unless File.file?(target)
+
+    source = File.read(target)
+    count = source.scan(mutant["from"]).size
+    return ["ERROR", "from occurs #{count} times in #{mutant["file"]}"] unless count == 1
+
+    File.write(target, source.sub(mutant["from"]) { mutant["to"] })
+    specs = Array(mutant["specs"])
+    status, failing = run(copy, target, specs)
+    status, failing = run(copy, target, []) if status == :survived && specs.any?
+    case status
+    when :killed then ["KILLED", failing.first(4).join(" ")]
+    when :survived then ["SURVIVED", specs.any? ? "listed specs and whole suite pass" : "whole suite passes"]
+    else ["ERROR", "the specs did not load the mutated copy"]
+    end
+  end
+end
+
+abort "usage: bin/mutate MUTANTS.yml" unless ARGV.size == 1 && File.file?(ARGV[0])
+
+results = load_mutants(ARGV[0]).map do |mutant|
+  verdict, detail = mutate(mutant)
+  puts format("%-8s %s: %s", verdict, mutant["id"], detail)
+  verdict
+end
+killed = results.count("KILLED")
+puts "#{results.size} mutants: #{killed} killed, #{results.count("SURVIVED")} survived, #{results.count("ERROR")} errors"
+exit((killed == results.size) ? 0 : 1)

@@ -16,12 +16,17 @@ con `LANG=C LC_ALL=C`. Struttura nuova:
   `spec/integration/examples_spec.rb`: avvia ogni esempio di `examples/`.
   `spec/integration/gallery_spec.rb`: la galleria con tutti i componenti.
 - Ogni fix ha una spec che fallisce sul codice vecchio; le review hanno controllato le spec
-  con mutazioni (togliere il fix deve far fallire almeno un esempio). Una corsa di mutazione
-  su una copia di `lib/` usa `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
-  senza virgolette diventa una cartella con nome e il comando fallisce): l'esempio `:e2e`
-  di `spec/generators_spec.rb` fa `bundle install --local` di un'app generata che prende la
-  gem dalla copia, senza gemspec, e fallisce sempre. Con quattro suite in parallelo può
-  fallire anche `spec/integration/hangup_spec.rb`: non conta come mutante fermato.
+  con mutazioni (togliere il fix deve far fallire almeno un esempio).
+- `bin/mutate <file>.yml` esegue i mutanti (formato nel commento in testa allo script): per
+  ognuno copia `lib/`, sostituisce `from` (deve comparire una volta sola) e lancia le `specs`
+  indicate con `-I <copia>/lib`; un sopravvissuto riprova sulla suite intera. Esiti:
+  `KILLED`, `SURVIVED`, `ERROR` (`from` assente o ripetuto, copia non caricata); un errore di
+  sintassi nella copia conta come `KILLED (load error)`. Esce con 1 se un mutante non è
+  fermato. Gira un mutante per volta: in parallelo `spec/integration/hangup_spec.rb` può
+  fallire da sola. Esclude l'esempio `:e2e` di `spec/generators_spec.rb`, che fa
+  `bundle install --local` di un'app generata con la gem presa dalla copia, senza gemspec, e
+  fallisce sempre. A mano: `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
+  senza virgolette diventa una cartella con nome).
 - `spec/generators_spec.rb` e `spec/cli_spec.rb`: generatori e CLI. Un test genera un'app,
   esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete). Le app
   `--database` non si installano in suite (activerecord non è nel bundle né installato):

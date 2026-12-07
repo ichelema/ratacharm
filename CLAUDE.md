@@ -104,6 +104,12 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 - **Confine accanto al bug**: una mutazione realistica della correzione deve far fallire almeno
   una spec. Nella revisione completa 27 mutazioni realistiche passavano la suite: le spec dei
   fix fissavano il caso del bug, non il confine accanto.
+- **Mutanti nel piano**: il piano di `2_work-issue` ha una sezione «Mutanti», con le mutazioni
+  realistiche di ogni correzione, almeno una per lato del confine, nel formato YAML di
+  `bin/mutate` (`id`, `file`, `from`, `to`, `specs`). Dopo l'implementazione eseguile con
+  `bin/mutate <file>.yml`, con il file nello scratchpad. Un mutante sopravvissuto diventa una
+  spec, oppure una riga nella PR che spiega perché è equivalente. La PR riporta i mutanti
+  fermati sul totale.
 - **Verifica prima della PR**: tutto verde nelle tre configurazioni della suite e in
   `standardrb`. In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`:
   vedi [memory/ambiente.md](memory/ambiente.md).
