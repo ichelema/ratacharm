@@ -97,6 +97,7 @@ module Ratacharm
           x: area.x, y: area.y + 1, width: area.width, height: (area.height - 1).clamp(0, options.length)
         )
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
+        List.rewind(@state, options.length, list.height)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: options.map { |option| option_text(option) },
