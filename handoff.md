@@ -1,43 +1,42 @@
 # Handoff — prossima sessione
 
-Aggiornato il 2026-12-06. Questo file dice solo cosa fare nella prossima sessione. Le regole di
+Aggiornato il 2026-12-07. Questo file dice solo cosa fare nella prossima sessione. Le regole di
 lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 [memory/indice.md](memory/indice.md).
 
 ## Stato
 
-- Ultimo merge su `master`: PR #40 (ICH-359, ICH-360, ICH-361 e ICH-362, `51bdd82`). Nessuna
-  issue in corso, nessuna PR aperta, nessun worktree aperto.
-- Le issue della revisione nella classe «Nomi che collidono con i metodi» di
-  [memory/piano.md](memory/piano.md) sono chiuse. Resta ICH-667 (slot `theme`), nata dalla
-  review della PR #40, in Backlog e fuori dall'ordine.
-- Fase F5 in corso: 9 issue aperte, ICH-363…ICH-371, più ICH-202 dopo ICH-370.
-- ICH-632 è in Backlog, fuori dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress
-  per il `Refs ICH-641` della PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #40 (`84f9560`): 1282 esempi, 0 fallimenti nelle tre
+- Ultimo merge su `master`: PR #41 (ICH-363, `e83ac80`). Nessuna issue in corso, nessuna PR
+  aperta, nessun worktree aperto.
+- Fase F5 in corso: 8 issue aperte, ICH-364…ICH-371, più ICH-202 dopo ICH-370.
+- ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
+  dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
+  PR #34, ma il lavoro non è cominciato.
+- Ultima suite, sul branch della PR #41 (`acfb49f`): 1302 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-363 (`[050]`, tema e focus agli slot che il layout
-   legge con `component_for`). Non è bloccata. Ha la label `Documentation`, quindi lo step 1
-   chiede il prefisso del branch. Proponi il comando e fermati.
+2. La prossima issue dell'ordine è ICH-364 (`[051]`, offset di scroll che nasconde le opzioni
+   in Select e `Form::Multiselect`). Non è bloccata e ha la label `Bug`, quindi il branch è
+   `bug/ICH-364`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Proponi il
+   comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-363
+   /trinity:workflow:1_create-worktree master ICH-364
    ```
 
-3. Dopo ICH-363 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+3. Dopo ICH-364 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
    vincoli: ICH-364 e ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e
    `text_input.rb`.
 
 ## Decisioni che servono all'utente
 
 - **ICH-667** (slot `theme`): quando lavorarla. Non ha un posto nell'ordine di
-  [memory/piano.md](memory/piano.md); tocca la stessa area di ICH-363 (tema degli slot del
-  layout), quindi può seguirla.
+  [memory/piano.md](memory/piano.md). Tocca `ratacharm_theme`, che dopo la PR #41 legge
+  `application.theme` quando esiste `slot(:theme)`.
 - **Limiti LOW della PR #40**: il commento sulla PR elenca quattro limiti non corretti
   (`warn(uplevel:)` dietro un lettore, `private :presence` in una sottoclasse di View, la spec di
   `warn` con `RUBYOPT=-W0`, il nome `title` nella spec dei privati). Aprire issue oppure
