@@ -343,6 +343,15 @@ RSpec.describe Ratacharm::Layout do
     expect(controller.component_for(:display).focused).to be(true)
   end
 
+  # Charming would call Kernel#format as a slot of that name.
+  it "unfocuses a slot read while a scope focuses a name that is no slot" do
+    controller = build_controller(LayoutSpec::DisplayController)
+    controller.dispatch(:show)
+    controller.focus.push_scope([:format])
+
+    expect(controller.component_for(:display).focused).to be(false)
+  end
+
   # Charming's layout_assigns end with the controller's theme.
   it "paints the chrome with the app theme under a view that pins its own, which keeps it" do
     app = LayoutSpec::ThemedApplication.new

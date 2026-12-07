@@ -168,7 +168,7 @@ RSpec.describe Ratacharm::Components::Block do
     it "leaves the child's focus flag alone when it took none itself" do
       input = Ratacharm::Components::TextInput.new
       input.focused = true
-      framed = described_class.new(child: input, title: "Notes")
+      framed = described_class.new(child: input, title: -> { (input.focused = false) || "Notes" })
 
       cursor = headless(20, 3) do
         Ratacharm::Renderer.new.render(framed)
