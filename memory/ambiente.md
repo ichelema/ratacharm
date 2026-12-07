@@ -24,12 +24,12 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby (`setdef/RatatuiRuby`) è il
   tag `v1.5.2` pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
 - `Gemfile.lock` è ignorato da git (gem, non app).
-- Nei worktree in `.claude/worktrees/<nome>` il `Gemfile` non trova il fork di charming
-  (`../../Fork/...` punta dentro `.claude`) e usa charming 0.4.0 di rubygems: serve
-  `bundle install` nel worktree. La gem differisce dal fork (`08b97c8`) solo in
-  `lib/charming/welcome/show_view.rb` (2026-11-17). Per la suite con il fork da un worktree
-  usa un `Gemfile` temporaneo fuori dal repo, con `gemspec path: "<worktree>"` e
-  `gem "charming", path: "<fork>"`, passato con `BUNDLE_GEMFILE` (ICH-325, 2026-11-20).
+- Nei worktree in `.claude/worktrees/<nome>` il `Gemfile` cerca il fork di charming dalla
+  root del checkout principale: toglie `/.claude/worktrees/<nome>` da `__dir__` (2026-12-07).
+  Prima `../../Fork/...` puntava dentro `.claude` e Bundler usava in silenzio charming 0.4.0
+  di rubygems. In un worktree senza `Gemfile.lock` esegui `bundle install --local`: nessun
+  hook lo fa (su questo clone Linux `.git/hooks/post-checkout` non esiste, 2026-12-07). Il
+  `Gemfile` esterno con `BUNDLE_GEMFILE` non serve più.
 - Una sessione entrata in un worktree con `EnterWorktree` è isolata lì: rifiuta
   `git worktree add` verso un altro path di `.claude/worktrees/`, i comandi git composti e le
   funzioni di shell, e i subagenti che lancia ereditano l'isolamento (ogni loro Bash in un

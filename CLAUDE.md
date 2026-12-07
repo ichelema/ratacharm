@@ -105,8 +105,8 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   una spec. Nella revisione completa 27 mutazioni realistiche passavano la suite: le spec dei
   fix fissavano il caso del bug, non il confine accanto.
 - **Verifica prima della PR**: tutto verde nelle tre configurazioni della suite e in
-  `standardrb`. Nei worktree il `Gemfile` non trova il fork di Charming: vedi
-  [memory/ambiente.md](memory/ambiente.md).
+  `standardrb`. In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`:
+  vedi [memory/ambiente.md](memory/ambiente.md).
 
   ```sh
   bundle exec rspec
