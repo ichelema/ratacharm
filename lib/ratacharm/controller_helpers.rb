@@ -45,7 +45,7 @@ module Ratacharm
           # ratacharm_sync_view's rule: the focused slot's component, under any name.
           current = @focus.current
           target = super(current) if current && ratacharm_app_slot?(current)
-          component.focused = target ? component.equal?(target) : slot.to_sym == current&.to_sym
+          component.focused = component.equal?(target)
         end
       end
       component
