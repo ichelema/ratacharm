@@ -484,6 +484,13 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(themed.dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
     end
 
+    it "follows a controller that picks its own theme, as Charming's views do" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      own = Class.new(ControllerHelpersSpec::HomeController) { define_method(:theme) { application.class.themes[:mocha] } }
+
+      expect(build_controller(own, app: app).dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
+    end
+
     # The slot's reader hides Charming's Controller#theme.
     it "themes a slot named theme from the application" do
       app = ControllerHelpersSpec::ThemedApplication.new

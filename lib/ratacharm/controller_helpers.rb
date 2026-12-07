@@ -140,11 +140,13 @@ module Ratacharm
 
     # The application's active Charming theme once it registers any
     # (`theme :dark, built_in: "tokyonight"` + `use_theme`); nil keeps ratatui's
-    # terminal-default look, so apps opt into theming explicitly. Read from the
-    # application, as Controller#theme does: a slot(:theme) reader hides that
-    # method and would recurse through component_for.
+    # terminal-default look, so apps opt into theming explicitly. A slot(:theme)
+    # reader hides Controller#theme and would recurse through component_for:
+    # then the application's, as Controller#theme reads it.
     def ratacharm_theme
-      application.theme if application.class.themes.any?
+      return unless application.class.themes.any?
+
+      self.class.slot_definitions.key?(:theme) ? application.theme : theme
     end
 
     # Charming's implicit ring (no explicit `focus_ring`) keeps only slots holding a
