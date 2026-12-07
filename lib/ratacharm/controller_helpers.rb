@@ -41,7 +41,12 @@ module Ratacharm
             @ratacharm_theming = false
           end
         end
-        component.focused = slot.to_sym == @focus.current&.to_sym if @focus
+        if @focus
+          # ratacharm_sync_view's rule: the focused slot's component, under any name.
+          current = @focus.current
+          target = super(current) if current && ratacharm_app_slot?(current)
+          component.focused = target ? component.equal?(target) : slot.to_sym == current&.to_sym
+        end
       end
       component
     end

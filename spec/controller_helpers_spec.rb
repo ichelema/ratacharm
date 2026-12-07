@@ -340,6 +340,21 @@ RSpec.describe Ratacharm::ControllerHelpers do
     expect(editor.focused).to be(true)
   end
 
+  it "flags the focused slot's component when component_for reads it under another slot's name" do
+    controller_class = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :main
+      slot(:main) { SpecSupport::Tag.new(text: "m") }
+      slot(:current) { main }
+      define_method(:show) { draw Ratacharm::View.new(main: main) }
+    end
+    controller = build_controller(controller_class)
+    controller.dispatch(:show)
+
+    expect(controller.component_for(:current).focused).to be(true)
+  end
+
   it "syncs focused onto component assigns from the focus ring" do
     controller.dispatch(:show)
     list = controller.send(:component_for, :list)
