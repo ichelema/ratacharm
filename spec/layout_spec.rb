@@ -148,6 +148,13 @@ module LayoutSpec
     def show = draw(TagView.new(tag: tag))
   end
 
+  # A Tag painted with the theme: its focus style while focused.
+  class ThemedTag < Tag
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{"*" if focused}#{text}", style: focused ? focus_style : theme_style(:text)), area)
+    end
+  end
+
   # A pane named like Object#display, which no assign can take: the layout
   # reads its slot with controller.component_for.
   class DisplayLayout < Ratacharm::Layout
@@ -165,7 +172,7 @@ module LayoutSpec
     include Ratacharm::ControllerHelpers
 
     layout DisplayLayout
-    slot(:display) { Tag.new(text: "shown") }
+    slot(:display) { ThemedTag.new(text: "shown") }
     slot(:tag) { Tag.new(text: "main") }
 
     def show = draw(TagView.new(tag: tag))
@@ -287,8 +294,13 @@ RSpec.describe Ratacharm::Layout do
     controller = build_controller(LayoutSpec::DisplayController, app: app)
     rows = ->(response) { screen_text(response, width: 10, height: 2).lines.map(&:rstrip) }
 
-    expect(rows.call(controller.dispatch(:show))).to eq(["*shown", "main"])
-    expect(controller.component_for(:display).theme).to equal(app.class.themes[:nord])
+    response = controller.dispatch(:show)
+    expect(rows.call(response)).to eq(["*shown", "main"])
+    focus_fg = headless(10, 2) do
+      Ratacharm::Renderer.new.render(response.body)
+      RatatuiRuby.get_cell_at(0, 0).fg
+    end
+    expect(focus_fg).to eq(Ratacharm::Theme.style(app.class.themes[:nord], :title).fg)
     expect(controller.component_for("display").focused).to be(true) # Charming takes a String too
     expect(rows.call(controller.dispatch_key(key_event("tab")))).to eq(["shown", "*main"])
   end
