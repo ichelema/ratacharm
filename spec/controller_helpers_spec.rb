@@ -378,7 +378,7 @@ RSpec.describe Ratacharm::ControllerHelpers do
     controller.dispatch(:show)
 
     expect { 3.times { controller.component_for(:list) } }.not_to change(controller, :built)
-    expect(controller.component_for(:editor).focused).to be(true) # no memo: matched by its name
+    expect(controller.component_for("editor").focused).to be(true) # no memo: matched by its name, a String too
   end
 
   # A Block hands its flag to its child, which may be a slot of its own.
