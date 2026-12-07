@@ -491,6 +491,19 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(build_controller(own, app: app).dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
     end
 
+    # Charming's deprecated convention: a private method named after the slot.
+    it "themes a slot resolved by its method, read with component_for" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      named = Class.new(ControllerHelpersSpec::HomeController) do
+        private
+
+        def status = @status ||= Ratacharm::Components::StatusBar.new(left: "x")
+      end
+      allow(Charming).to receive(:deprecate) # its warning is no part of this example
+
+      expect(build_controller(named, app: app).component_for(:status).theme).to equal(app.class.themes[:nord])
+    end
+
     # The slot's reader hides Charming's Controller#theme.
     it "themes a slot named theme from the application" do
       app = ControllerHelpersSpec::ThemedApplication.new
