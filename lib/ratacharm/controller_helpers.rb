@@ -127,9 +127,15 @@ module Ratacharm
 
     # Charming defines the layout focus scope when the action returns, which can
     # move the focus (first frame, changed panes): sync again before the paint.
+    # The slots built so far (Charming's memo, @slots) are read again first, as a
+    # layout may keep a component it read in panes, before the move; the view's
+    # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
       super
-      ratacharm_sync_view(response.body) if response
+      return unless response
+
+      @slots&.keys&.each { |name| component_for(name) }
+      ratacharm_sync_view(response.body)
     end
 
     # The application's active Charming theme once it registers any
