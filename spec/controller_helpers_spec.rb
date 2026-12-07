@@ -469,6 +469,14 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(themed.dispatch(:show).body.theme).to equal(app.class.themes[:mocha])
     end
 
+    # The slot's reader hides Charming's Controller#theme.
+    it "themes a slot named theme from the application" do
+      app = ControllerHelpersSpec::ThemedApplication.new
+      named = Class.new(ControllerHelpersSpec::HomeController) { slot(:theme) { SpecSupport::Tag.new(text: "t") } }
+
+      expect(build_controller(named, app: app).component_for(:theme).theme).to equal(app.class.themes[:nord])
+    end
+
     it "keeps a theme the view brings itself" do
       own = Charming::UI::Theme.load_builtin("phosphor")
       view = Ratacharm::View.new(theme: own)
