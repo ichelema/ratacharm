@@ -12,19 +12,20 @@ progetto sono in [memory/indice.md](memory/indice.md).
 | `lib/ratacharm/components/` | Componenti, un file per componente |
 | `lib/ratacharm/generators/` | Generatori di `ratacharm new` e `ratacharm generate`, con i template in `templates/` |
 | `exe/ratacharm` | Eseguibile della CLI |
-| `spec/` | Suite RSpec: fondamenta in `spec/`, componenti in `spec/components/`, end-to-end in `spec/integration/` |
+| `bin/mutate` | Verifica dei mutanti YAML definiti nel piano (regola «Mutanti nel piano») |
+| `spec/` | Suite RSpec: fondamenta in `spec/`, componenti in `spec/components/`, end-to-end in `spec/integration/`, helper in `spec/support/` |
 | `examples/` | App di esempio, una per cartella |
 | `handoff.md` | Cosa fare nella prossima sessione |
 | `memory/` | Memoria del progetto, con l'indice in `memory/indice.md` |
 | `REPORT_REVIEW.md` | Revisione completa del 2026-11-06: scenario, prova e correzione di ogni finding |
 | `hindsight.config.json` | Missioni e pagine del bank Hindsight del progetto |
-| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (prova su un terminale vero), `chiusura-issue` (chiusura dopo il merge e `handoff.md`), `hindsight-ratacharm` (retain e reflect), `context7-mcp` |
+| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (terminale headless `rcvt` su `libghostty-vt`), `chiusura-issue` (chiusura dopo il merge e `handoff.md`), `hindsight-ratacharm` (retain e reflect), `context7-mcp` |
 | `.claude/rules/context7.md` | Quando usare Context7 |
-| `.claude/worktrees/` | Worktree delle issue, ignorati da git |
+| `.claude/worktrees/` | Worktree delle issue e delle review (`review+…`), ignorati da git |
 
 ## Come riprendere il lavoro
 
-Quando l'utente chiede di riprendere o di continuare (per esempio: riprendi, continua, vai):
+Quando l'utente chiede di riprendere:
 
 1. Controlla di essere nel checkout principale su `master`. Se sei su un altro branch o in un
    worktree, fermati e chiedi all'utente.
@@ -43,17 +44,18 @@ skill `trinity:linear`. Fasi, ordine, classi di causa e vincoli sono in
 ### Comandi
 
 L'utente lancia i comandi della tabella: il modello non può invocarli. Proponi il comando con i
-suoi argomenti e fermati.
+suoi argomenti in un blocco di codice e fermati.
 
 | Passo | Comando | Cosa fa |
 |---|---|---|
-| 1 | `/trinity:workflow:1_create-worktree master ICH-<n>` | Crea branch e worktree da `origin/master` |
-| 2 | `/trinity:workflow:2_work-issue ICH-<n>` | Implementa l'issue nel worktree fino alla PR |
-| 3 | `/trinity:workflow:2_work-simplify ICH-<n>` | Semplifica il codice della PR |
-| 4 | `/trinity:workflow:2_work-verify ICH-<n>` | Facoltativo: prova l'app su un terminale vero con la skill `.claude/skills/verify/` |
-| 5 | `/trinity:workflow:3_independent-review ICH-<n>` | Review avversaria in sola lettura |
-| 6 | Merge della PR | Lo fa l'utente |
-| 7 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la chiusura di `.claude/skills/chiusura-issue/SKILL.md` |
+| 1 | `/trinity:workflow:1_create-worktree master <ID...>` | Crea branch e worktree da `origin/master` |
+| 2 | `/trinity:workflow:2_work-issue <ID...>` | Implementa le issue nel worktree fino alla PR |
+| 3 | `/trinity:workflow:2_work-simplify <ID...>` | Semplifica il codice della PR |
+| 4 | `/trinity:workflow:2_work-verify <ID...>` | Facoltativo: prova l'app sul terminale headless `rcvt` (skill `.claude/skills/verify/`) |
+| 5 | `/trinity:workflow:3_independent-review <ID...> [hard|soft]` | Review avversaria in sola lettura (di solito `soft`; `hard` per modifiche più delicate) |
+| 6 | `/trinity:workflow:4_review-fix-loop <ID...>` | In alternativa: due review in parallelo e fix in al massimo 3 round |
+| 7 | Merge della PR | Lo fa l'utente, con tre suite verdi, `standardrb` pulito e nessun BLOCKER/HIGH aperto |
+| 8 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la chiusura di `.claude/skills/chiusura-issue/SKILL.md` |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
@@ -62,8 +64,9 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 - **Scelta**: prendi la prima issue aperta nell'ordine del titolo (`[001]`…`[104]`), con le
   eccezioni di [memory/piano.md](memory/piano.md). Le issue che la bloccano devono essere già in
   `master`.
-- **Inizio**: leggi l'issue in Linear e, se viene dalla revisione completa, la sua sezione in
-  `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e sulla classe dell'issue.
+- **Inizio**: all'avvio di `2_work-issue`, leggi l'issue in Linear e, se viene dalla revisione
+  completa, la sua sezione in `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e
+  sulla classe dell'issue (non farlo nel turno che propone solo `1_create-worktree`).
 - **Memoria nel piano**: il piano di `2_work-issue` ha una sezione «Memoria consultata». Contiene:
   - la query del recall (regola «Inizio») e i fatti utili trovati, con la data, oppure «nessun
     fatto utile». Vale anche un recall fatto prima nella stessa sessione, se la query copriva le
@@ -93,9 +96,10 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   di [memory/piano.md](memory/piano.md) che si citano a vicenda nella riga «Nella stessa PR»
   vanno nello stesso branch anche con label diverse. Il prefisso segue la label della
   maggioranza, `bug` a parità: allo step 1 usalo senza chiedere. Decidi il gruppo prima dello
-  step 1: parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo stesso
-  elenco di issue a ogni comando (`master ICH-326 ICH-327` → `bug/ICH-326-327`): i
-  comandi successivi cercano il branch con il nome ricavato dalle issue.
+  step 1: parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo
+  stesso elenco di issue nello stesso ordine al passo 1 (`master ICH-326 ICH-327` →
+  `bug/ICH-326-327`) e ai passi di lavoro e review (`ICH-326 ICH-327`), che ricavano il branch da
+  quell'elenco; `5_remove-worktree` usa invece il nome del worktree (`bug+ICH-326-327`).
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
   un'issue di sola spec, la spec deve fallire sul mutante descritto nell'issue. Per un panic o
   un draw che non torna vedi [memory/test.md](memory/test.md).
@@ -113,9 +117,10 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `bin/mutate <file>.yml`, con il file nello scratchpad. Un mutante sopravvissuto diventa una
   spec, oppure una riga nella PR che spiega perché è equivalente. La PR riporta i mutanti
   fermati sul totale.
-- **Verifica prima della PR**: tutto verde nelle tre configurazioni della suite e in
-  `standardrb`. In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`:
-  vedi [memory/ambiente.md](memory/ambiente.md).
+- **Verifica prima della PR, dopo `2_work-simplify` e dopo ogni fix della review**: tutto verde
+  nelle tre configurazioni della suite e in `standardrb` (e `bin/mutate` se la modifica tocca la
+  correzione). In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`: vedi
+  [memory/ambiente.md](memory/ambiente.md).
 
   ```sh
   bundle exec rspec
@@ -131,12 +136,12 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   recall sul sintomo (nome della spec, messaggio d'errore, configurazione). Se il fallimento è
   già noto, segui quello che dice la memoria.
 - **PR** verso `master`, con un `Fixes ICH-<n>` per ogni issue, ognuno sulla sua riga, e i
-  conteggi delle tre suite. Il merge lo fa l'utente.
+  conteggi delle tre suite. Non citare issue fuori dal branch con `Refs` o altre parole magiche di
+  Linear: l'automazione GitHub → Linear le sposta a In Progress. Il merge lo fa l'utente.
 - **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
   nella riga di ogni issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
   completa ha la sua riga RC-, e `<ID>` è l'ID RC-. Per un'altra issue aggiungi una riga
-  `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file; crea la sezione
-  se manca.
+  `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file.
 - **Lingua**: commit, titolo e descrizione della PR in inglese (il progetto Linear ha la label
   `git:en`), come il README e i commenti nel codice. Il testo delle issue (label `lang:it`),
   `handoff.md`, `memory/` e questo file sono in italiano.
@@ -174,9 +179,10 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
 - Il bank è `ratacharm`: lo shim MCP lo ricava dal remote `origin`. Usa i tool
   `mcp__hindsight__*`, non comandi shell. L'unica eccezione è la lettura completa di un periodo
   con `curl` in GET, descritta nella skill.
-- Recall e retain automatici sono spenti: li chiami tu.
-- **Recall** (`mcp__hindsight__recall`) all'inizio di ogni issue, con una query sul componente
-  e sulla classe dell'issue. Il piano di `2_work-issue` ne riporta l'esito (regola «Memoria nel
+- Recall e retain automatici sono spenti: li chiami tu. All'avvio un hook mostra solo il mental
+  model «Apprendimenti ricorrenti e criticità»: è un consiglio, come il recall.
+- **Recall** (`mcp__hindsight__recall`) all'avvio di `2_work-issue`, con una query sul componente e
+  sulla classe dell'issue. Il piano di `2_work-issue` ne riporta l'esito (regola «Memoria nel
   piano»):
 
   ```json
@@ -187,8 +193,8 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   «Prima di una domanda all'utente» e «Fallimento inatteso»), con una query sul tema della
   domanda o sul sintomo.
 
-- **Pagine**: all'avvio l'hook mostra solo «Apprendimenti ricorrenti e criticità». Le altre
-  pagine del bank si leggono con `mcp__hindsight__get_page` e il loro id:
+- **Pagine**: le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con
+  `mcp__hindsight__get_page` e il loro id:
 
   <!-- prettier-ignore -->
   | Pagina | `page_id` |
