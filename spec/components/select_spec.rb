@@ -136,6 +136,42 @@ RSpec.describe Ratacharm::Components::Select do
     end
   end
 
+  # ratatui keeps the offset of the last draw: a list that shrank or a pane
+  # that grew showed the last options over blank rows, the first ones hidden.
+  describe "scroll offset" do
+    let(:select) { described_class.new(options: (1..20).map { |n| "opt#{n}" }) }
+
+    def open_at_end(select)
+      select.handle_key(key_event("enter"))
+      select.handle_key(key_event("end"))
+      expect(rows(screen_text(select, width: 10, height: 6))).to eq(["opt1 ▴", "  opt16", "  opt17", "  opt18", "  opt19", "> opt20"])
+    end
+
+    it "ends on the last option without blank rows after options= shrinks the list, clicks following" do
+      open_at_end(select)
+      select.handle_key(key_event("enter")) # picks opt20
+      select.options = (1..10).map { |n| "new#{n}" }
+      select.handle_key(key_event("enter"))
+
+      expect(rows(screen_text(select, width: 10, height: 6))).to eq(["new10 ▴", "  new6", "  new7", "  new8", "  new9", "> new10"])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("new6"))
+    end
+
+    it "scrolls back as the pane grows, one row, then to every option from the first" do
+      open_at_end(select)
+
+      expect(rows(screen_text(select, width: 10, height: 7))).to eq(["opt1 ▴", *(15..19).map { |n| "  opt#{n}" }, "> opt20"])
+      expect(rows(screen_text(select, width: 10, height: 21))).to eq(["opt1 ▴", *(1..19).map { |n| "  opt#{n}" }, "> opt20"])
+    end
+
+    it "keeps the window while the options fill the list: end, then up" do
+      open_at_end(select)
+      select.handle_key(key_event("up"))
+
+      expect(rows(screen_text(select, width: 10, height: 6))).to eq(["opt1 ▴", "  opt16", "  opt17", "  opt18", "> opt19", "  opt20"])
+    end
+  end
+
   describe "data" do
     it "refreshes options with options=, keeping the selection and highlight in range" do
       select = described_class.new(options: %w[a b c], selected_index: 2)
