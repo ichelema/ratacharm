@@ -26,8 +26,8 @@ progetto sono in [memory/indice.md](memory/indice.md).
 
 Quando l'utente chiede di riprendere o di continuare (per esempio: riprendi, continua, vai):
 
-1. Controlla di essere nel checkout principale su `master`. Se sei su un altro branch, fermati
-   e chiedi all'utente.
+1. Controlla di essere nel checkout principale su `master`. Se sei su un altro branch o in un
+   worktree, fermati e chiedi all'utente.
 2. Porta `master` in pari con `git pull --ff-only origin master`.
 3. Leggi [handoff.md](handoff.md) per intero. Confronta lo stato che descrive con git e con
    Linear: se non coincide, vale lo stato reale; dillo all'utente in una riga.
