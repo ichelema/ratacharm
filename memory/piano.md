@@ -123,6 +123,11 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   metodi"): uno slot con un pane del layout chiamato `theme` arriva al layout come assign
   `theme:`, e `View#theme` lo usa come tema dell'app (`NoMethodError` su `style`). Il piano
   sceglie tra nome riservato e tema separato dagli assign. Collegata a ICH-363.
+- ICH-672 (dalla review della PR #42, low, label Improvement, classe "Offset di scroll delle
+  liste"): `List.rewind` e `Tree#rewind` riportano l'evidenziazione in fondo alla finestra, e
+  un pane che cresce di una riga fa saltare la finestra di più righe. Lo spostamento minimo
+  (offset `count - height`) chiede un'altra via, perché `ListState` di RatatuiRuby 1.5.2 non ha
+  un setter dell'offset.
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
@@ -142,7 +147,7 @@ Una modifica nel punto comune chiude più issue della classe.
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#ratacharm_mouse_target` e da `Layout` (PR #26), e da `Toast#rect` con lo schermo dato dal controller (PR #27) | ICH-341, ICH-342, ICH-343, ICH-629 | ICH-369, ICH-370 (tendina aperta) |
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
-| Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
+| Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364, ICH-672 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
 
 Una spec di contratto prova una classe su tutti i componenti, come
 `spec/components/contract_spec.rb` per le aree vuote e, dalla PR #26, per i pane oltre lo

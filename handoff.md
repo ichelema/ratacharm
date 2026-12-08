@@ -1,39 +1,43 @@
 # Handoff — prossima sessione
 
-Aggiornato il 2026-12-07. Questo file dice solo cosa fare nella prossima sessione. Le regole di
+Aggiornato il 2026-12-08. Questo file dice solo cosa fare nella prossima sessione. Le regole di
 lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 [memory/indice.md](memory/indice.md).
 
 ## Stato
 
-- Ultimo merge su `master`: PR #41 (ICH-363, `e83ac80`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #42 (ICH-364, `6923726`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: 8 issue aperte, ICH-364…ICH-371, più ICH-202 dopo ICH-370.
+- Fase F5 in corso: 7 issue aperte, ICH-365…ICH-371, più ICH-202 dopo ICH-370.
+- ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è nata dalla review della
+  PR #42: Backlog, fuori dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #41 (`acfb49f`): 1302 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #42 (`1b3e79f`): 1307 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-364 (`[051]`, offset di scroll che nasconde le opzioni
-   in Select e `Form::Multiselect`). Non è bloccata e ha la label `Bug`, quindi il branch è
-   `bug/ICH-364`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Proponi il
+2. La prossima issue dell'ordine è ICH-365 (`[052]`, asterischi e click di TextInput con
+   `masked` allineati ai grafemi). Non è bloccata e ha la label `Bug`, quindi il branch è
+   `bug/ICH-365`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Proponi il
    comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-364
+   /trinity:workflow:1_create-worktree master ICH-365
    ```
 
-3. Dopo ICH-364 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
-   vincoli: ICH-364 e ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e
-   `text_input.rb`.
+3. Dopo ICH-365 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+   vincoli: ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e `text_input.rb`.
 
 ## Decisioni che servono all'utente
 
+- **ICH-672** (offset `count - height`): quando lavorarla. Non ha un posto nell'ordine di
+  [memory/piano.md](memory/piano.md). Serve prima una via per impostare l'offset, che
+  `ListState` di RatatuiRuby 1.5.2 non espone, oppure una segnalazione a ratatui_ruby.
 - **ICH-667** (slot `theme`): quando lavorarla. Non ha un posto nell'ordine di
   [memory/piano.md](memory/piano.md). Tocca `ratacharm_theme`, che dopo la PR #41 legge
   `application.theme` quando esiste `slot(:theme)`.
