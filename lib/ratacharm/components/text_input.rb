@@ -121,7 +121,7 @@ module Ratacharm
       def handle_mouse(event)
         return nil unless event.respond_to?(:click?) && event.click?
 
-        place_cursor(boundary_at(shown, @left + event.x).first)
+        place_cursor(value_offset(boundary_at(shown, @left + event.x).first))
       end
 
       def handle_paste(event)
@@ -134,7 +134,7 @@ module Ratacharm
         return if area.width <= 0 || area.height <= 0 # negative: narrow-terminal pane math
 
         text = shown
-        x = columns(text[0...cursor])
+        x = columns(shown(@value[0...cursor]))
         @left = follow(@left, x, area.width, columns(text) + 1)
         frame.render_widget(paragraph(text), area)
         frame.set_cursor_position(area.x + x - @left, area.y) if focused
@@ -150,9 +150,14 @@ module Ratacharm
         end
       end
 
-      # The value as drawn: one * per character when masked, so offsets match.
-      def shown
-        @masked ? "*" * @value.length : @value
+      # *text* as drawn: one * per grapheme when masked, so moves and clicks agree.
+      def shown(text = @value)
+        @masked ? "*" * text.grapheme_clusters.length : text
+      end
+
+      # The value offset of a boundary *offset* characters into shown.
+      def value_offset(offset)
+        @masked ? @value.grapheme_clusters.first(offset).sum(&:length) : offset
       end
 
       # Single line: tabs become spaces, newlines and other control characters go.
