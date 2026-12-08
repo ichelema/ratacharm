@@ -327,6 +327,14 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(draw_with_cursor(input, width: 6)).to eq(["**    \n", [2, 0]])
     end
 
+    it "scrolls a masked value by its asterisks, not by the width of the value" do
+      input = described_class.new(value: "日" * 10, masked: true)
+      draw_with_cursor(input, width: 5)
+      press_key(input, *["backspace"] * 5)
+
+      expect(draw_with_cursor(input, width: 5)).to eq(["**** \n", [4, 0]])
+    end
+
     it "masks a decomposed accent and an emoji family as one asterisk each" do
       decomposed = described_class.new(value: "née", masked: true)
       expect(draw_with_cursor(decomposed, width: 6)).to eq(["***   \n", [3, 0]])
