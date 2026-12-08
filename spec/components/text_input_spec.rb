@@ -343,6 +343,16 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(draw_with_cursor(family, width: 6)).to eq(["*     \n", [1, 0]])
     end
 
+    it "masks a zero-width grapheme with its own asterisk" do
+      input = described_class.new(value: "a​b", masked: true)
+      expect(draw_with_cursor(input, width: 6)).to eq(["***   \n", [3, 0]])
+
+      input.handle_mouse(click_at(2))
+      expect(input.cursor).to eq(2)
+      input.handle_mouse(click_at(99))
+      expect(input.cursor).to eq(3)
+    end
+
     it "maps a click on a masked value to whole graphemes" do
       typed = described_class.new(value: "née", masked: true)
       typed.handle_mouse(click_at(2)) # the third *
