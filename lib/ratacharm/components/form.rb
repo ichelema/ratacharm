@@ -378,6 +378,7 @@ module Ratacharm
           items = options.each_with_index.map do |option, index|
             "#{@checked.include?(index) ? "[x]" : "[ ]"} #{Ansi.utf8(@label.call(option).to_s)}"
           end
+          List.rewind(@state, options.length, area.height)
           frame.render_stateful_widget(
             RatatuiRuby::Widgets::List.new(items: items, highlight_symbol: "> ", **focus_kwargs(:highlight_style)),
             area, @state

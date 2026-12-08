@@ -26,6 +26,18 @@ module Ratacharm
       VIM_KEYS = {k: :up, j: :down}.freeze
       STYLED = [RatatuiRuby::Widgets::ListItem, RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
 
+      # ratatui keeps an offset the rows no longer fill (items shrank, the pane
+      # grew), hiding items above blank rows: select(nil) zeroes it and ratatui
+      # scrolls back just enough to show the highlight. Shared with Select and
+      # Form::Multiselect, which draw their options through a ListState too.
+      def self.rewind(state, count, height)
+        return if state.offset <= [count - height, 0].max
+
+        index = state.selected
+        state.select(nil)
+        state.select(index)
+      end
+
       def initialize(items:, selected_index: 0, label: :itself.to_proc, highlight_style: nil, activate_on_click: false,
         keymap: :vim, filter: nil, **assigns)
         super(**assigns)
@@ -96,7 +108,7 @@ module Ratacharm
 
       def draw(frame, area)
         @height = area.height
-        rewind(area.height)
+        List.rewind(state, items.length, area.height)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: items.each_with_index.map { |item, index| row(item, index) },
@@ -138,17 +150,6 @@ module Ratacharm
 
       # The index in the full list (items=) of shown row *index*.
       def source_index(index) = @source_indices ? @source_indices[index] : index
-
-      # ratatui keeps an offset the rows no longer fill (items shrank, the pane
-      # grew), hiding items above blank rows: select(nil) zeroes it and ratatui
-      # scrolls back just enough to show the highlight.
-      def rewind(height)
-        return if state.offset <= [items.length - height, 0].max
-
-        index = selected_index
-        state.select(nil)
-        state.select(index)
-      end
 
       # The row shown for *item* (at shown *index*): its label. ratatui drops
       # "\t" from cells; expanding only labels that have one keeps long lists

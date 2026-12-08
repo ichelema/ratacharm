@@ -523,6 +523,28 @@ RSpec.describe Ratacharm::Components::Form do
       expect(multi.value).to eq(%w[c d])
     end
 
+    # ratatui kept the offset of the last draw: a Form that grew back showed
+    # e and f over blank rows, the first options hidden.
+    describe "scroll offset" do
+      let(:six) { described_class.new(options: %w[a b c d e f]) }
+
+      before do
+        press(six, "end")
+        expect(rows(screen_text(six, width: 10, height: 2))).to eq(["  [ ] e", "> [ ] f"])
+      end
+
+      it "scrolls back as its rows grow, one row, then to every option" do
+        expect(rows(screen_text(six, width: 10, height: 3))).to eq(["  [ ] d", "  [ ] e", "> [ ] f"])
+        expect(rows(screen_text(six, width: 10, height: 6))).to eq(["  [ ] a", "  [ ] b", "  [ ] c", "  [ ] d", "  [ ] e", "> [ ] f"])
+      end
+
+      it "keeps the window while the options fill its rows: end, then up" do
+        press(six, "k")
+
+        expect(rows(screen_text(six, width: 10, height: 2))).to eq(["> [ ] e", "  [ ] f"])
+      end
+    end
+
     # ratatui raised TypeError on the row of such an option.
     it "draws options read in a C locale or as bytes as UTF-8, the value staying the options" do
       read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
