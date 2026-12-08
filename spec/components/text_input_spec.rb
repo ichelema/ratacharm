@@ -293,10 +293,34 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(input.cursor).to eq(2)
     end
 
-    it "masks the value with one asterisk per character" do
+    it "masks the value with one asterisk per grapheme" do
       input = described_class.new(value: "日本", masked: true)
 
       expect(draw_with_cursor(input, width: 6)).to eq(["**    \n", [2, 0]])
+    end
+
+    it "masks a decomposed accent and an emoji family as one asterisk each" do
+      decomposed = described_class.new(value: "née", masked: true)
+      expect(draw_with_cursor(decomposed, width: 6)).to eq(["***   \n", [3, 0]])
+
+      family = described_class.new(value: "\u{1F468}‍\u{1F469}‍\u{1F467}", masked: true)
+      expect(draw_with_cursor(family, width: 6)).to eq(["*     \n", [1, 0]])
+    end
+
+    it "maps a click on a masked value to whole graphemes" do
+      typed = described_class.new(value: "née", masked: true)
+      typed.handle_mouse(click_at(2)) # the third *
+      expect(typed.cursor).to eq(3)
+      expect(draw_with_cursor(typed, width: 6)).to eq(["***   \n", [2, 0]])
+      type_into(typed, "x")
+      expect(typed.value).to eq("néxe")
+      typed.handle_mouse(click_at(99))
+      expect(typed.cursor).to eq(5)
+
+      erased = described_class.new(value: "née", masked: true)
+      erased.handle_mouse(click_at(2))
+      press_key(erased, "backspace")
+      expect(erased.value).to eq("ne")
     end
 
     it "draws the terminal cursor only while focused" do
