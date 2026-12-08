@@ -6,31 +6,31 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #42 (ICH-364, `6923726`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #43 (ICH-365, `81d7318`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: 7 issue aperte, ICH-365…ICH-371, più ICH-202 dopo ICH-370.
-- ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è nata dalla review della
-  PR #42: Backlog, fuori dall'ordine.
+- Fase F5 in corso: 6 issue aperte, ICH-366…ICH-371, più ICH-202 dopo ICH-370.
+- ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
+  dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #42 (`1b3e79f`): 1307 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #43 (`1a8b99e`): 1314 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-365 (`[052]`, asterischi e click di TextInput con
-   `masked` allineati ai grafemi). Non è bloccata e ha la label `Bug`, quindi il branch è
-   `bug/ICH-365`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Proponi il
-   comando e fermati.
+2. La prossima issue dell'ordine è ICH-366 (`[053]`, palette di Shell disegnata anche sulle
+   schermate che usano `render`). Non è bloccata e ha la label `Bug`, quindi il branch è
+   `bug/ICH-366`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Effort M
+   secondo l'issue. Proponi il comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-365
+   /trinity:workflow:1_create-worktree master ICH-366
    ```
 
-3. Dopo ICH-365 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+3. Dopo ICH-366 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
    vincoli: ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e `text_input.rb`.
 
 ## Decisioni che servono all'utente
