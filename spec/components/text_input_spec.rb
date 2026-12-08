@@ -247,6 +247,34 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(input.cursor).to eq(7)
     end
 
+    it "places the cursor after a grapheme of several code points" do
+      input = described_class.new(value: "née")
+
+      input.handle_mouse(click_at(2))
+      expect(input.cursor).to eq(3)
+    end
+
+    it "maps a click on a masked value by asterisk, not by the width of the value" do
+      wide = described_class.new(value: "日本x", masked: true)
+      wide.handle_mouse(click_at(2)) # the third *
+      expect(wide.cursor).to eq(2)
+
+      family = "\u{1F468}‍\u{1F469}‍\u{1F467}"
+      input = described_class.new(value: "#{family}x", masked: true)
+      input.handle_mouse(click_at(1))
+      expect(input.cursor).to eq(family.length)
+      input.handle_mouse(click_at(2))
+      expect(input.cursor).to eq(family.length + 1)
+    end
+
+    it "maps a click on a masked value through the horizontal scroll" do
+      input = described_class.new(value: "é" * 8, masked: true)
+      draw_with_cursor(input, width: 4) # shows the last three * + the cursor cell
+
+      input.handle_mouse(click_at(1))
+      expect(input.cursor).to eq(12)
+    end
+
     it "ignores releases, drags, and the wheel" do
       input = described_class.new(value: "abc")
       events = [
@@ -293,10 +321,52 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(input.cursor).to eq(2)
     end
 
-    it "masks the value with one asterisk per character" do
+    it "masks the value with one asterisk per grapheme" do
       input = described_class.new(value: "日本", masked: true)
 
       expect(draw_with_cursor(input, width: 6)).to eq(["**    \n", [2, 0]])
+    end
+
+    it "scrolls a masked value by its asterisks, not by the width of the value" do
+      input = described_class.new(value: "日" * 10, masked: true)
+      draw_with_cursor(input, width: 5)
+      press_key(input, *["backspace"] * 5)
+
+      expect(draw_with_cursor(input, width: 5)).to eq(["**** \n", [4, 0]])
+    end
+
+    it "masks a decomposed accent and an emoji family as one asterisk each" do
+      decomposed = described_class.new(value: "née", masked: true)
+      expect(draw_with_cursor(decomposed, width: 6)).to eq(["***   \n", [3, 0]])
+
+      family = described_class.new(value: "\u{1F468}‍\u{1F469}‍\u{1F467}", masked: true)
+      expect(draw_with_cursor(family, width: 6)).to eq(["*     \n", [1, 0]])
+    end
+
+    it "masks a zero-width grapheme with its own asterisk" do
+      input = described_class.new(value: "a​b", masked: true)
+      expect(draw_with_cursor(input, width: 6)).to eq(["***   \n", [3, 0]])
+
+      input.handle_mouse(click_at(2))
+      expect(input.cursor).to eq(2)
+      input.handle_mouse(click_at(99))
+      expect(input.cursor).to eq(3)
+    end
+
+    it "maps a click on a masked value to whole graphemes" do
+      typed = described_class.new(value: "née", masked: true)
+      typed.handle_mouse(click_at(2)) # the third *
+      expect(typed.cursor).to eq(3)
+      expect(draw_with_cursor(typed, width: 6)).to eq(["***   \n", [2, 0]])
+      type_into(typed, "x")
+      expect(typed.value).to eq("néxe")
+      typed.handle_mouse(click_at(99))
+      expect(typed.cursor).to eq(5)
+
+      erased = described_class.new(value: "née", masked: true)
+      erased.handle_mouse(click_at(2))
+      press_key(erased, "backspace")
+      expect(erased.value).to eq("ne")
     end
 
     it "draws the terminal cursor only while focused" do
