@@ -105,20 +105,21 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(name: "bo", color: "red", terms: false)
     end
 
-    it "starts on the first field after a leading note, and types into it" do
+    it "starts on the first field after the leading notes, and types into it" do
       noted = described_class.new(fields: [
         {note: "intro"},
+        {note: "more"},
         {name: :a, input: FormSpec::RC::TextInput.new},
         {name: :b, input: FormSpec::RC::TextInput.new}
       ])
 
       press(noted, "x")
-      expect([noted.active_index, noted.values]).to eq([1, {a: "x", b: ""}])
+      expect([noted.active_index, noted.values]).to eq([2, {a: "x", b: ""}])
     end
 
     it "pastes into the active field, and answers handled on one that takes no paste, like a Select" do
       name = FormSpec::RC::TextInput.new
-      def name.handle_paste(event) = super && nil # the form answers handled, whatever the input does
+      def name.handle_paste(event) = super && Charming::Components::Result.submitted("x") # the form answers handled, whatever the input does
       pasted = described_class.new(fields: [{name: :name, input: name}, {name: :color, input: color}])
       paste = Charming::Events::PasteEvent.new(text: "hi")
 
@@ -350,7 +351,7 @@ RSpec.describe Ratacharm::Components::Form do
       tall = described_class.new(fields: [{name: :tags, rows: 4, input: tags}]) # label 0, a 1, b 2, blank 3-4
 
       expect(tags.handle_mouse(pane_click(0, 2))).to be_nil
-      tall.handle_mouse(pane_click(4, 3)) # the first row past the options
+      [3, 4].each { |y| tall.handle_mouse(pane_click(4, y)) } # the first row past the options, and the last
       expect(tall.values).to eq(tags: [])
       expect(rows(screen_text(tags, width: 10, height: 4))).to eq(["> [ ] a", "  [ ] b", "", ""])
 
@@ -498,6 +499,7 @@ RSpec.describe Ratacharm::Components::Form do
   it "is safe without fields, or with notes only" do
     [described_class.new(fields: []), described_class.new(fields: [{note: "only text"}])].each do |empty|
       expect(empty.captures_text?).to be true
+      expect(empty.active_index).to eq(0)
       %w[a tab shift+tab enter down escape].each { |key| expect { press(empty, key) }.not_to raise_error }
       expect(press(empty, "a")).to be_nil
       expect(press(empty, "tab")).to be_nil
