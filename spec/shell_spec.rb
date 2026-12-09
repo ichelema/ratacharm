@@ -212,9 +212,6 @@ module ShellSpec
   class PanesApplication < Charming::Application
     routes { root "panes#show" }
   end
-
-  class PageApplication < Charming::Application
-  end
 end
 
 RSpec.describe Ratacharm::Shell do
@@ -374,10 +371,10 @@ RSpec.describe Ratacharm::Shell do
         Dir.mktmpdir("ratacharm-shell") do |root|
           FileUtils.mkdir_p(File.join(root, "app/views/page"))
           File.write(File.join(root, "app/views/page/show.tui.erb"), "template screen")
-          ShellSpec::PageApplication.root(root)
+          application = Class.new(Charming::Application) { root(root) }
 
           {ShellSpec::CardController => "card view screen", ShellSpec::PageController => "template screen"}.each do |controller_class, text|
-            screen = build_controller(controller_class, app: ShellSpec::PageApplication.new)
+            screen = build_controller(controller_class, app: application.new)
 
             expect(screen.dispatch(:show)).to render_text(text, width: 60, height: 12)
             expect(screen.dispatch(:open_palette)).to render_text(text, width: 60, height: 12).and render_text("Search commands", width: 60, height: 12)
