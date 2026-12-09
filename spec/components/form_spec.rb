@@ -105,6 +105,29 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(name: "bo", color: "red", terms: false)
     end
 
+    it "starts on the first field after a leading note, and types into it" do
+      noted = described_class.new(fields: [
+        {note: "intro"},
+        {name: :a, input: FormSpec::RC::TextInput.new},
+        {name: :b, input: FormSpec::RC::TextInput.new}
+      ])
+
+      press(noted, "x")
+      expect([noted.active_index, noted.values]).to eq([1, {a: "x", b: ""}])
+    end
+
+    it "pastes into the active field, and answers handled on one that takes no paste, like a Select" do
+      name = FormSpec::RC::TextInput.new
+      def name.handle_paste(event) = super && nil # the form answers handled, whatever the input does
+      pasted = described_class.new(fields: [{name: :name, input: name}, {name: :color, input: color}])
+      paste = Charming::Events::PasteEvent.new(text: "hi")
+
+      expect(pasted.handle_paste(paste)).to eq(result.handled)
+      press(pasted, "tab")
+      expect(pasted.handle_paste(paste)).to eq(result.handled)
+      expect(pasted.values).to eq(name: "hi", color: "red")
+    end
+
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
       press(form, "tab")
       expect(form.active_index).to eq(2)
@@ -320,6 +343,19 @@ RSpec.describe Ratacharm::Components::Form do
       [3, 4, 2, 11].each { |y| expect(form.handle_mouse(pane_click(0, y))).to be_nil }
       expect(form.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 6, motion: true))).to be_nil
       expect([form.active_index, color.open?]).to eq([0, false])
+    end
+
+    it "ignores a click on the blank rows of a Multiselect field taller than its options" do
+      tags = described_class::Multiselect.new(options: %w[a b])
+      tall = described_class.new(fields: [{name: :tags, rows: 4, input: tags}]) # label 0, a 1, b 2, blank 3-4
+
+      expect(tags.handle_mouse(pane_click(0, 2))).to be_nil
+      tall.handle_mouse(pane_click(4, 3)) # the first row past the options
+      expect(tall.values).to eq(tags: [])
+      expect(rows(screen_text(tags, width: 10, height: 4))).to eq(["> [ ] a", "  [ ] b", "", ""])
+
+      tall.handle_mouse(pane_click(4, 2)) # the last option still toggles
+      expect(tall.values).to eq(tags: %w[b])
     end
 
     it "moves a Multiselect field's highlight with the wheel, scrolling its rows, without moving the focus" do
