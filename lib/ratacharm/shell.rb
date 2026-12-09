@@ -26,6 +26,10 @@ module Ratacharm
   # keeps focus scopes in the session, so one left behind would capture the
   # keys when the user comes back. Call super when you override screen_exited.
   #
+  # open_palette, open_theme_palette and close_palette answer for the action
+  # that calls them: they render the screen's default action, so a render
+  # after one of them raises Charming's DoubleRenderError.
+  #
   # A slot's reader is a private method of the controller, so a screen's slot
   # hides a Shell method of the same name. The palette's slot and Shell's
   # private helpers are named ratacharm_*: those names are reserved, while a
@@ -41,8 +45,9 @@ module Ratacharm
 
     # Prepended, so it wraps ControllerHelpers#ratacharm_compose whatever the
     # include order: the palette goes over everything, the screen's layout included.
-    # render_with_layout, commit_render_artifacts and render_default_action keep
-    # their names: they override Charming's hooks, which Charming calls by name.
+    # render_with_layout, commit_render_artifacts, mouse_response and
+    # render_default_action keep their names: they override Charming's hooks,
+    # which Charming calls by name.
     module DrawsPalette
       private
 
@@ -80,6 +85,14 @@ module Ratacharm
         targets = mouse_targets.reject { |target| target[:name] == :ratacharm_palette }
         targets << ratacharm_mouse_target(:ratacharm_palette, ratacharm_screen_area) if open
         register_mouse_targets(targets)
+      end
+
+      # While the palette is open the mouse is its own, as the keys are: the
+      # targets alone decide. Charming asks its Shell::Sidebar first, by the
+      # name of the :sidebar target and whatever is drawn over it: a click on
+      # a route row under the palette navigated.
+      def mouse_response
+        (@focus && palette_open?) ? component_dispatch.dispatch_component_mouse : super
       end
 
       # Charming's `dispatch` falls back on render("") when the action renders

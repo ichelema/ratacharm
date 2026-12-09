@@ -200,6 +200,48 @@ module ShellSpec
     def show = render(PanesBody.new("panes focus=#{focus.current.inspect} clicks=#{second.clicks.inspect}"))
   end
 
+  # A Charming layout class around render's String.
+  class FrameLayout < Charming::View
+    def render = "layout top\n#{content}\nlayout bottom"
+  end
+
+  class FramedController < RenderBaseController
+    layout FrameLayout
+
+    def show = render("framed body")
+  end
+
+  # Charming's own sidebar next to the palette: a :sidebar mouse target down
+  # the left edge, as its layout registers it. Route rows start on row 2.
+  class NavBody
+    PANE = Charming::Layout::Rect.new(x: 0, y: 0, width: 10, height: 12)
+
+    def initialize(text) = @text = text
+
+    def render = @text
+
+    def render_artifacts = [Charming::RenderArtifacts.new(mouse_targets: [{name: :sidebar, rect: PANE, inner_rect: PANE}])]
+  end
+
+  class NavBaseController < RenderBaseController
+    include Charming::Shell::Sidebar
+
+    def show = render(NavBody.new("#{route.name} screen"))
+  end
+
+  class NavController < NavBaseController
+  end
+
+  class OtherController < NavBaseController
+  end
+
+  class NavApplication < Charming::Application
+    routes do
+      root "nav#show"
+      screen :other, "other#show"
+    end
+  end
+
   # run_app starts from the root: one application per screen.
   class TextApplication < Charming::Application
     routes { root "text#show" }
@@ -418,6 +460,7 @@ RSpec.describe Ratacharm::Shell do
 
         expect(screen.dispatch(:show)).to render_text("items")
         expect(screen.dispatch(:boom).body).to eq("") # Charming's own render("")
+        expect(screen.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 1, y: 1))).to be_nil
         expect(builds).to be_empty
       end
 
@@ -461,6 +504,26 @@ RSpec.describe Ratacharm::Shell do
         expect(screen.dispatch(:help)).to render_text("help text").and render_text("Search commands") # render under the open palette
         press(screen, "escape")
         expect(screen.focus.current).to eq(:right)
+      end
+
+      # Charming asks Shell::Sidebar about a click before the mouse targets, by
+      # the name of the :sidebar target, whatever is drawn over it.
+      it "takes the click on a route row of Charming's Shell::Sidebar under it" do
+        frames = run_app(ShellSpec::NavApplication.new, keystroke("ctrl+p"), click(2, 3), keystroke("escape"), click(2, 3), width: 60, height: 12)
+
+        expect(frames[2]).to include("root screen").and include("Command palette") # row 3 is the second route
+        expect(frames[3]).to include("root screen").and not_include("Command palette")
+        expect(frames.last).to include("other screen") # the sidebar has its clicks back
+      end
+
+      it "goes over the controller's Charming layout, which stays in the frame" do
+        screen = build_controller(ShellSpec::FramedController)
+
+        ["layout top", "framed body", "layout bottom", "Search commands"].each { |text| expect(screen.dispatch(:open_palette)).to render_text(text) }
+      end
+
+      it "leaves a screen whose action renders nothing unpainted until it opens" do
+        expect(press(build_controller(ShellSpec::BlankController), "tab")).to be_nil
       end
 
       it "follows a resize: the click reaches a row outside the old screen" do
