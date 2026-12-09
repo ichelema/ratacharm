@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "fileutils"
+require "tmpdir"
 
 # examples/shell in miniature: a route sidebar, the palette on ctrl+p, the theme
 # picker on ctrl+t, and a global ctrl+a that navigates — so the screen can change
@@ -121,6 +123,97 @@ module ShellSpec
 
   class PaintApplication < Charming::Application
     routes { root "paint#show" }
+  end
+
+  # Screens that answer with Charming's render, not draw: a String, a view
+  # class, a template, nothing at all (Charming's implicit render("")), and a
+  # body with panes of its own, as a Charming string layout hands them over.
+  class RenderBaseController < Charming::Controller
+    include Ratacharm::ControllerHelpers
+    include Ratacharm::Shell
+
+    key "ctrl+p", :open_palette, scope: :global
+    key "q", :quit, scope: :global
+    command("Log hello") { log("hello") }
+    command("Log bye") { log("bye") }
+    command("Mark") { @log = "mark" } # no response of its own
+
+    def log(word) = (@log = word) && show
+  end
+
+  class TextController < RenderBaseController
+    def show = render("plain string screen log=#{@log}")
+  end
+
+  class CardView < Charming::View
+    def render = "card view screen"
+  end
+
+  class CardController < RenderBaseController
+    def show = render_view(CardView)
+  end
+
+  class PageController < RenderBaseController
+    def show = render_template("page/show")
+  end
+
+  # Opens the palette from a key no binding dispatches: Charming's key
+  # dispatch has no render("") to fall back on, as `dispatch` has.
+  class Opener
+    def handle_key(_event) = Charming::Components::Result.selected(:open)
+  end
+
+  class BlankController < RenderBaseController
+    focus_ring :opener
+    on_select :opener, :open_from
+    slot(:opener) { Opener.new }
+
+    def show = nil
+
+    def open_from(_value) = open_palette
+  end
+
+  # Counts the clicks that reach it.
+  class Clicked
+    attr_reader :clicks
+
+    def handle_mouse(_event) = (@clicks = @clicks.to_i + 1) && Charming::Components::Result.handled
+  end
+
+  # What a view rendered through Charming's screen_layout carries: two
+  # focusable panes, the second with a mouse target on the two bottom rows.
+  class PanesBody
+    PANE = Charming::Layout::Rect.new(x: 0, y: 10, width: 20, height: 2)
+
+    def initialize(text) = @text = text
+
+    def render = @text
+
+    def render_artifacts = [Charming::RenderArtifacts.new(focus_slots: %i[first second], mouse_targets: [{name: :second, rect: PANE, inner_rect: PANE}])]
+  end
+
+  class PanesController < RenderBaseController
+    focus_ring :first, :second
+    slot(:first) { Clicked.new }
+    slot(:second) { Clicked.new }
+
+    def show = render(PanesBody.new("panes focus=#{focus.current.inspect} clicks=#{second.clicks.inspect}"))
+  end
+
+  # run_app starts from the root: one application per screen.
+  class TextApplication < Charming::Application
+    routes { root "text#show" }
+  end
+
+  class BlankApplication < Charming::Application
+    routes { root "blank#show" }
+  end
+
+  class PanesApplication < Charming::Application
+    routes { root "panes#show" }
+  end
+
+  class PageApplication < Charming::Application
   end
 end
 
@@ -245,6 +338,120 @@ RSpec.describe Ratacharm::Shell do
       end
 
       expect(build_controller(controller_class).focus.ring).to eq([:list])
+    end
+
+    it "paints the palette once over a draw response" do
+      palette = palette_of(controller)
+      response = controller.dispatch(:open_palette)
+      allow(palette).to receive(:draw).and_call_original
+
+      screen_text(response, width: 70, height: 14)
+
+      expect(palette).to have_received(:draw).once
+    end
+
+    # Charming's render, render_view, render_template and its implicit
+    # render("") never pass through draw. The palette is 52 columns wide and
+    # centered: on 60x12, with three commands, "Log bye" is on row 5.
+    describe "over a screen that answers with render" do
+      let(:text_app) { ShellSpec::TextApplication.new }
+
+      it "shows over the text, takes the typed keys and goes away on escape" do
+        frames = run_app(text_app, keystroke("ctrl+p"), keystroke("q"), keystroke("escape"), width: 60, height: 12)
+
+        expect(frames.length).to eq(4) # q typed in the filter: it did not quit
+        expect(frames.first).to include("plain string screen").and not_include("Command palette")
+        expect(frames[1]).to include("plain string screen").and include("│> Search commands")
+        expect(frames[2]).to include("plain string screen").and include("│> q")
+        expect(frames.last).to eq(frames.first)
+      end
+
+      it "draws the open palette with the app theme and the focus" do
+        expect_focused_themed_palette(build_controller(ShellSpec::TextController, app: app).dispatch(:open_palette).body)
+      end
+
+      it "shows over a view class and over a template" do
+        Dir.mktmpdir("ratacharm-shell") do |root|
+          FileUtils.mkdir_p(File.join(root, "app/views/page"))
+          File.write(File.join(root, "app/views/page/show.tui.erb"), "template screen")
+          ShellSpec::PageApplication.root(root)
+
+          {ShellSpec::CardController => "card view screen", ShellSpec::PageController => "template screen"}.each do |controller_class, text|
+            screen = build_controller(controller_class, app: ShellSpec::PageApplication.new)
+
+            expect(screen.dispatch(:show)).to render_text(text, width: 60, height: 12)
+            expect(screen.dispatch(:open_palette)).to render_text(text, width: 60, height: 12).and render_text("Search commands", width: 60, height: 12)
+          end
+        end
+      end
+
+      it "sends the click to the palette, as over a draw response" do
+        frames = run_app(text_app, keystroke("ctrl+p"), click(7, 5), width: 60, height: 12)
+
+        expect(frames[1].lines[5]).to include("Log bye")
+        expect(frames.last).to include("plain string screen log=bye").and not_include("Command palette")
+      end
+
+      it "leaves no click target behind when it closes" do
+        frames = run_app(text_app, keystroke("ctrl+p"), keystroke("escape"), click(7, 5), keystroke("ctrl+p"), width: 60, height: 12)
+
+        expect(frames.length).to eq(4) # the click ran no hidden command, and painted nothing
+        expect(frames.last).to include("plain string screen log= ").and include("Command palette")
+      end
+
+      it "leaves a screen that never opened it as Charming keeps it" do
+        controller.define_singleton_method(:help) { render("help") }
+        targets = controller.dispatch(:show) && controller.mouse_targets
+
+        expect(controller.dispatch(:help).artifacts).to be_nil
+        expect(controller.mouse_targets).to equal(targets).and include(a_hash_including(name: :sidebar))
+      end
+
+      it "builds no slot for the first frame, nor after a rescue_from handler that renders nothing" do
+        builds = []
+        controller_class = Class.new(ShellSpec::RenderBaseController) do
+          rescue_from ArgumentError, with: :recover
+          slot(:items) { (builds << :items) && Ratacharm::Components::List.new(items: %w[a b]) }
+
+          define_method(:show) { render("items") unless @failed }
+          define_method(:boom) { raise ArgumentError }
+          define_method(:recover) { |_error| @failed = true }
+        end
+        screen = build_controller(controller_class)
+
+        expect(screen.dispatch(:show)).to render_text("items")
+        expect(screen.dispatch(:boom).body).to eq("") # Charming's own render("")
+        expect(builds).to be_empty
+      end
+
+      it "keeps the focus of the body's panes, and their clicks while it is open" do
+        frames = run_app(ShellSpec::PanesApplication.new, keystroke("tab"), keystroke("ctrl+p"), click(2, 11),
+          keystroke("escape"), click(2, 11), width: 60, height: 12)
+
+        expect(frames[1]).to include("panes focus=:second clicks=nil")
+        expect(frames[3]).to include("clicks=nil").and include("Command palette") # the pane is under the palette
+        expect(frames[4]).to include("panes focus=:second clicks=nil").and not_include("Command palette")
+        expect(frames.last).to include("panes focus=:second clicks=1")
+      end
+
+      it "repaints a screen whose action renders nothing while it is open, and once it closed" do
+        blank = ShellSpec::BlankApplication.new
+        frames = run_app(blank, keystroke("ctrl+p"), keystroke("b"), keystroke("escape"), width: 60, height: 12)
+
+        expect(frames.length).to eq(4)
+        expect(frames[1]).to include("│> Search commands")
+        expect(frames[2]).to include("│> b").and include("Log bye").and not_include("Log hello")
+        expect(frames.last).to eq(frames.first).and not_include("Command palette")
+
+        frames = run_app(blank, keystroke("ctrl+p"), *type("mar"), keystroke("enter"), width: 60, height: 12)
+        expect(frames.last).to eq(frames.first) # a command with no response of its own
+      end
+
+      it "shows on a screen whose action renders nothing when a component's handler opens it" do
+        frames = run_app(ShellSpec::BlankApplication.new, keystroke("enter"), width: 60, height: 12)
+
+        expect(frames.last).to include("│> Search commands")
+      end
     end
   end
 
