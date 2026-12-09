@@ -105,6 +105,54 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(name: "bo", color: "red", terms: false)
     end
 
+    it "starts on the first field after the leading notes, and types into it" do
+      noted = described_class.new(fields: [
+        {note: "intro"},
+        {note: "more"},
+        {name: :a, input: FormSpec::RC::TextInput.new},
+        {name: :b, input: FormSpec::RC::TextInput.new}
+      ])
+
+      press(noted, "x")
+      expect([noted.active_index, noted.values]).to eq([2, {a: "x", b: ""}])
+    end
+
+    it "pastes into the active field, and answers handled on one that takes no paste, like a Select or a Confirm" do
+      name = FormSpec::RC::TextInput.new
+      def name.handle_paste(event) = super && Charming::Components::Result.submitted("x") # the form answers handled, whatever the input does
+      pasted = described_class.new(fields: [
+        {name: :name, input: name},
+        {name: :notes, input: FormSpec::RC::TextArea.new},
+        {name: :city, input: FormSpec::RC::Autocomplete.new(suggestions: %w[rome])},
+        {name: :color, input: color},
+        {name: :terms, input: terms},
+        {name: :tags, input: described_class::Multiselect.new(options: %w[a])}
+      ])
+      paste = Charming::Events::PasteEvent.new(text: "hi")
+
+      6.times do
+        expect(pasted.handle_paste(paste)).to eq(result.handled)
+        press(pasted, "tab")
+      end
+      expect(pasted.values).to eq(name: "hi", notes: "hi", city: "hi", color: "red", terms: false, tags: [])
+    end
+
+    it "pastes by what a field answers to, not by its class: any component with a value is a field" do
+      pasting = Class.new(Ratacharm::Component) do
+        attr_accessor :value
+
+        def handle_paste(event) = self.value = event.text
+      end
+      plain = Class.new(Ratacharm::Component) { attr_accessor :value }
+      custom = described_class.new(fields: [{name: :mask, input: pasting.new}, {name: :level, input: plain.new}])
+
+      2.times do
+        expect(custom.handle_paste(Charming::Events::PasteEvent.new(text: "hi"))).to eq(result.handled)
+        press(custom, "tab")
+      end
+      expect(custom.values).to eq(mask: "hi", level: nil)
+    end
+
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
       press(form, "tab")
       expect(form.active_index).to eq(2)
@@ -322,6 +370,19 @@ RSpec.describe Ratacharm::Components::Form do
       expect([form.active_index, color.open?]).to eq([0, false])
     end
 
+    it "ignores a click on the blank rows of a Multiselect field taller than its options" do
+      tags = described_class::Multiselect.new(options: %w[a b])
+      tall = described_class.new(fields: [{name: :tags, rows: 4, input: tags}]) # label 0, a 1, b 2, blank 3-4
+
+      expect(tags.handle_mouse(pane_click(0, 2))).to be_nil
+      [3, 4].each { |y| tall.handle_mouse(pane_click(4, y)) } # the first row past the options, and the last
+      expect(tall.values).to eq(tags: [])
+      expect(rows(screen_text(tags, width: 10, height: 4))).to eq(["> [ ] a", "  [ ] b", "", ""])
+
+      tall.handle_mouse(pane_click(4, 2)) # the last option still toggles
+      expect(tall.values).to eq(tags: %w[b])
+    end
+
     it "moves a Multiselect field's highlight with the wheel, scrolling its rows, without moving the focus" do
       tags = described_class::Multiselect.new(options: %w[alpha beta gamma delta epsilon])
       scrolling = described_class.new(fields: [{name: :name, input: FormSpec::RC::TextInput.new}, {name: :tags, rows: 2, input: tags}])
@@ -462,6 +523,7 @@ RSpec.describe Ratacharm::Components::Form do
   it "is safe without fields, or with notes only" do
     [described_class.new(fields: []), described_class.new(fields: [{note: "only text"}])].each do |empty|
       expect(empty.captures_text?).to be true
+      expect(empty.active_index).to eq(0)
       %w[a tab shift+tab enter down escape].each { |key| expect { press(empty, key) }.not_to raise_error }
       expect(press(empty, "a")).to be_nil
       expect(press(empty, "tab")).to be_nil
