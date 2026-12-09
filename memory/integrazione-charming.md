@@ -86,8 +86,8 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
 17. **Form Charming e slot.** La PR #26 esenta i Form costruiti con `form(name) { ... }`
     dall'avviso di deprecazione degli slot risolti da un metodo: un Form memorizzato in uno
     `slot` resta legato a uno stato orfano dopo `reset_form`. Se l'app usa `reset_form`, un
-    Form Charming dentro `Embed` va ricostruito a ogni dispatch (metodo, non `slot`). Da
-    controllare con un test quando `Embed` è pronto.
+    Form Charming dentro `Embed` va ricostruito a ogni dispatch (metodo, non `slot`). Non
+    ancora controllato con un test: nessuna spec usa `reset_form`.
 18. **Disegno differito.** Charming disegna le view a stringhe dentro l'azione, sotto il
     `rescue` di `initial_response` e `process`. Le view ratacharm disegnano dopo, in
     `Runtime#render`. **Compensato** da `Patches::SafeRender`: un errore di disegno mostra

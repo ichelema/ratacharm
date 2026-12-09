@@ -119,7 +119,7 @@ TERM=xterm-256color LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout -s KILL 60 \
 - With an old lib, Ruby prints `warning: already initialized constant Ratacharm::VERSION`: Bundler
   loads the worktree's `version.rb` through the gemspec, everything else comes from `-I`. To
   confirm which lib runs, print `$LOADED_FEATURES.find { |f| f.end_with?("/ratacharm.rb") }`.
-  Do not use `source_location` on `draw`: `Component.inherited` prepends `NonNegativeArea`, so it
+  Do not use `source_location` on `draw`: `Component.inherited` prepends `VisibleArea`, so it
   always points to `component.rb`.
 - Apps to start from: `examples/hello/app.rb` (space counts, q quits), `examples/gallery/app.rb`
   (every component; ctrl+t opens the theme picker), the other folders of `examples/`.

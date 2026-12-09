@@ -15,6 +15,7 @@ un solo tema. Leggi questo indice, poi apri solo i file che servono. Le regole d
 | [bug.md](bug.md) | Bug trovati: causa, stato, correzione e limiti accettati; righe RC- della revisione completa |
 | [componenti.md](componenti.md) | Catalogo dei componenti e convenzioni comuni |
 | [test.md](test.md) | Struttura della suite, harness headless, spec per un panic o un draw senza fine |
+| [metriche.jsonl](metriche.jsonl) | Metriche delle PR dalla #25, una riga JSON per PR: sessioni, token per modello, review e finding |
 
 Fuori da `memory/`:
 
