@@ -117,16 +117,22 @@ RSpec.describe Ratacharm::Components::Form do
       expect([noted.active_index, noted.values]).to eq([2, {a: "x", b: ""}])
     end
 
-    it "pastes into the active field, and answers handled on one that takes no paste, like a Select" do
+    it "pastes into the active field, and answers handled on one that takes no paste, like a Select or a Confirm" do
       name = FormSpec::RC::TextInput.new
       def name.handle_paste(event) = super && Charming::Components::Result.submitted("x") # the form answers handled, whatever the input does
-      pasted = described_class.new(fields: [{name: :name, input: name}, {name: :color, input: color}])
+      pasted = described_class.new(fields: [
+        {name: :name, input: name},
+        {name: :notes, input: FormSpec::RC::TextArea.new},
+        {name: :color, input: color},
+        {name: :terms, input: terms}
+      ])
       paste = Charming::Events::PasteEvent.new(text: "hi")
 
-      expect(pasted.handle_paste(paste)).to eq(result.handled)
-      press(pasted, "tab")
-      expect(pasted.handle_paste(paste)).to eq(result.handled)
-      expect(pasted.values).to eq(name: "hi", color: "red")
+      4.times do
+        expect(pasted.handle_paste(paste)).to eq(result.handled)
+        press(pasted, "tab")
+      end
+      expect(pasted.values).to eq(name: "hi", notes: "hi", color: "red", terms: false)
     end
 
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
