@@ -6,35 +6,36 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #45 (ICH-367, `4dc79a0`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #46 (ICH-368, `39ba158`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: 4 issue aperte, ICH-368…ICH-371, più ICH-202 dopo ICH-370.
+- Fase F5 in corso: 3 issue aperte, ICH-369…ICH-371, più ICH-202 dopo ICH-370.
 - ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
   dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #45 (`5c91e16`): 1332 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #46 (`0c9a2f3`): 1336 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-368 (`[055]`, spec del Form per la nota in testa, il
-   paste su un Select e il click oltre le opzioni di `Form::Multiselect`). Non è bloccata e ha
-   la label `Improvement`, quindi il branch è `improvments/ICH-368`. La sua sezione
-   «Collegamenti» non ha «Nella stessa PR»: va da sola. È un'issue di sola spec: le tre spec
-   devono fallire ognuna sul suo mutante descritto nell'issue. Effort S secondo l'issue.
-   L'issue chiede di aspettare il merge della PR #3 (ICH-228): la PR #3 è già in `master`.
-   Proponi il comando e fermati.
+2. La prossima issue dell'ordine è ICH-369 (`[056]`, il click deve arrivare alla tendina
+   aperta di un Select quando la tendina copre un altro pane). Non è bloccata e ha la label
+   `Bug`, quindi il branch è `bug/ICH-369`. La sua sezione «Collegamenti» non ha «Nella stessa
+   PR»: va da sola. Gravità medium, effort M secondo l'issue. La correzione sta in
+   `ControllerHelpers` (ordine dei bersagli del mouse, `controller_helpers.rb:128`): sposta in
+   fondo solo i bersagli, non l'ordine di Tab. La classe è «Area disegnata ≠ area del mouse»
+   di [memory/piano.md](memory/piano.md), colonna «A parte». Proponi il comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-368
+   /trinity:workflow:1_create-worktree master ICH-369
    ```
 
-3. Dopo ICH-368 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
-   vincoli: ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e `text_input.rb`.
+3. Dopo ICH-369 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+   vincoli: ICH-369 prima di ICH-370, ICH-202 dopo ICH-370, e una PR alla volta su `select.rb`
+   e `text_input.rb`.
 
 ## Decisioni che servono all'utente
 
