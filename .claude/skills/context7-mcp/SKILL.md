@@ -35,28 +35,24 @@ Tra i risultati, scegli in base a:
 
 - La corrispondenza esatta, o la più vicina, con il nome che l'utente ha chiesto
 - Il benchmark score: un punteggio più alto indica una documentazione di qualità migliore
-- La versione: se l'utente ha nominato una versione (per esempio "React 19"), preferisci gli ID di quella versione
+- La versione: se l'utente ha nominato una versione (per esempio "RSpec 3.13"), preferisci gli ID di quella versione
 
 ### Passo 3: ottieni la documentazione
 
 Chiama `query-docs` con:
 
-- `libraryId`: il library ID di Context7 scelto (per esempio `/vercel/next.js`)
+- `libraryId`: il library ID di Context7 scelto (per esempio `/websites/ratatui-ruby_dev`)
 - `query`: ciò che cerchi nella documentazione della libreria, limitato a un solo concetto
 
-Se la domanda dell'utente tocca più concetti distinti (per esempio routing, autenticazione e caching), fai una chiamata `query-docs` separata per ogni concetto con lo stesso library ID. Fa eccezione la domanda su come i concetti interagiscono. Le query combinate peggiorano l'ordine per pertinenza e danno risultati superficiali su ogni argomento.
+Se la domanda dell'utente tocca più concetti distinti (per esempio layout, eventi e stile dei widget), fai una chiamata `query-docs` separata per ogni concetto con lo stesso library ID. Fa eccezione la domanda su come i concetti interagiscono. Le query combinate peggiorano l'ordine per pertinenza e danno risultati superficiali su ogni argomento.
 
 ### Passo 4: usa la documentazione
 
 Metti la documentazione ottenuta nella risposta:
 
-- Rispondi alla domanda dell'utente con informazioni attuali e corrette
 - Includi gli esempi di codice pertinenti della documentazione
 - Cita la versione della libreria quando è rilevante
 
 ## Linee guida
 
-- **Sii preciso**: descrivi ciò che cerchi nella documentazione della libreria, ma limita ogni query a un solo concetto
-- **Un argomento per query**: dividi le domande su più argomenti in chiamate `query-docs` separate. Trova il library ID una sola volta, poi fai una query per ogni concetto, a meno che la domanda non riguardi come i concetti interagiscono
-- **Attenzione alla versione**: quando l'utente nomina una versione ("Next.js 16", "React 19"), usa gli ID di quella versione, se il passo di ricerca li restituisce
 - **Preferisci le fonti ufficiali**: quando ci sono più risultati, preferisci i pacchetti ufficiali o principali ai fork della comunità
