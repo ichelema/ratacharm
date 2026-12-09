@@ -69,7 +69,8 @@
 
 ## Catalogo
 
-Stato: `esiste`, `nuovo` (da fare), `fatto`.
+Stato: `esiste` (c'era prima del lavoro del 2026-10-25), `fatto` (aggiunto o completato in
+quel lavoro).
 
 ### Widget RatatuiRuby
 

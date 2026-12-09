@@ -43,13 +43,12 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come ultimo
   argomento di `review.md` (`<issue> <path>`). Nel prompt non scrivere «sei in sola
   lettura» senza dire che vale solo per il worktree di implementazione (PR #33, 2026-12-03).
-- Sul clone Linux l'hook Blast Radius mette in coda ogni comando con un `rm -rf` fuori da
-  `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. La pulizia
-  di `.review-tmp` nel worktree di review resta quindi in attesa; `git worktree remove` da solo
-  passa (2026-12-02). Il 2026-12-03 il `rm -rf` di `.review-tmp` è passato senza coda: guarda
-  l'esito del comando prima di aspettare l'utente. Il 2026-12-06 un `rm -rf "$d/.review-tmp"`
-  in un ciclo è andato in coda (l'hook non risolve le variabili: «delete nothing»), mentre lo
-  stesso `rm -rf` con i percorsi assoluti scritti per intero è passato subito.
+- Sul clone Linux l'hook Blast Radius può mettere in coda un comando con un `rm -rf` fuori da
+  `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. Un
+  `rm -rf "$d/.review-tmp"` in un ciclo va in coda (l'hook non risolve le variabili: «delete
+  nothing»); lo stesso `rm -rf` con i percorsi assoluti scritti per intero passa subito
+  (2026-12-06). Scrivi quindi i percorsi assoluti per intero e guarda l'esito del comando prima
+  di aspettare l'utente. `git worktree remove` da solo passa (2026-12-02).
 
 ## Comandi
 
