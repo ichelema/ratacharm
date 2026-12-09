@@ -41,8 +41,8 @@ module Ratacharm
 
     # Prepended, so it wraps ControllerHelpers#ratacharm_compose whatever the
     # include order: the palette goes over everything, the screen's layout included.
-    # render_with_layout and render_default_action keep their names: they
-    # override Charming's hooks, which Charming calls by name.
+    # render_with_layout, commit_render_artifacts and render_default_action keep
+    # their names: they override Charming's hooks, which Charming calls by name.
     module DrawsPalette
       private
 
@@ -57,21 +57,29 @@ module Ratacharm
 
       # Charming's render, render_view, render_template and its implicit
       # render("") all compose their String here, and draw never does: the
-      # open palette goes over it, with its full-screen mouse target after the
-      # targets of a Charming layout, whose focus slots stay as they are
-      # (Charming takes them from the last artifact). Charming keeps the
-      # targets of the last frame that had any: the first frame without the
-      # palette drops its target, or a click would run a command of the closed
-      # palette. A screen that never opened it gets no artifact, and no focus
+      # open palette goes over it. A screen that never opened it has no focus
       # built for the question (as in screen_exited).
       def render_with_layout(body)
         rendered = super
+        (@focus && palette_open?) ? PaletteOverlay.new(rendered, ratacharm_palette) : rendered
+      end
+
+      # The palette's full-screen mouse target, for the responses draw did not
+      # register it for. Charming commits the targets of a response that has
+      # artifacts and keeps the last ones otherwise: the open palette's target
+      # goes after them, on the current screen, and the first commit without
+      # the palette drops it, or a click would run a command of the closed
+      # palette. Only the mouse targets change: an artifact would carry focus
+      # slots too, and with none of its own to copy it would end the layout
+      # focus scope of a draw the same screen answered with before.
+      def commit_render_artifacts
+        super
         open = @focus && palette_open?
-        if open || ratacharm_palette_target?
-          targets = open ? [ratacharm_mouse_target(:ratacharm_palette, ratacharm_screen_area)] : []
-          dispatch_render_artifacts << Charming::RenderArtifacts.new(focus_slots: dispatch_render_artifacts.last&.focus_slots || [], mouse_targets: targets)
-        end
-        open ? PaletteOverlay.new(rendered, ratacharm_palette) : rendered
+        return unless open || ratacharm_palette_target?
+
+        targets = mouse_targets.reject { |target| target[:name] == :ratacharm_palette }
+        targets << ratacharm_mouse_target(:ratacharm_palette, ratacharm_screen_area) if open
+        register_mouse_targets(targets)
       end
 
       # Charming's `dispatch` falls back on render("") when the action renders

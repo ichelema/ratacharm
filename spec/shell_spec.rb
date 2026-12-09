@@ -431,6 +431,44 @@ RSpec.describe Ratacharm::Shell do
         expect(frames.last).to include("panes focus=:second clicks=1")
       end
 
+      # A render of a String carries no panes: Charming leaves the layout focus
+      # scope of the draw before it alone, and so must the palette.
+      it "keeps the focus of a draw screen's panes when one of its actions answers with render" do
+        view = Class.new(Ratacharm::View) do
+          def panes(area) = {left: ShellSpec::Rect.new(x: 0, y: 0, width: 10, height: area.height), right: ShellSpec::Rect.new(x: 10, y: 0, width: 10, height: area.height)}
+
+          def draw(frame, area) = panes(area).each { |name, rect| send(name).draw(frame, rect) }
+        end
+        controller_class = Class.new(ShellSpec::RenderBaseController) do
+          focus_ring :left, :right
+          command("Help") { help }
+          slot(:left) { Ratacharm::Components::List.new(items: %w[a b]) }
+          slot(:right) { Ratacharm::Components::List.new(items: %w[c d]) }
+
+          define_method(:show) { draw(view.new(left: left, right: right)) }
+          define_method(:help) { render("help text") }
+        end
+        screen = build_controller(controller_class)
+        screen.dispatch(:show)
+        press(screen, "tab")
+        expect(screen.focus.current).to eq(:right)
+
+        expect(press_sequence(screen, %w[ctrl+p h e l p enter])).to render_text("help text") # a command that answers with render
+        screen.dispatch(:show)
+        expect(screen.focus.current).to eq(:right)
+
+        press(screen, "ctrl+p")
+        expect(screen.dispatch(:help)).to render_text("help text").and render_text("Search commands") # render under the open palette
+        press(screen, "escape")
+        expect(screen.focus.current).to eq(:right)
+      end
+
+      it "follows a resize: the click reaches a row outside the old screen" do
+        frames = run_app(text_app, keystroke("ctrl+p"), resize(60, 12), click(7, 5), width: 60, height: 4)
+
+        expect(frames.last).to include("plain string screen log=bye").and not_include("Command palette")
+      end
+
       it "repaints a screen whose action renders nothing while it is open, and once it closed" do
         blank = ShellSpec::BlankApplication.new
         frames = run_app(blank, keystroke("ctrl+p"), keystroke("b"), keystroke("escape"), width: 60, height: 12)
