@@ -346,7 +346,7 @@ ratatui_ruby 1.5.0 e 1.5.1 (1019 esempi, 0 fallimenti).
 | RC-INP-8 | low | Select chiuso perde lo stile di un'etichetta ListItem, contro il commento della classe | `components/select.rb:156` | aperto (ICH-393) |
 | RC-INP-9 | low | TextInput senza focus: un valore largo quanto il pane si vede senza il primo carattere | `components/text_input.rb:138` | aperto (ICH-396) |
 | RC-INP-10 | low | Nell'esempio del commento di Select il pane si chiama color ma il componente è color_select | `components/select.rb:26` | aperto (ICH-394) |
-| RC-INP-11 | low | Spec di Select: nessun test per il click oltre l'ultima opzione e per il Clear sotto la tendina | `components/select.rb:80` | aperto (ICH-367) |
+| RC-INP-11 | low | Spec di Select: nessun test per il click oltre l'ultima opzione e per il Clear sotto la tendina | `components/select.rb:80` | in review (ICH-367, PR #45: due esempi in `select_spec.rb`, `lib/` non cambia; 6 mutanti fermati su 6) |
 | RC-INP-12 | low | Spec del Form: nessun test per il primo campo dopo una nota, per il paste su un campo senza testo e per il click oltre le opzioni di Form::Multiselect | `components/form.rb:56` | aperto (ICH-368) |
 | RC-INP-13 | low | Spec di MultiSelectList: le etichette ListItem (riga 63) non vengono mai eseguite | `components/multi_select_list.rb:63` | aperto (ICH-413) |
 | RC-INP-14 | low | Codice morto in Editing#follow: la guardia su size non scatta mai | `components/text_input.rb:70` | aperto (ICH-397) |
