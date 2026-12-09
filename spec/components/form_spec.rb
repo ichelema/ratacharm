@@ -123,16 +123,34 @@ RSpec.describe Ratacharm::Components::Form do
       pasted = described_class.new(fields: [
         {name: :name, input: name},
         {name: :notes, input: FormSpec::RC::TextArea.new},
+        {name: :city, input: FormSpec::RC::Autocomplete.new(suggestions: %w[rome])},
         {name: :color, input: color},
-        {name: :terms, input: terms}
+        {name: :terms, input: terms},
+        {name: :tags, input: described_class::Multiselect.new(options: %w[a])}
       ])
       paste = Charming::Events::PasteEvent.new(text: "hi")
 
-      4.times do
+      6.times do
         expect(pasted.handle_paste(paste)).to eq(result.handled)
         press(pasted, "tab")
       end
-      expect(pasted.values).to eq(name: "hi", notes: "hi", color: "red", terms: false)
+      expect(pasted.values).to eq(name: "hi", notes: "hi", city: "hi", color: "red", terms: false, tags: [])
+    end
+
+    it "pastes by what a field answers to, not by its class: any component with a value is a field" do
+      pasting = Class.new(Ratacharm::Component) do
+        attr_accessor :value
+
+        def handle_paste(event) = self.value = event.text
+      end
+      plain = Class.new(Ratacharm::Component) { attr_accessor :value }
+      custom = described_class.new(fields: [{name: :mask, input: pasting.new}, {name: :level, input: plain.new}])
+
+      2.times do
+        expect(custom.handle_paste(Charming::Events::PasteEvent.new(text: "hi"))).to eq(result.handled)
+        press(custom, "tab")
+      end
+      expect(custom.values).to eq(mask: "hi", level: nil)
     end
 
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
