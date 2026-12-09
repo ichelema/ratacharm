@@ -8,7 +8,7 @@ un solo tema. Leggi questo indice, poi apri solo i file che servono. Le regole d
 |---|---|
 | [piano.md](piano.md) | Obiettivo, avanzamento, fasi F1–F9 della revisione completa, ordine, vincoli e classi di causa delle issue |
 | [punti-aperti.md](punti-aperti.md) | Controlli non fatti e difetti sospetti che non sono ancora issue |
-| [ambiente.md](ambiente.md) | Macchine, path, dipendenze, versioni, comandi, git |
+| [ambiente.md](ambiente.md) | Macchine, path, dipendenze, versioni, harness (worktree, reviewer, hook), comandi, git |
 | [decisioni.md](decisioni.md) | Decisioni prese con l'utente, con la motivazione |
 | [integrazione-charming.md](integrazione-charming.md) | Contratto tra runtime Charming e ratacharm, insidie note |
 | [ratatui-ruby.md](ratatui-ruby.md) | Panic, limiti e stranezze di RatatuiRuby, con le protezioni di ratacharm |

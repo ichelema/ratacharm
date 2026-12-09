@@ -30,6 +30,9 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   di rubygems. In un worktree senza `Gemfile.lock` esegui `bundle install --local`: nessun
   hook lo fa (su questo clone Linux `.git/hooks/post-checkout` non esiste, 2026-12-07). Il
   `Gemfile` esterno con `BUNDLE_GEMFILE` non serve più.
+
+## Harness: worktree, reviewer e hook
+
 - Una sessione entrata in un worktree con `EnterWorktree` è isolata lì: rifiuta
   `git worktree add` verso un altro path di `.claude/worktrees/`, i comandi git composti e le
   funzioni di shell, e i subagenti che lancia ereditano l'isolamento (ogni loro Bash in un

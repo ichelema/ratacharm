@@ -129,6 +129,11 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   bundle exec standardrb
   ```
 
+- **Prima della review**: all'avvio di `3_independent-review` o di `4_review-fix-loop`, e prima
+  di un `rm -rf` in un worktree, leggi la sezione «Harness: worktree, reviewer e hook» di
+  [memory/ambiente.md](memory/ambiente.md). Dentro un worktree l'harness rifiuta alcuni comandi,
+  il reviewer può rifiutare `git worktree add` e l'hook Blast Radius può mettere in coda la
+  pulizia: la sezione dice come evitarlo.
 - **Fallimento inatteso**: quando una spec, una delle tre configurazioni della suite o
   `standardrb` falliscono per un motivo che il diff non spiega, prima del debug apri
   [memory/punti-aperti.md](memory/punti-aperti.md), [memory/test.md](memory/test.md) e, per un
