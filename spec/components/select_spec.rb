@@ -110,6 +110,16 @@ RSpec.describe Ratacharm::Components::Select do
       expect(select).not_to be_open
     end
 
+    it "closes without picking on a click on the first row past the last option" do
+      select.handle_mouse(pane_click(0))
+      expect(select.handle_mouse(pane_click(3))).to eq(result.selected("blue")) # the last option
+
+      select.handle_mouse(pane_click(0))
+      expect(select.handle_mouse(pane_click(4))).to eq(result.handled)
+      expect(select).not_to be_open
+      expect(select.selected_option).to eq("blue")
+    end
+
     it "maps clicks through the scroll offset of a list taller than its pane" do
       select = described_class.new(options: (1..10).map { |n| "opt#{n}" })
       select.handle_key(key_event("enter"))
@@ -287,6 +297,19 @@ RSpec.describe Ratacharm::Components::Select do
         Ratacharm::Renderer.new.render(select)
         expect(RatatuiRuby.get_cell_at(2, 1).fg).to eq(Ratacharm::Theme.style(nord, :title).fg)
         expect(RatatuiRuby.get_cell_at(2, 2).bg).to eq(Ratacharm::Theme.style(nord, :text).bg) # Clear leaves no hole
+      end
+    end
+
+    it "clears the option rows, and only those, over the text behind the open list" do
+      select = described_class.new(options: %w[a b])
+      select.handle_key(key_event("enter"))
+
+      headless(10, 5) do
+        RatatuiRuby.draw do |frame|
+          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 10] * 5).join("\n")), frame.area)
+          select.draw(Ratacharm::ClippedFrame.new(frame), frame.area)
+        end
+        expect(rows(RatatuiRuby.get_buffer_content)).to eq(["a ▴XXXXXXX", "> a", "  b", "XXXXXXXXXX", "XXXXXXXXXX"])
       end
     end
   end
