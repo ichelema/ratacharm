@@ -161,3 +161,21 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     come `Charming.key_signature`. Anche `Charming::TestHelper#key_event` divideva su "+":
     `Ratacharm::TestHelper#key_event` non lo usa più e passa da `Backend#key_event`
     (ICH-322).
+29. **Palette di Shell sopra `render`** (ICH-366, PR #44). `render`, `render_view`,
+    `render_template` e il `render("")` implicito compongono la loro stringa nel privato
+    `render_with_layout`; `draw` non ci passa. `Shell::DrawsPalette` sovrascrive lì, e in
+    `commit_render_artifacts`, `render_default_action` e `mouse_response`. Quattro fatti di
+    Charming lo spiegano:
+    - `dispatch` ripiega su `render("")` se l'azione non risponde; `dispatch_key` e
+      `dispatch_mouse` no. Una schermata la cui azione non disegna nulla tiene l'ultimo frame
+      dopo un tasto.
+    - Una risposta `render` senza artifact non fa alcun commit: restano i bersagli del mouse e
+      lo scope di layout dell'ultimo frame che ne aveva (voce 12).
+    - Un `RenderArtifacts` porta sempre anche i focus slot, e `RenderArtifacts.merge` prende
+      quelli dell'ultimo artifact. Un artifact aggiunto solo per un bersaglio del mouse, senza
+      altri artifact nel dispatch, porta `[]`, e `define_layout([])` toglie lo scope di layout.
+      Per cambiare solo i bersagli usa `register_mouse_targets` dentro
+      `commit_render_artifacts`, dopo `super`.
+    - `mouse_response` chiede a `Charming::Shell::Sidebar` del click prima dei bersagli, con
+      il nome del bersaglio `:sidebar` e senza `rfind`: un overlay disegnato sopra la sidebar
+      non ferma il click, se non sovrascrivi `mouse_response`.

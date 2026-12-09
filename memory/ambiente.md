@@ -52,6 +52,11 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   nothing»); lo stesso `rm -rf` con i percorsi assoluti scritti per intero passa subito
   (2026-12-06). Scrivi quindi i percorsi assoluti per intero e guarda l'esito del comando prima
   di aspettare l'utente. `git worktree remove` da solo passa (2026-12-02).
+- Un comando che un reviewer lascia in coda a Blast Radius resta in coda dopo la fine del
+  reviewer. Se l'utente lo approva dopo la rimozione del worktree di review, il comando gira
+  lo stesso: un `mkdir -p` al suo interno ricrea `.claude/worktrees/review+<base-name>` come
+  cartella orfana. Dopo una review controlla `ls .claude/worktrees/` e togli le cartelle
+  vuote con `rmdir` (PR #44, 2026-12-09).
 
 ## Comandi
 

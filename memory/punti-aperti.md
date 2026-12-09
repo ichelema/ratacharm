@@ -87,3 +87,15 @@ nel progetto Linear Ratacharm.
     ASCII si disegna uguale in ogni codifica. Nessuna spec mette uno Span senza stile sotto un
     colore aperto: per la decisione 20 di [decisioni.md](decisioni.md) resta senza colore. I
     due casi oggi passano, controllati con una prova diretta.
+21. **Palette su una schermata disegnata solo da un timer** (low). Seconda review della
+    PR #44, prova del reviewer non ripetuta dopo. Su una schermata i cui frame arrivano solo
+    da un timer, o da un'azione diversa da quella di default, con la palette aperta o appena
+    chiusa ogni tasto sostituisce il contenuto con il frame vuoto di `render("")` fino al tick
+    successivo. Segue dalla decisione 23 di [decisioni.md](decisioni.md)
+    (`Shell::DrawsPalette#render_default_action`).
+22. **Bersagli dei pane di un `draw` sotto un `render` successivo** (low). Seconda review
+    della PR #44. Dopo un `draw` con pane, un `render` di una stringa della stessa schermata
+    non registra artifact: Charming conserva i bersagli dei pane (voce 12 di
+    [integrazione-charming.md](integrazione-charming.md)) e un click arriva a un componente
+    che non è più a schermo. Esisteva prima della PR #44, che toglie solo il bersaglio della
+    palette.

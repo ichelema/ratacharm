@@ -154,3 +154,20 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     dal punto comune `read_over_object` (`lib/ratacharm/view.rb`) e si citano come «Nella
     stessa PR». L'utente ha voluto un solo branch e una sola PR: è un'eccezione alla regola
     delle label di [CLAUDE.md](../CLAUDE.md), come la decisione 11.
+23. **2026-12-09 — Palette di Shell sopra `render`** (piano approvato dall'utente, ICH-366,
+    PR #44).
+    - L'aggancio è `render_with_layout`, non `assign_response`: `draw` non ci passa, quindi la
+      palette non si disegna due volte.
+    - Dopo la chiusura un click non raggiunge più la palette: il primo commit senza palette
+      toglie il suo bersaglio del mouse.
+    - Su una schermata la cui azione non disegna nulla, Shell risponde con `render("")` finché
+      la palette è aperta o era nell'ultimo frame. Quindi `open_palette`, `open_theme_palette`
+      e `close_palette` rispondono sempre per l'azione che li chiama: un `render` dopo solleva
+      `DoubleRenderError`, e il README lo dichiara.
+    - Una schermata che non apre mai la palette non cambia: nessun bersaglio in più, nessun
+      focus costruito.
+    - Con la palette aperta il mouse è suo: i pane di un layout di Charming tengono il focus
+      ma non ricevono click, e nemmeno la sidebar di `Charming::Shell::Sidebar`.
+    - Scartati: un artifact per il bersaglio del mouse (porta focus slot vuoti e toglie lo
+      scope di layout di un `draw` precedente) e un artifact a ogni render (cambia le
+      schermate che non aprono la palette).

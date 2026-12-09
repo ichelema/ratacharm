@@ -1,40 +1,47 @@
 # Handoff — prossima sessione
 
-Aggiornato il 2026-12-08. Questo file dice solo cosa fare nella prossima sessione. Le regole di
+Aggiornato il 2026-12-09. Questo file dice solo cosa fare nella prossima sessione. Le regole di
 lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 [memory/indice.md](memory/indice.md).
 
 ## Stato
 
-- Ultimo merge su `master`: PR #43 (ICH-365, `81d7318`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #44 (ICH-366, `3d6c2f1`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: 6 issue aperte, ICH-366…ICH-371, più ICH-202 dopo ICH-370.
+- Fase F5 in corso: 5 issue aperte, ICH-367…ICH-371, più ICH-202 dopo ICH-370.
 - ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
   dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #43 (`1a8b99e`): 1314 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #44 (`c9173c8`): 1330 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-366 (`[053]`, palette di Shell disegnata anche sulle
-   schermate che usano `render`). Non è bloccata e ha la label `Bug`, quindi il branch è
-   `bug/ICH-366`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va da sola. Effort M
-   secondo l'issue. Proponi il comando e fermati.
+2. La prossima issue dell'ordine è ICH-367 (`[054]`, spec di Select per il click oltre le
+   opzioni e per il Clear sotto la tendina). Non è bloccata e ha la label `Improvement`, quindi
+   il branch è `improvments/ICH-367`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va
+   da sola. È un'issue di sola spec: le due spec devono fallire sui due mutanti descritti
+   nell'issue. Effort XS secondo l'issue. Proponi il comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-366
+   /trinity:workflow:1_create-worktree master ICH-367
    ```
 
-3. Dopo ICH-366 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+3. Dopo ICH-367 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
    vincoli: ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e `text_input.rb`.
+   ICH-368 chiede di aspettare il merge della PR #3 (ICH-228): la PR #3 è già in `master`.
 
 ## Decisioni che servono all'utente
 
+- **Palette su una schermata disegnata solo da un timer**: aprire un'issue per il punto 21 di
+  [memory/punti-aperti.md](memory/punti-aperti.md) oppure lasciarlo lì. Nasce dalla seconda
+  review della PR #44.
+- **Bersagli dei pane di un `draw` sotto un `render` successivo**: aprire un'issue per il
+  punto 22 di [memory/punti-aperti.md](memory/punti-aperti.md) oppure lasciarlo lì.
 - **ICH-672** (offset `count - height`): quando lavorarla. Non ha un posto nell'ordine di
   [memory/piano.md](memory/piano.md). Serve prima una via per impostare l'offset, che
   `ListState` di RatatuiRuby 1.5.2 non espone, oppure una segnalazione a ratatui_ruby.
