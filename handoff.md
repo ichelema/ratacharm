@@ -6,34 +6,35 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #44 (ICH-366, `3d6c2f1`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #45 (ICH-367, `4dc79a0`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: 5 issue aperte, ICH-367…ICH-371, più ICH-202 dopo ICH-370.
+- Fase F5 in corso: 4 issue aperte, ICH-368…ICH-371, più ICH-202 dopo ICH-370.
 - ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
   dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #44 (`c9173c8`): 1330 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #45 (`5c91e16`): 1332 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue dell'ordine è ICH-367 (`[054]`, spec di Select per il click oltre le
-   opzioni e per il Clear sotto la tendina). Non è bloccata e ha la label `Improvement`, quindi
-   il branch è `improvments/ICH-367`. La sua riga «Collegamenti» non ha «Nella stessa PR»: va
-   da sola. È un'issue di sola spec: le due spec devono fallire sui due mutanti descritti
-   nell'issue. Effort XS secondo l'issue. Proponi il comando e fermati.
+2. La prossima issue dell'ordine è ICH-368 (`[055]`, spec del Form per la nota in testa, il
+   paste su un Select e il click oltre le opzioni di `Form::Multiselect`). Non è bloccata e ha
+   la label `Improvement`, quindi il branch è `improvments/ICH-368`. La sua sezione
+   «Collegamenti» non ha «Nella stessa PR»: va da sola. È un'issue di sola spec: le tre spec
+   devono fallire ognuna sul suo mutante descritto nell'issue. Effort S secondo l'issue.
+   L'issue chiede di aspettare il merge della PR #3 (ICH-228): la PR #3 è già in `master`.
+   Proponi il comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-367
+   /trinity:workflow:1_create-worktree master ICH-368
    ```
 
-3. Dopo ICH-367 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
+3. Dopo ICH-368 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md), con i suoi
    vincoli: ICH-369 prima di ICH-370, e una PR alla volta su `select.rb` e `text_input.rb`.
-   ICH-368 chiede di aspettare il merge della PR #3 (ICH-228): la PR #3 è già in `master`.
 
 ## Decisioni che servono all'utente
 
