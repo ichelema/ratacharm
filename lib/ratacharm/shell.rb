@@ -17,14 +17,18 @@ module Ratacharm
   #   command "Quit", :quit
   #
   # Commands are inherited: screens can add their own. While the palette is
-  # open, `draw` paints it over whatever the screen draws, as Charming's layout
-  # does: views never draw it. For a route sidebar, add a Components::Sidebar
-  # slot (see examples/shell).
+  # open, Shell paints it over whatever the screen answers with, `draw` or
+  # Charming's `render`, as Charming's layout does: views never draw it. For a
+  # route sidebar, add a Components::Sidebar slot (see examples/shell).
   #
   # The palette is open while its focus scope is on top. Opening it again is a
   # no-op, closing pops only that scope, and screen_exited closes it: Charming
   # keeps focus scopes in the session, so one left behind would capture the
   # keys when the user comes back. Call super when you override screen_exited.
+  #
+  # open_palette, open_theme_palette and close_palette answer for the action
+  # that calls them: they render the screen's default action, so a render
+  # after one of them raises Charming's DoubleRenderError.
   #
   # A slot's reader is a private method of the controller, so a screen's slot
   # hides a Shell method of the same name. The palette's slot and Shell's
@@ -41,6 +45,9 @@ module Ratacharm
 
     # Prepended, so it wraps ControllerHelpers#ratacharm_compose whatever the
     # include order: the palette goes over everything, the screen's layout included.
+    # render_with_layout, commit_render_artifacts, mouse_response and
+    # render_default_action keep their names: they override Charming's hooks,
+    # which Charming calls by name.
     module DrawsPalette
       private
 
@@ -51,6 +58,55 @@ module Ratacharm
         # The slot reader goes through component_for: the open palette, the
         # focus ring's only slot, comes focused and themed.
         PaletteOverlay.new(body, ratacharm_palette)
+      end
+
+      # Charming's render, render_view, render_template and its implicit
+      # render("") all compose their String here, and draw never does: the
+      # open palette goes over it. A screen that never opened it has no focus
+      # built for the question (as in screen_exited).
+      def render_with_layout(body)
+        rendered = super
+        (@focus && palette_open?) ? PaletteOverlay.new(rendered, ratacharm_palette) : rendered
+      end
+
+      # The palette's full-screen mouse target, for the responses draw did not
+      # register it for. Charming commits the targets of a response that has
+      # artifacts and keeps the last ones otherwise: the open palette's target
+      # goes after them, on the current screen, and the first commit without
+      # the palette drops it, or a click would run a command of the closed
+      # palette. Only the mouse targets change: an artifact would carry focus
+      # slots too, and with none of its own to copy it would end the layout
+      # focus scope of a draw the same screen answered with before.
+      def commit_render_artifacts
+        super
+        open = @focus && palette_open?
+        return unless open || ratacharm_palette_target?
+
+        targets = mouse_targets.reject { |target| target[:name] == :ratacharm_palette }
+        targets << ratacharm_mouse_target(:ratacharm_palette, ratacharm_screen_area) if open
+        register_mouse_targets(targets)
+      end
+
+      # While the palette is open the mouse is its own, as the keys are: the
+      # targets alone decide. Charming asks its Shell::Sidebar first, by the
+      # name of the :sidebar target and whatever is drawn over it: a click on
+      # a route row under the palette navigated.
+      def mouse_response
+        (@focus && palette_open?) ? component_dispatch.dispatch_component_mouse : super
+      end
+
+      # Charming's `dispatch` falls back on render("") when the action renders
+      # nothing; its key and mouse dispatch do not. Such a screen would keep
+      # the last frame: no palette when a component's handler opens it, a
+      # stale filter, the palette still painted once closed.
+      def render_default_action
+        super
+        render if response.nil? && ((@focus && palette_open?) || ratacharm_palette_target?)
+      end
+
+      # The last frame committed the palette's mouse target: it is on screen.
+      def ratacharm_palette_target?
+        mouse_targets.any? { |target| target[:name] == :ratacharm_palette }
       end
     end
 
