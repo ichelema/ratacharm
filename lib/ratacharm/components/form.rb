@@ -41,7 +41,7 @@ module Ratacharm
     #
     # Wire with: on_submit :form_slot, :save / on_cancel :form_slot, :close.
     # Size the pane with `form.height` (grows while a Select is open); the form
-    # clips itself to the area it gets.
+    # clips itself to the area it gets, and covers all of it while open.
     class Form < Component
       INPUT_INDENT = 2
 
@@ -129,6 +129,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
+        Component.cover(frame, area, theme_style(:text)) if open?
         top = area.y
         fields.each_with_index do |field, index|
           active = focused && index == @active

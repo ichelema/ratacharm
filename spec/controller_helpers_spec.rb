@@ -693,6 +693,10 @@ RSpec.describe Ratacharm::ControllerHelpers do
       app = ControllerHelpersSpec::FormOverTable::Application.new
       frames = run_app(app, click(3, 2), release(3, 2), click(3, 4), release(3, 4), keystroke("enter"), width: 60, height: 10)
 
+      # The open form takes the clicks on all its pane, so it hides the Table
+      # there: no "row 3" on its spacer row, no "> " marker in its indent.
+      open = frames.find { |frame| frame.include?("intro ▴") }
+      expect(open.lines.map(&:rstrip)[4..6]).to eq(["    docs", "    faq", ""])
       expect(frames.last.lines.first).to include("section=docs").and include("focus=form")
       expect(frames.last).not_to include("opened")
     end
