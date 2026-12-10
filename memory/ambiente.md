@@ -56,7 +56,11 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   reviewer. Se l'utente lo approva dopo la rimozione del worktree di review, il comando gira
   lo stesso: un `mkdir -p` al suo interno ricrea `.claude/worktrees/review+<base-name>` come
   cartella orfana. Dopo una review controlla `ls .claude/worktrees/` e togli le cartelle
-  vuote con `rmdir` (PR #44, 2026-12-09).
+  vuote con `rmdir` (PR #44, 2026-12-09). Se il comando entra nel worktree con
+  `( cd <rev-path> && … ; … )`, il `cd` fallisce e le righe dopo girano nel checkout
+  principale: una `.review-tmp/` con una copia di `lib/` è finita nella sua radice (PR #48,
+  2026-12-11). Controlla anche `ls -d .review-tmp` nella radice; il suo `rm -rf` va in coda a
+  Blast Radius.
 
 ## Comandi
 

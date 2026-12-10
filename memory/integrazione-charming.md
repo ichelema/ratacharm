@@ -178,4 +178,7 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
       `commit_render_artifacts`, dopo `super`.
     - `mouse_response` chiede a `Charming::Shell::Sidebar` del click prima dei bersagli, con
       il nome del bersaglio `:sidebar` e senza `rfind`: un overlay disegnato sopra la sidebar
-      non ferma il click, se non sovrascrivi `mouse_response`.
+      non ferma il click, se non sovrascrivi `mouse_response`. `ControllerHelpers` lo
+      sovrascrive (ICH-687, PR #48): chiede alla sidebar solo quando `:sidebar` è l'ultimo
+      bersaglio sotto il click, letto con il privato `ComponentDispatch#mouse_target_for_event`
+      di Charming; con la palette di Charming aperta passa a Charming.

@@ -1,48 +1,47 @@
 # Handoff — prossima sessione
 
-Aggiornato il 2026-12-10. Questo file dice solo cosa fare nella prossima sessione. Le regole di
+Aggiornato il 2026-12-11. Questo file dice solo cosa fare nella prossima sessione. Le regole di
 lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 [memory/indice.md](memory/indice.md).
 
 ## Stato
 
-- Ultimo merge su `master`: PR #47 (ICH-369, `376d0fa`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #48 (ICH-687, `af030e8`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: aperte ICH-370 e ICH-371, più ICH-202 dopo ICH-370 e ICH-687 prima di
-  ICH-370. ICH-687 è nata dalla seconda review della PR #47 e l'utente l'ha scelta come
-  prossima issue.
+- Fase F5 in corso: aperte ICH-370, ICH-371 e ICH-202 (dopo ICH-370).
 - ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
   dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è fuori dall'ordine e risulta In Progress per il `Refs ICH-641` della
   PR #34, ma il lavoro non è cominciato.
-- Ultima suite, sul branch della PR #47 (`4418c4b`): 1354 esempi, 0 fallimenti nelle tre
+- Ultima suite, sul branch della PR #48 (`0394e59`): 1361 esempi, 0 fallimenti nelle tre
   configurazioni; `standardrb` pulito.
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue è ICH-687 (il click sopra le route di `Charming::Shell::Sidebar` deve
-   arrivare alla tendina aperta), prima di ICH-370 per scelta dell'utente. ICH-369, che la
-   bloccava, è in `master`. Ha la label `Bug`, quindi il branch è `bug/ICH-687`. La sua sezione
-   «Collegamenti» non ha «Nella stessa PR»: va da sola. Gravità low, estimate S. La correzione
-   sta in `mouse_response` (in `ControllerHelpers` o in `Shell::DrawsPalette`, da valutare):
-   chiedere alla sidebar di Charming solo quando l'ultimo bersaglio sotto il click è
-   `:sidebar`, senza sovrascrivere `dispatch_sidebar_mouse`. Va tolta la voce dei «Known
-   limits» del README. Proponi il comando e fermati.
+2. La prossima issue è ICH-370 ([057]: aprire sopra il campo la lista di Select e Autocomplete
+   quando sotto non c'è spazio). ICH-369, che la bloccava, è in `master`, e INP-3 (ICH-364),
+   che l'issue chiede di fare prima, è chiusa con la PR #42. Ha la label `Bug`, quindi il
+   branch è `bug/ICH-370`. La sua sezione «Collegamenti» non ha «Nella stessa PR»: va da sola.
+   Gravità medium, effort L. Il pane del Select va esteso sopra il campo, appoggiandosi ai
+   bersagli delle tendine aperte di ICH-369 (protocollo `open?`, convenzione 15 di
+   [memory/componenti.md](memory/componenti.md)), senza un secondo meccanismo. Proponi il
+   comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-687
+   /trinity:workflow:1_create-worktree master ICH-370
    ```
 
-3. Dopo ICH-687 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md): ICH-370, poi
-   ICH-371 e ICH-202 (dopo ICH-370), con una PR alla volta su `select.rb` e `text_input.rb`.
-   ICH-370 apre la lista sopra il campo: il protocollo `open?` e `Component.cover` di ICH-369
-   valgono anche lì (convenzione 15 di [memory/componenti.md](memory/componenti.md)).
+3. Dopo ICH-370 la F5 continua nell'ordine di [memory/piano.md](memory/piano.md): ICH-371 e
+   ICH-202 (dopo ICH-370), con una PR alla volta su `select.rb` e `text_input.rb`.
 
 ## Decisioni che servono all'utente
 
+- **README e sidebar di Charming**: aggiungere accanto al protocollo `open?` una riga che dice
+  che anche la sidebar di `Charming::Shell::Sidebar` lascia il click ai bersagli disegnati
+  sopra di lei (ICH-687), oppure lasciare così. È un suggerimento della review della PR #48.
 - **Palette su una schermata disegnata solo da un timer**: aprire un'issue per il punto 21 di
   [memory/punti-aperti.md](memory/punti-aperti.md) oppure lasciarlo lì. Nasce dalla seconda
   review della PR #44.
