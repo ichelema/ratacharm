@@ -518,6 +518,29 @@ RSpec.describe Ratacharm::Components::Form do
         expect(RatatuiRuby.get_cell_at(4, 6).bg).to eq(Ratacharm::Theme.style(nord, :text).bg) # an option row
       end
     end
+
+    # Open, the form grows over the panes below it and takes the mouse on its
+    # whole pane: it paints all of it, the indent and the spacer rows too.
+    it "covers its whole pane over the text behind while a Select is open, and only then" do
+      picker = described_class.new(fields: [{name: :color, input: FormSpec::RC::Select.new(options: %w[a b])}])
+      over_text = lambda do
+        headless(10, 6) do
+          RatatuiRuby.draw do |frame|
+            frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 10] * 6).join("\n")), frame.area)
+            picker.draw(Ratacharm::ClippedFrame.new(frame), frame.area)
+          end
+          [rows(RatatuiRuby.get_buffer_content), RatatuiRuby.get_cell_at(9, 5).bg]
+        end
+      end
+      expect(over_text.call.first).to eq(["ColorXXXXX", "XXa ▾XXXXX", *["X" * 10] * 4])
+
+      press(picker, "enter")
+      expect(over_text.call.first).to eq(["Color", "  a ▴", "  > a", "    b", "", ""])
+
+      nord = Charming::UI::Theme.load_builtin("nord")
+      picker.app_theme = nord
+      expect(over_text.call.last).to eq(Ratacharm::Theme.style(nord, :text).bg) # no hole in the theme
+    end
   end
 
   it "rejects an input without a value, which could only fail on submit" do

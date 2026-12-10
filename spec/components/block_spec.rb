@@ -59,6 +59,24 @@ RSpec.describe Ratacharm::Components::Block do
       expect(block.child).to equal(list)
     end
 
+    it "covers its whole pane over the text behind while what it frames is open, and only then" do
+      select = Ratacharm::Components::Select.new(options: %w[a])
+      framed = described_class.new(child: select)
+      over_text = lambda do
+        headless(8, 4) do
+          RatatuiRuby.draw do |frame|
+            frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 8] * 4).join("\n")), frame.area)
+            framed.draw(Ratacharm::ClippedFrame.new(frame), frame.area)
+          end
+          rows(RatatuiRuby.get_buffer_content)
+        end
+      end
+      expect(over_text.call).to eq(["╭──────╮", "│a ▾XXX│", "│XXXXXX│", "╰──────╯"])
+
+      select.handle_key(key(:enter))
+      expect(over_text.call).to eq(["╭──────╮", "│a ▴   │", "│> a   │", "╰──────╯"])
+    end
+
     it "passes border type, title alignment and a single border symbol through" do
       framed = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"),
         title: "Top", borders: :all, border_type: :plain, title_alignment: :center)

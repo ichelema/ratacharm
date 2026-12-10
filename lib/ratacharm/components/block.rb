@@ -77,6 +77,7 @@ module Ratacharm
       def open? = child.respond_to?(:open?) && child.open?
 
       def draw(frame, area)
+        Component.cover(frame, area, theme_style(:text)) if open?
         block = widget
         frame.render_widget(block, area)
         inside = child_area(block, area)
