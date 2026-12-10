@@ -77,6 +77,18 @@ RSpec.describe Ratacharm::Components::Block do
       expect(over_text.call).to eq(["╭──────╮", "│a ▴   │", "│> a   │", "╰──────╯"])
     end
 
+    it "keeps the theme's background on the rows it covers and its child leaves blank" do
+      select = Ratacharm::Components::Select.new(options: %w[a])
+      framed = described_class.new(child: select)
+      select.handle_key(key(:enter))
+      framed.app_theme = nord
+
+      headless(8, 5) do
+        RatatuiRuby.draw { |frame| framed.draw(Ratacharm::ClippedFrame.new(frame), frame.area) }
+        expect(RatatuiRuby.get_cell_at(3, 3).bg).to eq(Ratacharm::Theme.style(nord, :text).bg) # below the one option
+      end
+    end
+
     it "passes border type, title alignment and a single border symbol through" do
       framed = described_class.new(child: Ratacharm::Components::TextInput.new(value: "hi"),
         title: "Top", borders: :all, border_type: :plain, title_alignment: :center)
