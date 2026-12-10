@@ -69,7 +69,8 @@
 15. **Protocollo `open?`.** `ControllerHelpers#ratacharm_open_slot?` legge `open?` (senza
     argomenti) sul componente di ogni pane, dal memo `@slots`: i pane dei componenti aperti
     hanno il bersaglio del mouse dopo gli altri, tra loro nell'ordine dei pane; i focus slot
-    no. Rispondono Select (tendina aperta), Form (campo attivo aperto), Block (il figlio) e
+    no. Contano solo gli slot dichiarati con `slot` (uno slot risolto da un metodo resta
+    nell'ordine dei pane), e un `open?` che vuole argomenti vale chiuso. Rispondono Select (tendina aperta), Form (campo attivo aperto), Block (il figlio) e
     Toast (sempre: per contratto è registrato e disegnato per ultimo). Un Form o un Block
     aperto copre tutto il pane con `Component.cover`, perché il bersaglio è tutto il pane
     (PR #47).
