@@ -212,6 +212,90 @@ module ControllerHelpersSpec
 
     def draw(frame, area) = compose.draw(frame, area)
   end
+
+  # A dropdown pane above a List pane, first in Tab order: the view draws it
+  # last, so its open list paints over the List's first rows.
+  module Dropdown
+    COLORS = %w[red green blue].freeze
+
+    class ShowView < Ratacharm::View
+      def panes(_area)
+        {color: Rect.new(x: 2, y: 1, width: 24, height: color.height), files: Rect.new(x: 2, y: 2, width: 30, height: 5)}
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+        files.draw(frame, panes(area)[:files])
+        color.draw(frame, panes(area)[:color])
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      on_select :color, :pick
+      on_select :files, :open_file
+      slot(:color) { Ratacharm::Components::Select.new(options: COLORS) }
+      slot(:files) { Ratacharm::Components::List.new(items: %w[notes.txt todo.txt readme.md log.txt]) }
+
+      def show
+        @log ||= []
+        draw ShowView.new(color: color, files: files, log: "#{@log.join(",")} focus=#{focus.current}")
+      end
+
+      def pick(option) = (@log << "pick=#{option}") && show
+
+      def open_file(item) = (@log << "opened #{item}") && show
+    end
+
+    # The same Select as a Form's field, or framed by a Block.
+    class FormController < HomeController
+      slot(:color) { Ratacharm::Components::Form.new(fields: [{name: :color, input: Ratacharm::Components::Select.new(options: COLORS)}]) }
+    end
+
+    class BlockController < HomeController
+      slot(:color) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Select.new(options: COLORS)) }
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
+  # A Form with a Select field above a Table: the open list covers the Table's
+  # first rows ("docs" at row 4, on "row 1").
+  module FormOverTable
+    class ShowView < Ratacharm::View
+      def panes(_area)
+        {form: Rect.new(x: 0, y: 1, width: 30, height: form.height), table: Rect.new(x: 0, y: 4, width: 40, height: 5)}
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: area.width, height: 1))
+        table.draw(frame, panes(area)[:table])
+        form.draw(frame, panes(area)[:form])
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      on_select :table, :open_row
+      slot(:form) { Ratacharm::Components::Form.new(fields: [{name: :section, input: Ratacharm::Components::Select.new(options: %w[intro docs faq])}]) }
+      slot(:table) { Ratacharm::Components::Table.new(rows: [["row 1"], ["row 2"], ["row 3"]]) }
+
+      def show
+        @log ||= []
+        draw ShowView.new(form: form, table: table, log: "#{@log.join(",")} section=#{form.values[:section]} focus=#{focus.current}")
+      end
+
+      def open_row(row) = (@log << "opened #{row.join}") && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::ControllerHelpers do
@@ -577,6 +661,40 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
       expect(frames.first.lines.first).to start_with("> alpha")
       expect(frames.last.lines.first).to include("picked=alpha")
+    end
+  end
+
+  describe "an open dropdown over another pane" do
+    def names(controller) = controller.mouse_targets.map { |target| target[:name] }
+
+    {"a Select" => ControllerHelpersSpec::Dropdown::HomeController,
+     "a Form's open Select" => ControllerHelpersSpec::Dropdown::FormController,
+     "a Block's open Select" => ControllerHelpersSpec::Dropdown::BlockController}.each do |what, controller_class|
+      it "puts the target of #{what} after the other panes only while open, and keeps the Tab order" do
+        dropdown = build_controller(controller_class, app: ControllerHelpersSpec::Dropdown::Application.new)
+        dropdown.dispatch(:show)
+        expect([names(dropdown), dropdown.focus.ring]).to eq([%i[color files], %i[color files]])
+
+        dropdown.component_for(:color).handle_key(key_event("enter"))
+        dropdown.dispatch(:show)
+        expect([names(dropdown), dropdown.focus.ring]).to eq([%i[files color], %i[color files]])
+      end
+    end
+
+    it "lets a click pick a visible option of a Select open over a List, end to end" do
+      app = ControllerHelpersSpec::Dropdown::Application.new
+      frames = run_app(app, click(2, 1), release(2, 1), click(2, 4), release(2, 4), keystroke("enter"), width: 60, height: 10)
+
+      expect(frames.last.lines.first).to include("pick=blue").and include("focus=color")
+      expect(frames.last).not_to include("opened")
+    end
+
+    it "lets a click pick a visible option of a Form's Select open over a Table, end to end" do
+      app = ControllerHelpersSpec::FormOverTable::Application.new
+      frames = run_app(app, click(3, 2), release(3, 2), click(3, 4), release(3, 4), keystroke("enter"), width: 60, height: 10)
+
+      expect(frames.last.lines.first).to include("section=docs").and include("focus=form")
+      expect(frames.last).not_to include("opened")
     end
   end
 

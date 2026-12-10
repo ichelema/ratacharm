@@ -66,6 +66,12 @@ module Ratacharm
         @active
       end
 
+      # True while the active field's dropdown (a Select) is open: the form
+      # then grows past its closed height, over what lies below.
+      def open?
+        active_input.respond_to?(:open?) && active_input.open?
+      end
+
       def values
         fields.filter_map { |field| [field[:name], field_value(field[:input])] if field[:input] }.to_h
       end

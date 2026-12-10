@@ -208,6 +208,16 @@ RSpec.describe Ratacharm::Components::Block do
       expect(block.captures_text?).to be false
       expect(block.handle_paste(Charming::Events::PasteEvent.new(text: "hi"))).to be_nil
     end
+
+    it "is open while what it frames is" do
+      select = Ratacharm::Components::Select.new(options: %w[a b])
+      framed = described_class.new(child: select)
+
+      expect(framed).not_to be_open
+      select.handle_key(key(:enter))
+      expect(framed).to be_open
+      expect(described_class.new(child: Ratacharm::View.new)).not_to be_open
+    end
   end
 
   it "sizes a self-sizing child's pane with the frame rows added" do
