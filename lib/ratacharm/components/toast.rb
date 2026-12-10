@@ -72,6 +72,10 @@ module Ratacharm
         Result.cancelled if Charming.key_of(event) == :escape
       end
 
+      # A Toast with a pane is drawn over the panes underneath: open, like an
+      # open dropdown, so ControllerHelpers keeps its target after theirs.
+      def open? = true
+
       # The pane is the box itself: any click on it dismisses.
       def handle_mouse(event)
         Result.cancelled if event.respond_to?(:click?) && event.click?
