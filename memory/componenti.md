@@ -66,6 +66,13 @@
     `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
     `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
     `@screen_area`: usa solo l'area che riceve (PR #27).
+15. **Protocollo `open?`.** `ControllerHelpers#ratacharm_open_slot?` legge `open?` (senza
+    argomenti) sul componente di ogni pane, dal memo `@slots`: i pane dei componenti aperti
+    hanno il bersaglio del mouse dopo gli altri, tra loro nell'ordine dei pane; i focus slot
+    no. Rispondono Select (tendina aperta), Form (campo attivo aperto), Block (il figlio) e
+    Toast (sempre: per contratto è registrato e disegnato per ultimo). Un Form o un Block
+    aperto copre tutto il pane con `Component.cover`, perché il bersaglio è tutto il pane
+    (PR #47).
 
 ## Catalogo
 

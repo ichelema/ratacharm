@@ -191,13 +191,13 @@ module Ratacharm
     # never outlive it. Layout-only panes (no ratacharm_app_slot?) and hidden ones (a nil
     # or false rect) are skipped: registering them as focus slots raises
     # Charming::UnknownSlot. Panes of non-focusable components still get the
-    # mouse, they are just no Tab stop. An open dropdown paints over the panes
-    # below it: its target goes after theirs, as Charming's hit-testing picks
-    # the last target under the click (rfind), while the Tab stops keep the
-    # pane order.
+    # mouse, they are just no Tab stop. An open component (an open dropdown, a
+    # Toast) paints over the panes around it: its target goes after theirs, in
+    # pane order among the open ones, as Charming's hit-testing picks the last
+    # target under the click (rfind), while the Tab stops keep the pane order.
     def ratacharm_register_view_artifacts(view)
       panes = view.respond_to?(:panes) ? view.panes(ratacharm_screen_area).select { |name, rect| rect && ratacharm_app_slot?(name) } : {}
-      open, closed = panes.partition { |name, _rect| ratacharm_dropdown_open?(name) }
+      open, closed = panes.partition { |name, _rect| ratacharm_open_slot?(name) }
       targets = (closed + open).map { |name, rect| ratacharm_mouse_target(name, rect) }
       if (overlay = ratacharm_overlay_slot)
         own = targets.select { |target| focus.ring.include?(target[:name]) }
@@ -216,11 +216,11 @@ module Ratacharm
       panes.keys.select { |name| ratacharm_focusable_slot?(name) }
     end
 
-    # A built slot showing an open dropdown (Select, a Form's or a Block's).
-    # Charming's memo (@slots): a slot never built is closed, and the lookup
-    # builds nothing.
-    def ratacharm_dropdown_open?(name)
-      component = @slots&.[](name)
+    # A built slot whose component is `open?` (a Select's dropdown, a Form's or
+    # a Block's; a Toast). Charming's memo (@slots, Symbol keys, as pane names
+    # may be Strings): a slot never built is closed, and the lookup builds nothing.
+    def ratacharm_open_slot?(name)
+      component = @slots&.[](name.to_sym)
       component.respond_to?(:open?) && component.open?
     end
 

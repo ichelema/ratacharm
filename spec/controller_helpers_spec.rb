@@ -257,6 +257,93 @@ module ControllerHelpersSpec
       slot(:color) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Select.new(options: COLORS)) }
     end
 
+    # The same panes named by Strings (registered only, never drawn).
+    class StringsView < ShowView
+      def panes(area) = super.transform_keys(&:to_s)
+    end
+
+    class StringsController < HomeController
+      def show = draw(StringsView.new(color: color, files: files, log: ""))
+    end
+
+    class ModalController < HomeController
+      slot(:confirm) { Ratacharm::Components::Modal.new(message: "Sure?") }
+    end
+
+    # Two dropdowns side by side above the List.
+    class TwoView < Ratacharm::View
+      def panes(_area)
+        {color: Rect.new(x: 2, y: 1, width: 12, height: color.height), size: Rect.new(x: 16, y: 1, width: 12, height: size.height),
+         files: Rect.new(x: 2, y: 2, width: 30, height: 5)}
+      end
+
+      def draw(_frame, _area) = nil
+    end
+
+    class TwoController < HomeController
+      slot(:size) { Ratacharm::Components::Select.new(options: %w[s m l]) }
+
+      def show = draw(TwoView.new(color: color, size: size, files: files))
+    end
+
+    # An explicit ring, and a pane for a slot nothing reads: building it raises.
+    class UnreadView < Ratacharm::View
+      def panes(_area) = {color: Rect.new(x: 2, y: 1, width: 24, height: color.height), files: Rect.new(x: 2, y: 2, width: 30, height: 5)}
+
+      def draw(_frame, _area) = nil
+    end
+
+    class UnreadController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      focus_ring :color
+      slot(:color) { Ratacharm::Components::Select.new(options: COLORS) }
+      slot(:files) { raise "the files slot was built" }
+
+      def show = draw(UnreadView.new(color: color))
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
+  # A full-width Select above a List, and a Toast listed and drawn last at the
+  # top right, as its contract asks: the box covers the open list's "red" row.
+  module DropdownToast
+    class ShowView < Ratacharm::View
+      def panes(area)
+        {color: Rect.new(x: 0, y: 1, width: area.width, height: color.height), files: Rect.new(x: 0, y: 2, width: area.width, height: 5),
+         toast: toast.rect(area)}
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 30, height: 1))
+        files.draw(frame, panes(area)[:files])
+        color.draw(frame, panes(area)[:color])
+        toast.draw(frame, area)
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      on_select :color, :pick
+      on_cancel :toast, :dismiss
+      slot(:color) { Ratacharm::Components::Select.new(options: Dropdown::COLORS) }
+      slot(:files) { Ratacharm::Components::List.new(items: %w[notes.txt todo.txt]) }
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "saved") }
+
+      def show
+        @log ||= []
+        draw ShowView.new(color: color, files: files, toast: toast, log: @log.join(","))
+      end
+
+      def pick(option) = (@log << "pick=#{option}") && show
+
+      def dismiss = (@log << "dismissed") && show
+    end
+
     class Application < Charming::Application
       routes { root "home#show" }
     end
@@ -679,6 +766,42 @@ RSpec.describe Ratacharm::ControllerHelpers do
         dropdown.dispatch(:show)
         expect([names(dropdown), dropdown.focus.ring]).to eq([%i[files color], %i[color files]])
       end
+    end
+
+    def opened(controller_class, *names)
+      build_controller(controller_class, app: ControllerHelpersSpec::Dropdown::Application.new).tap do |dropdown|
+        dropdown.dispatch(:show)
+        names.each { |name| dropdown.component_for(name).handle_key(key_event("enter")) }
+        dropdown.dispatch(:show)
+      end
+    end
+
+    it "finds the open dropdown of a pane named by a String" do
+      expect(names(opened(ControllerHelpersSpec::Dropdown::StringsController, :color))).to eq(%w[files color])
+    end
+
+    it "keeps an open overlay scope above an open dropdown" do
+      dropdown = opened(ControllerHelpersSpec::Dropdown::ModalController, :color)
+      dropdown.focus.push_scope([:confirm], origin: :modal)
+      dropdown.dispatch(:show)
+
+      expect(names(dropdown)).to eq(%i[files color confirm])
+    end
+
+    it "keeps open dropdowns in pane order among themselves" do
+      expect(names(opened(ControllerHelpersSpec::Dropdown::TwoController, :color, :size))).to eq(%i[files color size])
+    end
+
+    it "builds no slot to find the open dropdowns" do
+      expect(names(opened(ControllerHelpersSpec::Dropdown::UnreadController, :color))).to eq(%i[files color])
+    end
+
+    it "leaves a Toast listed last above an open dropdown, end to end" do
+      app = ControllerHelpersSpec::DropdownToast::Application.new
+      frames = run_app(app, click(2, 1), release(2, 1), click(55, 2), release(55, 2), width: 60, height: 10)
+
+      expect(frames.last.lines.first).to include("dismissed")
+      expect(frames.last).not_to include("pick=")
     end
 
     it "lets a click pick a visible option of a Select open over a List, end to end" do

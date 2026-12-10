@@ -312,6 +312,10 @@ keys. Size its pane with `select.height`, so clicks on the options reach it.
 An open dropdown, in a Form or a Block too, takes the clicks on the panes it
 covers, while Tab keeps the pane order: draw it after those panes. An open
 Form or Block takes the clicks on its whole pane, so it paints all of it.
+The controller reads `open?` (no arguments) on each pane's component: the
+panes of open components (a Select, Form or Block with an open dropdown, a
+Toast, which is always open, or a component of yours that defines `open?`)
+get their mouse targets after the others, in pane order among themselves.
 
 ### App shell
 
