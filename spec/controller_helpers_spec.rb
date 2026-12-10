@@ -442,10 +442,36 @@ module ControllerHelpersSpec
     class OtherController < BaseController
     end
 
+    # A dialog: its open overlay scope gets the whole screen, the route rows too.
+    class DialogController < BaseController
+      slot(:confirm) { SpecSupport::Tag.new(text: "confirm") }
+    end
+
     class Application < Charming::Application
       routes do
         root "home#show"
         screen :other, "other#show"
+      end
+    end
+
+    # The same screens with Charming's own palette too, closed, as Charming's
+    # app shell includes both modules.
+    module WithPalette
+      class BaseController < SidebarDropdown::BaseController
+        include Charming::Shell::Palette
+      end
+
+      class HomeController < BaseController
+      end
+
+      class OtherController < BaseController
+      end
+
+      class Application < Charming::Application
+        routes do
+          root "home#show"
+          screen :other, "other#show"
+        end
       end
     end
   end
@@ -933,11 +959,33 @@ RSpec.describe Ratacharm::ControllerHelpers do
   describe "Charming's Shell::Sidebar under other mouse targets" do
     let(:app) { ControllerHelpersSpec::SidebarDropdown::Application.new }
 
-    it "lets a click pick an option of a Select open over the route rows, end to end" do
-      frames = run_app(app, keystroke("enter"), click(7, 3), release(7, 3), width: 60, height: 10)
+    def shown(controller_class)
+      build_controller(controller_class, app: app, route: app.routes.all.first).tap { |screen| screen.dispatch(:show) }
+    end
 
-      expect(frames.last).to include("log: pick=green").and include("root screen")
-      expect(frames.last).not_to include("other screen")
+    {"Charming's sidebar" => ControllerHelpersSpec::SidebarDropdown::Application,
+     "Charming's sidebar and its closed palette" => ControllerHelpersSpec::SidebarDropdown::WithPalette::Application}.each do |what, application|
+      it "lets a click pick an option of a Select open over the route rows of #{what}, end to end" do
+        frames = run_app(application.new, keystroke("enter"), click(7, 3), release(7, 3), width: 60, height: 10)
+
+        expect(frames.last).to include("log: pick=green").and include("root screen")
+        expect(frames.last).not_to include("other screen")
+      end
+    end
+
+    it "gives a click on a route row under an open dialog to the dialog, in screen coordinates" do
+      screen = shown(ControllerHelpersSpec::SidebarDropdown::DialogController)
+      screen.focus.push_scope([:confirm], origin: :modal)
+      screen.dispatch(:show)
+
+      expect(screen.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 1, y: 3))).to be_nil # no navigation
+      expect(screen.component_for(:confirm).clicks).to eq([[1, 3]])
+    end
+
+    it "lets a click outside every mouse target reach nothing" do
+      screen = shown(ControllerHelpersSpec::SidebarDropdown::HomeController)
+
+      expect(screen.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 40, y: 9))).to be_nil
     end
 
     it "lets a click on a route row navigate while the Select is closed, end to end" do
