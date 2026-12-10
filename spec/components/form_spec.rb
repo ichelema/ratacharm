@@ -105,6 +105,14 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(name: "bo", color: "red", terms: false)
     end
 
+    it "is open while the active field's Select is, and only then" do
+      expect(form).not_to be_open # a TextInput
+      press(form, "tab", "enter")
+      expect(form).to be_open
+      press(form, "escape")
+      expect(form).not_to be_open
+    end
+
     it "starts on the first field after the leading notes, and types into it" do
       noted = described_class.new(fields: [
         {note: "intro"},
@@ -509,6 +517,29 @@ RSpec.describe Ratacharm::Components::Form do
         expect(RatatuiRuby.get_cell_at(2, 4).fg).to eq(Ratacharm::Theme.style(nord, :title).fg) # the focused Select
         expect(RatatuiRuby.get_cell_at(4, 6).bg).to eq(Ratacharm::Theme.style(nord, :text).bg) # an option row
       end
+    end
+
+    # Open, the form grows over the panes below it and takes the mouse on its
+    # whole pane: it paints all of it, the indent and the spacer rows too.
+    it "covers its whole pane over the text behind while a Select is open, and only then" do
+      picker = described_class.new(fields: [{name: :color, input: FormSpec::RC::Select.new(options: %w[a b])}])
+      over_text = lambda do
+        headless(10, 6) do
+          RatatuiRuby.draw do |frame|
+            frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 10] * 6).join("\n")), frame.area)
+            picker.draw(Ratacharm::ClippedFrame.new(frame), frame.area)
+          end
+          [rows(RatatuiRuby.get_buffer_content), RatatuiRuby.get_cell_at(9, 5).bg]
+        end
+      end
+      expect(over_text.call.first).to eq(["ColorXXXXX", "XXa ▾XXXXX", *["X" * 10] * 4])
+
+      press(picker, "enter")
+      expect(over_text.call.first).to eq(["Color", "  a ▴", "  > a", "    b", "", ""])
+
+      nord = Charming::UI::Theme.load_builtin("nord")
+      picker.app_theme = nord
+      expect(over_text.call.last).to eq(Ratacharm::Theme.style(nord, :text).bg) # no hole in the theme
     end
   end
 

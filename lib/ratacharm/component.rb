@@ -48,6 +48,16 @@ module Ratacharm
       area.with(x: x, y: y, width: area.right.clamp(x..screen&.right) - x, height: area.bottom.clamp(y..screen&.bottom) - y)
     end
 
+    # Paints over what lies under *area*, then its *style* (the theme's text
+    # background, as View#paint_background) so it leaves no hole. An open
+    # Form or Block grows over the panes below it and takes the mouse on its
+    # whole pane (ControllerHelpers): they cover it, so no cell shows a pane
+    # the clicks never reach. A class method, as visible_area.
+    def self.cover(frame, area, style)
+      frame.render_widget(RatatuiRuby::Widgets::Clear.new, area)
+      frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), area) if style
+    end
+
     attr_accessor :focused
     attr_writer :app_theme
     # The screen's area, from ControllerHelpers#draw before it reads the view's
