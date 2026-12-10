@@ -73,7 +73,11 @@ module Ratacharm
       # A frame is a Tab stop when what it frames is one.
       def focusable? = !child.respond_to?(:focusable?) || child.focusable?
 
+      # Open while what it frames is (a Select's dropdown, a Form's).
+      def open? = child.respond_to?(:open?) && child.open?
+
       def draw(frame, area)
+        Component.cover(frame, area, theme_style(:text)) if open?
         block = widget
         frame.render_widget(block, area)
         inside = child_area(block, area)
