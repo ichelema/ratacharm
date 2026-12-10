@@ -257,6 +257,26 @@ module ControllerHelpersSpec
       slot(:color) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Select.new(options: COLORS)) }
     end
 
+    class BlockFormController < HomeController
+      slot(:color) do
+        form = Ratacharm::Components::Form.new(fields: [{name: :color, input: Ratacharm::Components::Select.new(options: COLORS)}])
+        Ratacharm::Components::Block.new(child: form)
+      end
+    end
+
+    # An app's component whose open? takes a node: no dropdown, not the protocol.
+    class Folders < Ratacharm::Component
+      def open?(_node) = true
+
+      def height = 1
+
+      def draw(_frame, _area) = nil
+    end
+
+    class FoldersController < HomeController
+      slot(:color) { Folders.new }
+    end
+
     # The same panes named by Strings (registered only, never drawn).
     class StringsView < ShowView
       def panes(area) = super.transform_keys(&:to_s)
@@ -756,7 +776,8 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
     {"a Select" => ControllerHelpersSpec::Dropdown::HomeController,
      "a Form's open Select" => ControllerHelpersSpec::Dropdown::FormController,
-     "a Block's open Select" => ControllerHelpersSpec::Dropdown::BlockController}.each do |what, controller_class|
+     "a Block's open Select" => ControllerHelpersSpec::Dropdown::BlockController,
+     "a Block's open Form" => ControllerHelpersSpec::Dropdown::BlockFormController}.each do |what, controller_class|
       it "puts the target of #{what} after the other panes only while open, and keeps the Tab order" do
         dropdown = build_controller(controller_class, app: ControllerHelpersSpec::Dropdown::Application.new)
         dropdown.dispatch(:show)
@@ -778,6 +799,18 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
     it "finds the open dropdown of a pane named by a String" do
       expect(names(opened(ControllerHelpersSpec::Dropdown::StringsController, :color))).to eq(%w[files color])
+    end
+
+    it "keeps an open dropdown above the other panes of the open overlay scope it is in" do
+      dropdown = opened(ControllerHelpersSpec::Dropdown::HomeController, :color)
+      dropdown.focus.push_scope(%i[color files], origin: :modal)
+      dropdown.dispatch(:show)
+
+      expect(names(dropdown).last(2)).to eq(%i[files color])
+    end
+
+    it "leaves in pane order a component whose open? takes an argument" do
+      expect(names(opened(ControllerHelpersSpec::Dropdown::FoldersController))).to eq(%i[color files])
     end
 
     it "keeps an open overlay scope above an open dropdown" do
