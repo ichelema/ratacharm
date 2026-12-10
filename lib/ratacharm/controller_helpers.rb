@@ -219,9 +219,10 @@ module Ratacharm
     # A built slot whose component is `open?` (a Select's dropdown, a Form's or
     # a Block's; a Toast). Charming's memo (@slots, Symbol keys, as pane names
     # may be Strings): a slot never built is closed, and the lookup builds nothing.
+    # An app's `open?` that needs arguments is no part of the protocol: closed.
     def ratacharm_open_slot?(name)
       component = @slots&.[](name.to_sym)
-      component.respond_to?(:open?) && component.open?
+      component.respond_to?(:open?) && [0, -1].include?(component.method(:open?).arity) && component.open?
     end
 
     # A slot the app declares: `slot`, a focus_ring entry, or a method of its own
