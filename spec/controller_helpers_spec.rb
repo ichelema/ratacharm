@@ -403,6 +403,75 @@ module ControllerHelpersSpec
       routes { root "home#show" }
     end
   end
+
+  # Charming's own Shell::Sidebar down the left edge, its route rows on rows 2
+  # ("root") and 3 ("other"), and a Select from column 6 of row 1, listed and
+  # drawn after it: the open list covers the route rows from column 6 on.
+  module SidebarDropdown
+    SIDEBAR = Rect.new(x: 0, y: 0, width: 20, height: 6)
+
+    class ShowView < Ratacharm::View
+      def panes(_area) = {sidebar: SIDEBAR, color: Rect.new(x: 6, y: 1, width: 14, height: color.height)}
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "#{screen_name}\n\nroot\nother"), SIDEBAR)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 7, width: area.width, height: 1))
+        color.draw(frame, panes(area)[:color])
+      end
+    end
+
+    class BaseController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+      include Charming::Shell::Sidebar
+
+      focus_ring :color, :sidebar
+      on_select :color, :pick
+      slot(:color) { Ratacharm::Components::Select.new(options: Dropdown::COLORS) }
+
+      def show
+        @log ||= []
+        draw ShowView.new(color: color, screen_name: "#{route.name} screen", log: @log.join(","))
+      end
+
+      def pick(option) = (@log << "pick=#{option}") && show
+    end
+
+    class HomeController < BaseController
+    end
+
+    class OtherController < BaseController
+    end
+
+    class Application < Charming::Application
+      routes do
+        root "home#show"
+        screen :other, "other#show"
+      end
+    end
+  end
+
+  # Charming's own palette next to its sidebar, on a screen that answers with
+  # render: Charming registers no mouse target for the palette, so the body's
+  # pane keeps its own under it.
+  module CharmingPalette
+    NOTES = Charming::Layout::Rect.new(x: 20, y: 0, width: 20, height: 6)
+
+    class Body
+      def render = "notes"
+
+      def render_artifacts = [Charming::RenderArtifacts.new(focus_slots: %i[notes], mouse_targets: [{name: :notes, rect: NOTES, inner_rect: NOTES}])]
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+      include Charming::Shell::Sidebar
+      include Charming::Shell::Palette
+
+      slot(:notes) { SpecSupport::Tag.new(text: "notes") }
+
+      def show = render(Body.new)
+    end
+  end
 end
 
 RSpec.describe Ratacharm::ControllerHelpers do
@@ -855,6 +924,41 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(open.lines.map(&:rstrip)[4..6]).to eq(["    docs", "    faq", ""])
       expect(frames.last.lines.first).to include("section=docs").and include("focus=form")
       expect(frames.last).not_to include("opened")
+    end
+  end
+
+  # Charming asks its Shell::Sidebar about a click before the mouse targets,
+  # by the :sidebar target's name: the sidebar gets it only when its target is
+  # the last one under the click.
+  describe "Charming's Shell::Sidebar under other mouse targets" do
+    let(:app) { ControllerHelpersSpec::SidebarDropdown::Application.new }
+
+    it "lets a click pick an option of a Select open over the route rows, end to end" do
+      frames = run_app(app, keystroke("enter"), click(7, 3), release(7, 3), width: 60, height: 10)
+
+      expect(frames.last).to include("log: pick=green").and include("root screen")
+      expect(frames.last).not_to include("other screen")
+    end
+
+    it "lets a click on a route row navigate while the Select is closed, end to end" do
+      frames = run_app(app, click(7, 3), release(7, 3), width: 60, height: 10)
+
+      expect(frames.last).to include("other screen")
+    end
+
+    it "lets a click on a route row the open Select leaves uncovered navigate, end to end" do
+      frames = run_app(app, keystroke("enter"), click(1, 3), release(1, 3), width: 60, height: 10)
+
+      expect(frames.last).to include("other screen")
+    end
+
+    it "leaves the mouse to Charming's own palette while it is open: no pane gets the click" do
+      screen = build_controller(ControllerHelpersSpec::CharmingPalette::HomeController, app: ControllerHelpersSpec::Application.new)
+      screen.dispatch(:show)
+      screen.dispatch(:open_command_palette)
+
+      expect(screen.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 25, y: 1))).to be_nil
+      expect(screen.component_for(:notes).clicks).to be_empty
     end
   end
 
