@@ -160,7 +160,8 @@ module Ratacharm
     # an open dropdown over the route rows navigated. The sidebar gets the
     # click only when its target is the last one under it, as Charming's
     # hit-testing picks one (rfind); Charming's own palette, while open, keeps
-    # the mouse as in Charming.
+    # the mouse as in Charming. The target comes from that hit-test, a private
+    # method: a copy could drift from it in silence, a rename fails loudly.
     def mouse_response
       return super unless respond_to?(:dispatch_sidebar_mouse, true)
       return super if respond_to?(:command_palette_open?) && command_palette_open?
