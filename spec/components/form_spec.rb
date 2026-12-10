@@ -105,6 +105,14 @@ RSpec.describe Ratacharm::Components::Form do
       expect(form.values).to eq(name: "bo", color: "red", terms: false)
     end
 
+    it "is open while the active field's Select is, and only then" do
+      expect(form).not_to be_open # a TextInput
+      press(form, "tab", "enter")
+      expect(form).to be_open
+      press(form, "escape")
+      expect(form).not_to be_open
+    end
+
     it "starts on the first field after the leading notes, and types into it" do
       noted = described_class.new(fields: [
         {note: "intro"},

@@ -191,10 +191,14 @@ module Ratacharm
     # never outlive it. Layout-only panes (no ratacharm_app_slot?) and hidden ones (a nil
     # or false rect) are skipped: registering them as focus slots raises
     # Charming::UnknownSlot. Panes of non-focusable components still get the
-    # mouse, they are just no Tab stop.
+    # mouse, they are just no Tab stop. An open dropdown paints over the panes
+    # below it: its target goes after theirs, as Charming's hit-testing picks
+    # the last target under the click (rfind), while the Tab stops keep the
+    # pane order.
     def ratacharm_register_view_artifacts(view)
       panes = view.respond_to?(:panes) ? view.panes(ratacharm_screen_area).select { |name, rect| rect && ratacharm_app_slot?(name) } : {}
-      targets = panes.map { |name, rect| ratacharm_mouse_target(name, rect) }
+      open, closed = panes.partition { |name, _rect| ratacharm_dropdown_open?(name) }
+      targets = (closed + open).map { |name, rect| ratacharm_mouse_target(name, rect) }
       if (overlay = ratacharm_overlay_slot)
         own = targets.select { |target| focus.ring.include?(target[:name]) }
         backdrop = panes.key?(overlay) ? BACKDROP : overlay
@@ -210,6 +214,14 @@ module Ratacharm
       return self.class.focus_ring_slots.select { |name| panes.key?(name) } if self.class.explicit_focus_ring?
 
       panes.keys.select { |name| ratacharm_focusable_slot?(name) }
+    end
+
+    # A built slot showing an open dropdown (Select, a Form's or a Block's).
+    # Charming's memo (@slots): a slot never built is closed, and the lookup
+    # builds nothing.
+    def ratacharm_dropdown_open?(name)
+      component = @slots&.[](name)
+      component.respond_to?(:open?) && component.open?
     end
 
     # A slot the app declares: `slot`, a focus_ring entry, or a method of its own

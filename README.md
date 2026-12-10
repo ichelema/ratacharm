@@ -309,6 +309,8 @@ Buttons), a click beside the panes does nothing. Draw the overlay last.
 
 Select's dropdown needs no scope: while it is open it captures the printable
 keys. Size its pane with `select.height`, so clicks on the options reach it.
+An open dropdown, in a Form or a Block too, takes the clicks on the panes it
+covers, while Tab keeps the pane order: draw it after those panes.
 
 ### App shell
 
