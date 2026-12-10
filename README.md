@@ -316,6 +316,8 @@ The controller reads `open?` (no arguments) on each pane's component: the
 panes of open components (a Select, Form or Block with an open dropdown, a
 Toast, which is always open, or a component of yours that defines `open?`)
 get their mouse targets after the others, in pane order among themselves.
+Only components declared with `slot` count: a component resolved by a
+controller method (Charming's deprecated convention) keeps its pane order.
 
 ### App shell
 
@@ -589,6 +591,10 @@ Charming already has the fix:
   the terminal input), so `Charming::UI::AdaptiveColor` follows `COLORFGBG` and
   otherwise assumes a dark background. Set
   `Charming::UI::Background.assume = :light` for light terminals.
+- With `Charming::Shell::Sidebar`, Charming hands a click to the sidebar's
+  pane before the other mouse targets: an open dropdown drawn over the
+  sidebar's routes does not get the click, the route does. Ratacharm's
+  `Components::Sidebar` has no such path.
 - `Components::Modal` scrolls a message at most 65,535 rows down (ratatui's
   scroll is a u16): the rows past 65,535 plus the box's height stay out of reach.
 - On Windows, bundler cannot run `exe/` files directly: use
