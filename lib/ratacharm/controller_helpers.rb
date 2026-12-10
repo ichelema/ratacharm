@@ -58,8 +58,9 @@ module Ratacharm
     # A slot's reader is a private method of the screen's controller, so it
     # hides a mixin method of the same name (slot(:compose) broke every draw):
     # the helpers are named ratacharm_*, and those slot names are reserved.
-    # layout_body, commit_render_artifacts and resolved_focus_ring keep their
-    # names: they override Charming's hooks, which Charming calls by name.
+    # layout_body, commit_render_artifacts, resolved_focus_ring and
+    # mouse_response keep their names: they override Charming's hooks, which
+    # Charming calls by name.
 
     # The body `draw` responds with: the view inside the controller's `layout`
     # when that is a Ratacharm::Layout, with Charming's layout assigns plus the
@@ -152,6 +153,21 @@ module Ratacharm
 
       @slots&.keys&.each { |name| component_for(name) }
       ratacharm_sync_view(response.body)
+    end
+
+    # Charming asks its Shell::Sidebar about a click before the mouse targets,
+    # by the :sidebar target's name and whatever is drawn over it: a click on
+    # an open dropdown over the route rows navigated. The sidebar gets the
+    # click only when its target is the last one under it, as Charming's
+    # hit-testing picks one (rfind); Charming's own palette, while open, keeps
+    # the mouse as in Charming. The target comes from that hit-test, a private
+    # method: a copy could drift from it in silence, a rename fails loudly.
+    def mouse_response
+      return super unless respond_to?(:dispatch_sidebar_mouse, true)
+      return super if respond_to?(:command_palette_open?) && command_palette_open?
+      return super if component_dispatch.send(:mouse_target_for_event)&.fetch(:name) == :sidebar
+
+      component_dispatch.dispatch_component_mouse
     end
 
     # The application's active Charming theme once it registers any
