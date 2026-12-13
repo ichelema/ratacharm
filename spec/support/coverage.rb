@@ -1,33 +1,40 @@
 # frozen_string_literal: true
 
-# Line coverage of lib/ with Ruby's stdlib Coverage (no simplecov dependency).
-#   COVERAGE=1 bundle exec rspec   # per-file report + total after the run
-# Must load before lib/ — spec_helper requires it first.
+# Line and branch coverage of lib/ with SimpleCov, only on request:
+#   COVERAGE=1 bundle exec rspec
+# Must load before lib/ — spec_helper requires it first. Under 98% of the lines, or under 90% in
+# one file, rspec exits with 2. HTML report in coverage/. Code run in the specs' child processes
+# is not counted.
 if ENV["COVERAGE"]
-  require "coverage"
-  Coverage.start(lines: true)
+  require "simplecov"
 
-  at_exit do
-    lib = File.expand_path("../../lib", __dir__)
-    rows = Coverage.result.filter_map do |path, data|
-      next unless path.start_with?(lib)
+  # The lib/ files under 100% with their uncovered lines, printed after the run.
+  missed_lines_report = Class.new do
+    def format(result)
+      files = result.files.select { |file| file.covered_percent < 100 }
+      return if files.empty?
 
-      lines = data[:lines].compact
-      missed = data[:lines].each_with_index.filter_map { |hits, index| index + 1 if hits&.zero? }
-      [path.delete_prefix("#{lib}/"), lines.count(&:positive?), lines.length, missed]
+      puts "\nlib/ files under 100% of lines:"
+      files.sort_by { |file| [file.covered_percent, file.project_filename] }.each do |file|
+        missed = file.missed_lines.map(&:line_number).join(",")
+        puts Kernel.format("  %6.2f%%  %-48s missed: %s", file.covered_percent,
+          file.project_filename.delete_prefix("/lib/"), missed)
+      end
     end
-    covered = rows.sum { |row| row[1] }
-    total = rows.sum { |row| row[2] }
-    puts "\nCoverage (lib/):"
-    rows.sort_by { |name, hit, all, _| [hit.fdiv([all, 1].max), name] }.each do |name, hit, all, missed|
-      next if hit == all
+  end
 
-      puts format("  %6.2f%%  %-48s missed: %s", 100.0 * hit / all, name, missed.join(","))
-    end
-    loaded = rows.map(&:first)
-    Dir.glob("**/*.rb", base: lib).sort.each do |name|
-      puts format("  %7s  %-48s never loaded by any spec", "-", name) unless loaded.include?(name)
-    end
-    puts format("  total %.2f%% (%d/%d lines)", 100.0 * covered / [total, 1].max, covered, total)
+  SimpleCov.root File.expand_path("../..", __dir__)
+  SimpleCov.start do
+    enable_coverage :branch
+    # Only lib/ counts: spec/, examples/, exe/ and bin/ stay out.
+    add_filter %r{\A/(?!lib/)}
+    # A lib/ file that no spec loads counts as 0%.
+    track_files "lib/**/*.rb"
+    # The gemspec loads it before SimpleCov starts: it would count as never loaded.
+    add_filter "/lib/ratacharm/version.rb"
+    formatter SimpleCov::Formatter::MultiFormatter.new([missed_lines_report,
+      SimpleCov::Formatter::HTMLFormatter])
+    minimum_coverage 98
+    minimum_coverage_by_file 90
   end
 end
