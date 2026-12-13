@@ -65,10 +65,12 @@
     come il prepend `VisibleArea` fa nel draw con `frame.area`. `Select#rect(field)` e
     `Autocomplete#rect(field)` danno il pane da `Component.dropdown(field, rows, screen)`: la
     lista va sopra il campo quando il campo è visibile, sotto ci sono meno righe della lista e
-    sopra più righe che sotto. `rect` ricorda il pane che ha dato sopra (`@above_pane`); il draw
-    prende il lato sopra solo per quel pane (`@above`) e ricorda la riga del campo
-    (`@field_row`); `handle_mouse` usa il lato e la riga dell'ultimo draw. Un altro pane (da
-    `height`, del Form) disegna il campo in cima. Il Form non chiama `rect`: la sua tendina resta
+    sopra più righe che sotto. Con la lista sopra il pane è un `Component::DropdownAbove`,
+    sottoclasse di `Rect`: il clipping (`Data#with`) conserva la classe, e il draw legge il lato
+    dalla classe del pane (`@above`), non da uno stato di `rect`; ricorda la riga del campo
+    (`@field_row`) e `handle_mouse` usa lato e riga dell'ultimo draw. Ogni altro pane (da
+    `height`, del Form, anche uguale per valore) è un `Rect` e disegna il campo in cima. Un
+    `DropdownAbove` non è `==` a un `Rect` con gli stessi valori (`Data#==` guarda la classe). Il Form non chiama `rect`: la sua tendina resta
     sotto (ICH-712) (PR #49). `@screen_area` arriva dal controller:
     `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
     `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
