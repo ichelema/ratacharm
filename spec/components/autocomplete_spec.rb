@@ -703,6 +703,27 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       end
     end
 
+    it "keeps the background an outer view painted when a view drawn inside it paints none" do
+      combo = described_class.new(suggestions: %w[ruby rails]).tap { |c| c.screen_area = pane(0, 4) }
+      type_into(combo, "ru")
+      inner = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+      outer = Class.new(Ratacharm::View) { def draw(frame, _area) = inner.call(frame) }
+      background = headless(30, 4) do
+        blue = Charming::UI::Theme.new({text: {background: :blue}})
+        Ratacharm::Renderer.new.render(outer.new(inner: inner.new(combo: combo), theme: blue))
+        [[2, 2], [20, 2]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg }
+      end
+
+      expect(background).to eq([:blue, :blue])
+    end
+
+    it "draws the matches above on a frame double that stubs no background" do
+      type_into(langs, "ru")
+      frame = instance_spy(Ratacharm::ClippedFrame, area: pane(0, 4))
+
+      expect { langs.draw(frame, langs.rect(field(3))) }.not_to raise_error
+    end
+
     it "keeps its own theme's background above the input over the one the view painted" do
       pinned = Charming::UI::Theme.new({text: {foreground: :white, background: :red}, muted: {foreground: :yellow}})
       combo = described_class.new(suggestions: %w[ruby rails], theme: pinned).tap { |c| c.screen_area = pane(0, 4) }

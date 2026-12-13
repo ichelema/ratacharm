@@ -174,13 +174,8 @@ module Ratacharm
         # ratatui scrolls back just enough to show the highlight.
         @state.select(nil) if @state.offset > [rows.length - list.height, 0].max
         @state.select(rows.empty? ? nil : selected_index)
-        # Above, it paints over the app's rows: only :text's background, as
-        # the matches below show none of its modifiers; without one, the
-        # background the view painted (its own theme, or a pinned one without).
-        if @above
-          background = theme_style(:text)&.bg || (frame.background&.bg if frame.respond_to?(:background))
-          Component.cover(frame, list, background && RatatuiRuby::Style::Style.new(bg: background))
-        end
+        # Above, it paints over the app's rows and paints their background back.
+        Component.cover(frame, list, Component.cleared_background(frame, theme_style(:text))) if @above
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: rows, style: theme_style(:muted, {fg: :dark_gray}), highlight_symbol: "> ",

@@ -30,7 +30,7 @@ module Ratacharm
   # only the visible part reaches ratatui. Same interface as RatatuiRuby::Frame.
   class ClippedFrame
     # The style View#paint_background laid under the whole frame, or nil: a
-    # component that clears cells (Autocomplete above its input) paints it back.
+    # dropdown that clears cells above its field paints it back (Component.cleared_background).
     attr_accessor :background
 
     # ratatui asserts 0 <= ratio <= 1 for these and panics the same way, so a

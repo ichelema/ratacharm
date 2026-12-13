@@ -113,7 +113,8 @@ module Ratacharm
           x: area.x, y: area.y + (@above ? 0 : 1), width: area.width,
           height: (@above ? [@field_row, area.height].min : area.height - 1).clamp(0, options.length)
         )
-        frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
+        # Above, it paints over the app's rows and paints their background back.
+        Component.cover(frame, list, (Component.cleared_background(frame, theme_style(:text)) if @above))
         List.rewind(@state, options.length, list.height)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
