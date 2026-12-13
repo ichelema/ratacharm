@@ -327,6 +327,9 @@ The controller reads `open?` (no arguments) on each pane's component: the
 panes of open components (a Select, Form or Block with an open dropdown, a
 Toast, which is always open, or a component of yours that defines `open?`)
 get their mouse targets after the others, in pane order among themselves.
+Charming's `Shell::Sidebar` follows the same targets: it gets a click only
+when its pane is the last target under it, so an open dropdown, a Toast or a
+dialog drawn over the routes takes the click.
 Only components declared with `slot` count: a component resolved by a
 controller method (Charming's deprecated convention) keeps its pane order.
 
