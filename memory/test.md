@@ -32,8 +32,10 @@ suite è in [handoff.md](../handoff.md). Struttura:
   le spec di GEN-10 definiscono per un esempio un metodo su `Object`, come fa
   ActiveSupport, e lo tolgono in `ensure`. Prova a mano di un'app `--database`:
   `db_app_check.sh` nello scratchpad della sessione `d953ac91`.
-- `COVERAGE=1 bundle exec rspec`: copertura con la stdlib (`spec/support/coverage.rb`).
-  Il report elenca anche i file di `lib/` mai caricati.
+- `COVERAGE=1 bundle exec rspec`: copertura di righe e branch di `lib/` con SimpleCov
+  (`spec/support/coverage.rb`). Esce con 2 sotto il 98 % delle righe o sotto il 90 % in un
+  file. Dopo la suite elenca i file sotto il 100 % con le righe scoperte; un file di `lib/`
+  che nessuna spec carica conta 0 %. Report HTML in `coverage/index.html`.
 
 `Ratacharm::TestHelper` (`lib/ratacharm/test_helper.rb`) incapsula l'harness qui sotto:
 `run_app`, `screen_text`, `draw_text`, eventi `keystroke`/`type`/`click`/`drag`/`scroll`.

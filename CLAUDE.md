@@ -119,13 +119,14 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   fermati sul totale.
 - **Verifica prima della PR, dopo `2_work-simplify` e dopo ogni fix della review**: tutto verde
   nelle tre configurazioni della suite e in `rubocop` (e `bin/mutate` se la modifica tocca la
-  correzione). `.rubocop_todo.yml` congela le offense che c'erano quando RuboCop è entrato nel
-  progetto: non rigenerarlo per far passare codice nuovo, correggi le offense. In un worktree
-  senza `Gemfile.lock` esegui prima `bundle install --local`: vedi
+  correzione). La prima configurazione misura anche la coverage di `lib/` ed esce con 2 sotto il
+  98 % delle righe o sotto il 90 % in un file. `.rubocop_todo.yml` congela le offense che c'erano
+  quando RuboCop è entrato nel progetto: non rigenerarlo per far passare codice nuovo, correggi
+  le offense. In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`: vedi
   [memory/ambiente.md](memory/ambiente.md).
 
   ```sh
-  bundle exec rspec
+  COVERAGE=1 bundle exec rspec
   NO_COLOR=1 bundle exec rspec
   LANG=C LC_ALL=C bundle exec rspec
   bundle exec rubocop
