@@ -385,6 +385,23 @@ RSpec.describe Ratacharm::Components::Select do
       expect(select).not_to be_open
     end
 
+    it "opens above a field on the screen's last row, and below one past it, as with height" do
+      select = opened(%w[red green blue], 2)
+
+      expect(select.rect(field(1))).to eq(pane(0, 2))
+      expect(select.rect(field(2))).to eq(pane(2, 4))
+      expect(drawn(select, 2, 2)).to eq(["", ""])
+    end
+
+    it "draws a pane that is not the one rect gave with the field on top, and clicks follow" do
+      select = opened(%w[red green blue], 6)
+      drawn(select, 5, 6) # above
+      text = draw_text(width: 30, height: 6) { |frame, _| select.draw(frame, pane(0, select.height)) }
+
+      expect(rows(text)).to eq(["red ▴", "> red", "  green", "  blue", "", ""])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("red"))
+    end
+
     it "gives the field alone while closed, and the list below without the screen's area" do
       closed = described_class.new(options: %w[red green blue])
       closed.screen_area = pane(0, 6)

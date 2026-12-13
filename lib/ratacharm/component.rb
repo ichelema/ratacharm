@@ -52,13 +52,14 @@ module Ratacharm
     # beside it, as an open dropdown: the rows below the field; above it when
     # the *screen* has fewer rows below the field than *rows* and more above
     # than below, as many as fit there. The list is above when the pane
-    # starts above the field. Without a screen the rows stay below.
+    # starts above the field. Without a screen, or with the field past its
+    # last row, the rows stay below.
     def self.dropdown(field, rows, screen = nil)
       return field.with(height: 1 + rows) unless screen
 
       below = screen.bottom - field.y - 1
       above = field.y - screen.y
-      return field.with(height: 1 + rows) unless below < rows && above > below
+      return field.with(height: 1 + rows) unless below >= 0 && below < rows && above > below
 
       shown = [rows, above].min
       field.with(y: field.y - shown, height: 1 + shown)

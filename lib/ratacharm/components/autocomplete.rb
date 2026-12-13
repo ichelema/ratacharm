@@ -113,11 +113,12 @@ module Ratacharm
 
       # The pane for an input at *field* (its x, y and width): the input, then
       # the matches below it, or above it when the screen has no room for them
-      # below and more room above (Component.dropdown). The draw and the
-      # clicks follow the side this picks.
+      # below and more room above (Component.dropdown). A draw of that pane,
+      # and the clicks after it, follow the side this picks; any other pane
+      # draws the input on top.
       def rect(field)
         pane = Component.dropdown(field, filtered_suggestions.length, @screen_area)
-        @above = pane.y < field.y
+        @above_pane = (pane if pane.y < field.y)
         pane
       end
 
@@ -161,6 +162,7 @@ module Ratacharm
       def draw(frame, area)
         @input.focused = focused
         @input.app_theme = theme
+        @above = area == @above_pane # the side of the pane rect gave, if this is it
         @field_row = @above ? [area.height - 1, 0].max : 0
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min))
         matches = filtered_suggestions
@@ -173,7 +175,7 @@ module Ratacharm
         # ratatui scrolls back just enough to show the highlight.
         @state.select(nil) if @state.offset > [rows.length - list.height, 0].max
         @state.select(rows.empty? ? nil : selected_index)
-        frame.render_widget(RatatuiRuby::Widgets::Clear.new, list) # above the input it paints over the app's rows
+        frame.render_widget(RatatuiRuby::Widgets::Clear.new, list) if @above # it paints over the app's rows
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: rows, style: theme_style(:muted, {fg: :dark_gray}), highlight_symbol: "> ",

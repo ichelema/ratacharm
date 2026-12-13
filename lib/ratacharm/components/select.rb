@@ -76,10 +76,11 @@ module Ratacharm
       # The pane for a field at *field* (its x, y and width): the field, then
       # while open the options below it, or above it when the screen has no
       # room for them below and more room above (Component.dropdown). The
-      # draw and the clicks follow the side this picks.
+      # draw of that pane, and the clicks after it, follow the side this picks;
+      # any other pane draws the field on top.
       def rect(field)
         pane = Component.dropdown(field, open? ? options.length : 0, @screen_area)
-        @above = pane.y < field.y
+        @above_pane = (pane if pane.y < field.y)
         pane
       end
 
@@ -104,6 +105,7 @@ module Ratacharm
       end
 
       def draw(frame, area)
+        @above = area == @above_pane # the side of the pane rect gave, if this is it
         @field_row = @above ? [area.height - 1, 0].max : 0
         field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
