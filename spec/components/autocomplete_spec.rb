@@ -43,6 +43,24 @@ module AutocompleteSpecApp
   end
 end
 
+# The same combobox on the screen's last row, its pane from rect; a pick
+# keeps the text, so the matches keep their rows.
+module AutocompleteSpecBottom
+  class ShowView < AutocompleteSpecApp::ShowView
+    def panes(area) = {lang: lang.rect(AutocompleteSpecApp::Rect.new(x: 0, y: area.bottom - 1, width: area.width, height: 1))}
+  end
+
+  class HomeController < AutocompleteSpecApp::HomeController
+    def show = draw(ShowView.new(lang: lang, log: @log))
+
+    def chosen(value) = (@log = "chose=#{value}") && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
 RSpec.describe Ratacharm::Components::Autocomplete do
   let(:result) { Charming::Components::Result }
   let(:nord) { Charming::UI::Theme.load_builtin("nord") }
@@ -584,6 +602,57 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     end
   end
 
+  # rect(field) gives the pane: the matches go above the input when the
+  # screen has fewer rows below it than matches and more rows above than below.
+  describe "at the bottom of the screen" do
+    def field(y) = RatatuiRuby::Layout::Rect.new(x: 0, y: y, width: 30, height: 1)
+
+    def pane(y, height) = RatatuiRuby::Layout::Rect.new(x: 0, y: y, width: 30, height: height)
+
+    def drawn(component, y, screen_height)
+      draw_text(width: 30, height: screen_height) { |frame, _| component.draw(frame, component.rect(field(y))) }.lines.map(&:rstrip)
+    end
+
+    let(:langs) do
+      described_class.new(suggestions: %w[ruby rails rspec python squirrel]).tap { |langs| langs.screen_area = pane(0, 4) }
+    end
+
+    it "lists the matches above an input on the last row" do
+      type_into(langs, "ru")
+
+      expect(langs.rect(field(3))).to eq(pane(2, 2))
+      expect(drawn(langs, 3, 4)).to eq(["", "", "> ruby", "ru"])
+    end
+
+    it "submits a match clicked above the input, and a click on the input places the cursor" do
+      type_into(langs, "r")
+      expect(drawn(langs, 3, 4)).to eq(["> ruby", "  rails", "  rspec", "r"])
+
+      expect(langs.handle_mouse(mouse_at(3, 3))).to eq(result.handled)
+      expect(langs.cursor).to eq(1)
+      expect(langs.handle_mouse(mouse_at(3, 0))).to eq(result.submitted("ruby"))
+      expect(langs.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rspec"))
+    end
+
+    it "clears the rows of the matches, and only those, over the text behind them" do
+      type_into(langs, "ru")
+      text = draw_text(width: 30, height: 4) do |frame, area|
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 30] * 4).join("\n")), area)
+        langs.draw(frame, langs.rect(field(3)))
+      end
+
+      expect(text.lines.map(&:rstrip)[0..2]).to eq(["X" * 30, "X" * 30, "> ruby"])
+    end
+
+    it "keeps the matches below while they fit there, the pane height tall" do
+      langs.screen_area = pane(0, 6)
+      type_into(langs, "r")
+
+      expect(langs.rect(field(1))).to eq(pane(1, langs.height))
+      expect(drawn(langs, 1, 6)).to eq(["", "r", "> ruby", "  rails", "  rspec", "  squirrel"])
+    end
+  end
+
   describe "styling" do
     it "paints the matches muted and the highlighted one with the focus style while focused" do
       expect(cell(combo, 2, 1).fg).to eq(:dark_gray)
@@ -626,6 +695,17 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
       expect(frames[1].lines[1..4].map(&:rstrip)).to eq(["s", "> rails", "  rspec", "  squirrel"])
       expect(frames.last).to include("log: chose=squirrel")
+    end
+
+    it "shows the matches above an input on the last row before enter or a click submits one" do
+      bottom = AutocompleteSpecBottom::Application.new
+      frames = run_app(bottom, *type("ru"), keystroke("enter"), width: 30, height: 4)
+      expect(frames[2].lines.map(&:rstrip)).to eq(["log:", "", "> ruby", "ru"])
+      expect(frames.last.lines.first).to include("log: chose=ruby")
+
+      frames = run_app(bottom, *type("r"), click(4, 3), release(4, 3), width: 30, height: 6)
+      expect(frames[1].lines.map(&:rstrip)).to eq(["log:", "> ruby", "  rails", "  rspec", "  squirrel", "r"])
+      expect(frames.last.lines.first).to include("log: chose=rspec")
     end
   end
 end

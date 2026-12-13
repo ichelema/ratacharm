@@ -314,6 +314,88 @@ RSpec.describe Ratacharm::Components::Select do
     end
   end
 
+  # rect(field) gives the pane: the list goes above the field when the screen
+  # has fewer rows below it than options and more rows above than below.
+  describe "at the bottom of the screen" do
+    def field(y) = SelectSpec::Rect.new(x: 0, y: y, width: 30, height: 1)
+
+    def pane(y, height) = SelectSpec::Rect.new(x: 0, y: y, width: 30, height: height)
+
+    def opened(options, screen_height)
+      described_class.new(options: options).tap do |select|
+        select.screen_area = pane(0, screen_height)
+        select.handle_key(key_event("enter"))
+      end
+    end
+
+    def drawn(select, y, screen_height)
+      rows(draw_text(width: 30, height: screen_height) { |frame, _| select.draw(frame, select.rect(field(y))) })
+    end
+
+    it "opens the list above a field on the last row, with the highlight visible" do
+      select = opened(%w[red green blue], 6)
+
+      expect(select.rect(field(5))).to eq(pane(2, 4))
+      expect(drawn(select, 5, 6)).to eq(["", "", "> red", "  green", "  blue", "red ▴"])
+      select.handle_key(key_event("down"))
+      expect(drawn(select, 5, 6)).to eq(["", "", "  red", "> green", "  blue", "red ▴"])
+    end
+
+    it "keeps the list below while it fits there, the pane height tall, with more rows free above" do
+      select = opened(%w[red green blue], 8)
+
+      expect(select.rect(field(4))).to eq(pane(4, select.height))
+      expect(drawn(select, 4, 8)).to eq(["", "", "", "", "red ▴", "> red", "  green", "  blue"])
+    end
+
+    it "opens above once a row is missing below and more rows are free above" do
+      select = opened(%w[red green blue], 6)
+
+      expect(select.rect(field(3))).to eq(pane(0, 4))
+      expect(drawn(select, 3, 6)).to eq(["> red", "  green", "  blue", "red ▴", "", ""])
+    end
+
+    it "keeps the list below when as many rows are free above as below" do
+      select = opened(%w[red green blue yellow magenta], 7)
+
+      expect(select.rect(field(3))).to eq(pane(3, 6))
+    end
+
+    it "fits a list taller than the rows above, scrolled to the highlight, and clicks follow the scroll" do
+      select = opened(SelectSpec::COLORS, 4)
+      select.handle_key(key_event("end"))
+
+      expect(select.rect(field(3))).to eq(pane(0, 4))
+      expect(drawn(select, 3, 4)).to eq(["  yellow", "  magenta", "> cyan", "red ▴"])
+      expect(select.handle_mouse(pane_click(0))).to eq(result.selected("yellow"))
+    end
+
+    it "picks the option clicked above the field and closes on a click on the field" do
+      select = opened(%w[red green blue], 6)
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(0))).to eq(result.selected("red"))
+
+      select.handle_key(key_event("enter"))
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(2))).to eq(result.selected("blue"))
+
+      select.handle_key(key_event("enter"))
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(3))).to eq(result.handled)
+      expect(select).not_to be_open
+    end
+
+    it "gives the field alone while closed, and the list below without the screen's area" do
+      closed = described_class.new(options: %w[red green blue])
+      closed.screen_area = pane(0, 6)
+      expect(closed.rect(field(5))).to eq(pane(5, 1))
+
+      unsized = described_class.new(options: %w[red green blue])
+      unsized.handle_key(key_event("enter"))
+      expect(unsized.rect(field(5))).to eq(pane(5, 4))
+    end
+  end
+
   describe "end to end" do
     let(:app) { SelectSpec::Application.new }
 
