@@ -609,6 +609,8 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
     def pane(y, height) = RatatuiRuby::Layout::Rect.new(x: 0, y: y, width: 30, height: height)
 
+    def above(y, height) = Ratacharm::Component::DropdownAbove.new(x: 0, y: y, width: 30, height: height)
+
     def drawn(component, y, screen_height)
       draw_text(width: 30, height: screen_height) { |frame, _| component.draw(frame, component.rect(field(y))) }.lines.map(&:rstrip)
     end
@@ -620,7 +622,7 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     it "lists the matches above an input on the last row" do
       type_into(langs, "ru")
 
-      expect(langs.rect(field(3))).to eq(pane(2, 2))
+      expect(langs.rect(field(3))).to eq(above(2, 2))
       expect(drawn(langs, 3, 4)).to eq(["", "", "> ruby", "ru"])
     end
 
@@ -653,6 +655,22 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       end
 
       expect(text.lines.map(&:rstrip)[1..2]).to eq(["> ruby#{"X" * 24}", "X" * 30])
+    end
+
+    it "keeps the matches above when the screen clips the pane's width" do
+      type_into(langs, "r")
+      text = draw_text(width: 16, height: 4) { |frame, _| langs.draw(frame, langs.rect(field(3))) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["> ruby", "  rails", "  rspec", "r"])
+      expect(langs.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("rails"))
+    end
+
+    it "draws the input on top in a pane of the same size that rect did not give" do
+      type_into(langs, "r")
+      langs.rect(field(3)) # above: rows 0 to 3
+      text = draw_text(width: 30, height: 4) { |frame, _| langs.draw(frame, pane(0, 4)) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["r", "> ruby", "  rails", "  rspec"])
     end
 
     it "draws a pane that is not the one rect gave with the input on top" do
