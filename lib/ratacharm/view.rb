@@ -85,6 +85,7 @@ module Ratacharm
 
     def paint_background(frame)
       style = theme_style(:text)
+      frame.background = style if frame.respond_to?(:background=)
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), frame.area) if style
     end
 
