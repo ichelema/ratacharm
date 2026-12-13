@@ -644,6 +644,25 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(text.lines.map(&:rstrip)[0..2]).to eq(["X" * 30, "X" * 30, "> ruby"])
     end
 
+    it "leaves the text behind the rows below the input as it was" do
+      langs.screen_area = pane(0, 6)
+      type_into(langs, "ru")
+      text = draw_text(width: 30, height: 6) do |frame, area|
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 30] * 6).join("\n")), area)
+        langs.draw(frame, pane(0, 4)) # a pane taller than the matches
+      end
+
+      expect(text.lines.map(&:rstrip)[1..2]).to eq(["> ruby#{"X" * 24}", "X" * 30])
+    end
+
+    it "draws a pane that is not the one rect gave with the input on top" do
+      type_into(langs, "r")
+      drawn(langs, 3, 4) # above
+      text = draw_text(width: 30, height: 5) { |frame, _| langs.draw(frame, pane(0, langs.height)) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["r", "> ruby", "  rails", "  rspec", "  squirrel"])
+    end
+
     it "keeps the matches below while they fit there, the pane height tall" do
       langs.screen_area = pane(0, 6)
       type_into(langs, "r")
