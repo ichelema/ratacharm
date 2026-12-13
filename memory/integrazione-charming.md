@@ -61,8 +61,10 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     esplicito decide ordine e membri (ring ∩ pane). `define_layout` arriva dopo l'azione e
     può spostare il focus: `ControllerHelpers` rifà il sync in `commit_render_artifacts`.
 12. **Bersagli del mouse obsoleti.** Charming conserva i bersagli dell'ultimo draw che ne
-    ha registrati. `ControllerHelpers` registra sempre gli artifact (anche vuoti), così i
-    bersagli di una view precedente spariscono.
+    ha registrati. `ControllerHelpers` registra sempre gli artifact di un `draw` (anche
+    vuoti), così i bersagli di una view precedente spariscono. Un `render` di una String non
+    ha artifact: bersagli e focus slot del `draw` precedente restano, e click e tasti
+    arrivano al componente nascosto (riprodotto il 2026-12-13, ICH-716).
 13. **Mouse degli overlay.** Con uno scope sovrapposto aperto (`focus.overlay?`: modal,
     palette, dropdown) `ControllerHelpers` registra un bersaglio a schermo intero sopra i
     pane della view, e sopra ancora i pane degli slot dello scope. Un click su uno di quei

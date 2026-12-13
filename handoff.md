@@ -15,6 +15,11 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
   dall'ordine.
 - ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
   dall'ordine. ICH-641 è in Backlog, fuori dall'ordine.
+- Il 2026-12-13 sono nate, tutte in Backlog con priorità Low e fuori dall'ordine: ICH-714
+  (SGR con i due punti), ICH-715 (palette su una schermata disegnata da un timer), ICH-716
+  (bersagli e focus di un `draw` dopo un `render`), ICH-718 (limiti della PR #40) e ICH-721
+  (errore per i nomi di slot riservati). Vedi «Issue nate durante il lavoro» in
+  [memory/piano.md](memory/piano.md).
 - Ultima suite, su `master` dopo il merge della PR #49 (`45d4a8d`): 1394 esempi, 0 fallimenti
   nelle tre configurazioni; coverage delle righe 99,88 %; `rubocop` pulito (148 file). La PR #49
   è stata mergiata senza i commit di RuboCop e SimpleCov: questa è la prima suite con i due
@@ -39,11 +44,6 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
    a fuoco sparisce), label `Bug`, branch `bug/ICH-371`, da sola (nessuna «Nella stessa PR»).
    Effort L: tocca la gestione del focus in `ControllerHelpers` e chiede e2e per click, escape
    e timer. Su `select.rb` e `text_input.rb` lavora una PR alla volta.
-4. Se non sono ancora in Linear, apri con `/trinity:workflow:0_create-issue` le otto issue
-   decise dall'utente il 2026-12-13: i punti 16, 17, 18, 19 con 20, 21 e 22 di
-   [memory/punti-aperti.md](memory/punti-aperti.md), i quattro limiti LOW del commento sulla
-   PR #40 e l'errore chiaro per uno slot con il nome di un metodo pubblico dei mixin (PR #39).
-   Dopo la creazione togli da `punti-aperti.md` i punti diventati issue.
 
 ## Decisioni che servono all'utente
 

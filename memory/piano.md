@@ -135,6 +135,21 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   lista di un Select o di un Autocomplete dentro un Form o un Block resta sotto il campo
   anche quando sotto non c'è spazio: il pane non viene da `rect`. Limite nel README, «Known
   limits».
+- ICH-714 (dalla review della PR #29, low, classe "Escape ANSI"): `Ansi` toglie interi gli
+  SGR con i sotto-parametri separati dai due punti (`\e[58:5:31m`, `\e[4:3m`), e con loro gli
+  altri codici della stessa sequenza.
+- ICH-715 (dalla seconda review della PR #44, low): con la palette di Shell aperta o appena
+  chiusa, una schermata disegnata solo da un timer mostra il corpo vuoto di `render("")` fino
+  al tick dopo. Tocca la decisione 23 di [decisioni.md](decisioni.md); da riprodurre prima.
+- ICH-716 (dalla seconda review della PR #44, low, classe "Area disegnata ≠ area del
+  mouse"): dopo un `draw` con pane, un `render` di una String tiene bersagli e focus slot del
+  `draw`, e click e tasti arrivano al componente nascosto. Stesso ripiego di ICH-715.
+- ICH-718 (dalla review della PR #40, low, classe "Nomi che collidono con i metodi"): una
+  sottoclasse di View che ridichiara solo la visibilità (`private :presence`) perde l'assign;
+  `warn(uplevel:)` dietro un lettore indica un frame della gem; due spec fragili.
+- ICH-721 (dalla PR #39, low, label Improvement, classe "Nomi che collidono con i metodi"):
+  uno slot con il nome di un metodo di ControllerHelpers o Shell, o con il prefisso
+  `ratacharm_`, rompe l'app lontano dalla causa; serve un errore alla dichiarazione.
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
