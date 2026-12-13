@@ -34,8 +34,7 @@ module Ratacharm
         @label = label
         @open = false
         @state = RatatuiRuby::ListState.new(nil) # the open list's highlight and scroll offset
-        @field_row = 0 # pane-local rows of the field and of the first option, as last drawn
-        @list_row = 1
+        @field_row = 0 # pane-local row of the field, as last drawn
         @selected_index = selected_index
         self.options = options
       end
@@ -92,7 +91,7 @@ module Ratacharm
         return nil unless event.respond_to?(:click?) && event.click?
         return open_dropdown unless open?
 
-        index = @state.offset + event.y - @list_row
+        index = @state.offset + event.y - (@above ? 0 : 1)
         return close if event.y == @field_row || index >= options.length
 
         choose(index)
@@ -106,13 +105,12 @@ module Ratacharm
 
       def draw(frame, area)
         @field_row = @above ? [area.height - 1, 0].max : 0
-        @list_row = @above ? 0 : 1
         field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
         return unless open?
 
         list = RatatuiRuby::Layout::Rect.new(
-          x: area.x, y: area.y + @list_row, width: area.width, height: (area.height - 1).clamp(0, options.length)
+          x: area.x, y: area.y + (@above ? 0 : 1), width: area.width, height: (area.height - 1).clamp(0, options.length)
         )
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
         List.rewind(@state, options.length, list.height)
