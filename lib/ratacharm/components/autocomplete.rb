@@ -56,8 +56,7 @@ module Ratacharm
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
         @drawn = nil # copies of the matches the last draw showed
-        @field_row = 0 # pane-local rows of the input and of the first match, as last drawn
-        @list_row = 1
+        @field_row = 0 # pane-local row of the input, as last drawn
         highlight_pick unless selected_index
         clamp_selection
       end
@@ -146,7 +145,7 @@ module Ratacharm
         return nil if !event.click? || event.y.negative? # above the pane: nothing of ours
         return @input.handle_mouse(event) if event.y == @field_row
 
-        index = @state.offset + event.y - @list_row
+        index = @state.offset + event.y - (@above ? 0 : 1)
         matches = filtered_suggestions
         suggestion = matches[index]
         return nil unless suggestion
@@ -163,13 +162,12 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @field_row = @above ? [area.height - 1, 0].max : 0
-        @list_row = @above ? 0 : 1
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min))
         matches = filtered_suggestions
         @drawn = matches.map(&:dup)
         follow_highlight(matches)
         rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
-        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @list_row, width: area.width, height: [area.height - 1, 0].max)
+        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + (@above ? 0 : 1), width: area.width, height: [area.height - 1, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
         # ratatui scrolls back just enough to show the highlight.
