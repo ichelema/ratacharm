@@ -440,6 +440,20 @@ RSpec.describe Ratacharm::Components::Select do
       expect(look.call(Charming::UI::Theme.new({text: {foreground: :white, background: :red}})).first).to eq(:red)
     end
 
+    it "keeps the background the view painted under a list below the field too" do
+      select = described_class.new(options: %w[red green], theme: Charming::UI::Theme.new({text: {foreground: :white}})).tap do |s|
+        s.screen_area = pane(0, 4)
+        s.handle_key(key_event("enter"))
+      end
+      view = Class.new(Ratacharm::View) { def draw(frame, _area) = select.draw(frame, select.rect(SelectSpec::Rect.new(x: 0, y: 0, width: 20, height: 1))) }
+      background = headless(30, 4) do
+        Ratacharm::Renderer.new.render(view.new(select: select, theme: Charming::UI::Theme.new({text: {background: :blue}})))
+        [[10, 1], [10, 2], [25, 1]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg } # the list, beside it
+      end
+
+      expect(background).to eq([:blue] * 3)
+    end
+
     it "draws a pane that is not the one rect gave with the field on top, and clicks follow" do
       select = opened(%w[red green blue], 6)
       drawn(select, 5, 6) # above
