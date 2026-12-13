@@ -6,44 +6,30 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #49 (ICH-370, `45d4a8d`). Nessuna issue in corso, nessuna PR
+- Ultimo merge su `master`: PR #50 (ICH-202, `e64d301`). Nessuna issue in corso, nessuna PR
   aperta, nessun worktree aperto.
-- Fase F5 in corso: aperte ICH-202 e ICH-371.
-- ICH-712 (lista di un Select o di un Autocomplete dentro un Form o un Block, sotto il campo
-  anche senza spazio) è nata dalla PR #49: Backlog, priorità Low, fuori dall'ordine.
-- ICH-672 (offset `count - height` in `List.rewind` e `Tree#rewind`) è in Backlog, fuori
-  dall'ordine.
-- ICH-667 (slot `theme`) è in Backlog, fuori dall'ordine. ICH-632 è in Backlog, fuori
-  dall'ordine. ICH-641 è in Backlog, fuori dall'ordine.
-- Il 2026-12-13 sono nate, tutte in Backlog con priorità Low e fuori dall'ordine: ICH-714
-  (SGR con i due punti), ICH-715 (palette su una schermata disegnata da un timer), ICH-716
-  (bersagli e focus di un `draw` dopo un `render`), ICH-718 (limiti della PR #40) e ICH-721
-  (errore per i nomi di slot riservati). Vedi «Issue nate durante il lavoro» in
-  [memory/piano.md](memory/piano.md).
-- Ultima suite, su `master` dopo il merge della PR #49 (`45d4a8d`): 1394 esempi, 0 fallimenti
-  nelle tre configurazioni; coverage delle righe 99,88 %; `rubocop` pulito (148 file). La PR #49
-  è stata mergiata senza i commit di RuboCop e SimpleCov: questa è la prima suite con i due
-  controlli sul suo codice.
+- Fase F5 in corso: resta aperta ICH-371.
+- ICH-722 (List, Table, Tree, Tabs e gli altri componenti selezionabili scelgono anche con il
+  click destro o centrale) è nata dal piano di ICH-202: Backlog, priorità Low, fuori
+  dall'ordine. Vedi «Issue nate durante il lavoro» in [memory/piano.md](memory/piano.md).
+- ICH-712, ICH-672, ICH-667, ICH-632, ICH-641, ICH-714, ICH-715, ICH-716, ICH-718 e ICH-721
+  sono in Backlog, fuori dall'ordine.
+- Ultima suite, sul branch della PR #50 (`02c50aa`, uguale a `master` dopo il merge): 1399
+  esempi, 0 fallimenti nelle tre configurazioni; coverage delle righe 99,88 %; `rubocop` pulito
+  (148 file).
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue è ICH-202 (far scegliere Select e Autocomplete solo con il tasto sinistro
-   del mouse). [memory/piano.md](memory/piano.md) la mette subito dopo ICH-370, prima di
-   ICH-371 ([058]), per scelta dell'utente del 2026-12-13: tocca lo stesso `handle_mouse` di
-   Select e Autocomplete. Ha la
-   label `Bug`, quindi il branch è `bug/ICH-202`. Non ha la sezione «Collegamenti»: va da
-   sola. Priorità Low, stima 1. Proponi il comando e fermati.
+2. La prossima issue è ICH-371 ([058]: rimettere il focus sullo slot precedente quando il Toast
+   a fuoco sparisce). Ha la label `Bug`, quindi il branch è `bug/ICH-371`; non ha la riga
+   «Nella stessa PR»: va da sola. Effort L: tocca la gestione del focus in `ControllerHelpers`
+   e chiede e2e per click, escape e timer. Proponi il comando e fermati.
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-202
+   /trinity:workflow:1_create-worktree master ICH-371
    ```
-
-3. Dopo ICH-202 viene ICH-371 ([058]: rimettere il focus sullo slot precedente quando il Toast
-   a fuoco sparisce), label `Bug`, branch `bug/ICH-371`, da sola (nessuna «Nella stessa PR»).
-   Effort L: tocca la gestione del focus in `ControllerHelpers` e chiede e2e per click, escape
-   e timer. Su `select.rb` e `text_input.rb` lavora una PR alla volta.
 
 ## Decisioni che servono all'utente
 

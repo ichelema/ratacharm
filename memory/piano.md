@@ -81,8 +81,8 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   per scelta dell'utente.
 - ICH-687 (dalla seconda review della PR #47): chiusa il 2026-12-11 con la PR #48, prima di
   ICH-370 per scelta dell'utente.
-- ICH-202: in F5, dopo ICH-370 e prima di ICH-371 per scelta dell'utente (2026-12-13): stesso
-  `handle_mouse` di Select e Autocomplete.
+- ICH-202: chiusa il 2026-12-13 con la PR #50, dopo ICH-370 e prima di ICH-371 per scelta
+  dell'utente.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.
 - ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
@@ -150,6 +150,10 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
 - ICH-721 (dalla PR #39, low, label Improvement, classe "Nomi che collidono con i metodi"):
   uno slot con il nome di un metodo di ControllerHelpers o Shell, o con il prefisso
   `ratacharm_`, rompe l'app lontano dalla causa; serve un errore alla dichiarazione.
+- ICH-722 (dal piano di ICH-202, low, label Bug): `Form::Confirm`, `Form::Multiselect`, List
+  (con MultiSelectList e Filepicker), Table, Tree, Tabs, Calendar, BarChart, Chart, Canvas,
+  Breadcrumbs e Paginator scelgono o cambiano valore anche con il click destro o centrale.
+  TextInput, TextArea, Toast, HelpOverlay e Modal restano a ogni tasto per scelta dell'utente.
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
