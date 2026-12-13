@@ -5,7 +5,8 @@ require_relative "text_input"
 module Ratacharm
   module Components
     # Combobox mirroring Charming's Autocomplete: a TextInput with the
-    # suggestions matching its text listed below it (filtered_suggestions):
+    # suggestions matching its text listed below it, or above (see `rect`)
+    # (filtered_suggestions):
     # case-insensitive substring matches in their given order, at most
     # `max_suggestions:`, every suggestion while the text is empty.
     # Suggestions stay as given (to_s, like Charming): enter, clicks and
@@ -22,10 +23,12 @@ module Ratacharm
     # changed what that row holds since the last draw), a click on the input
     # row places the cursor, the wheel moves the highlight.
     #
-    # Size the pane with `height` (the input row plus one per suggestion) so
-    # clicks reach the suggestions. The highlighted suggestion paints with the
-    # focus style while focused, else the theme's :selected; the others are
-    # :muted. suggestions= swaps the candidates and value= the text (to clear
+    # Give the pane with `rect(field)` (the input's x, y and width) so clicks
+    # reach the suggestions: they list above the input when the screen has no
+    # room for them below and more room above. A pane from `height` (the
+    # input row plus one per suggestion) keeps them below. The highlighted
+    # suggestion paints with the focus style while focused, else the theme's
+    # :selected; the others are :muted. suggestions= swaps the candidates and value= the text (to clear
     # it after a submission); both reclamp the highlight. value is the text,
     # or the suggestion value= or value: put in (a Form does on a pick) as
     # given until the text changes: suggestions= keeps it, and once the app
@@ -36,7 +39,7 @@ module Ratacharm
     #   slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rust go], placeholder: "language") }
     #   on_submit :lang, :chosen # chosen(value)
     #   on_cancel :lang, :dismissed
-    #   # view panes: {lang: Rect.new(x: 0, y: 0, width: 30, height: lang.height)}
+    #   # view panes: {lang: lang.rect(Rect.new(x: 0, y: 0, width: 30, height: 1))}
     class Autocomplete < Component
       DEFAULT_MAX_SUGGESTIONS = Charming::Components::Autocomplete::DEFAULT_MAX_SUGGESTIONS
 
@@ -53,6 +56,8 @@ module Ratacharm
         @max_suggestions = max_suggestions
         @state = RatatuiRuby::ListState.new(nil) # scroll offset of the last draw
         @drawn = nil # copies of the matches the last draw showed
+        @field_row = 0 # pane-local rows of the input and of the first match, as last drawn
+        @list_row = 1
         highlight_pick unless selected_index
         clamp_selection
       end
@@ -107,6 +112,16 @@ module Ratacharm
         1 + filtered_suggestions.length
       end
 
+      # The pane for an input at *field* (its x, y and width): the input, then
+      # the matches below it, or above it when the screen has no room for them
+      # below and more room above (Component.dropdown). The draw and the
+      # clicks follow the side this picks.
+      def rect(field)
+        pane = Component.dropdown(field, filtered_suggestions.length, @screen_area)
+        @above = pane.y < field.y
+        pane
+      end
+
       def captures_text?
         true
       end
@@ -125,13 +140,13 @@ module Ratacharm
         edited { @input.handle_paste(event) }
       end
 
-      # Pane-local: row 0 is the input, the suggestions follow (scroll-aware).
+      # Pane-local, as last drawn: the input row and the suggestions (scroll-aware).
       def handle_mouse(event)
         return move((event.button_name == :scroll_up) ? -1 : +1) if event.scroll?
         return nil if !event.click? || event.y.negative? # above the pane: nothing of ours
-        return @input.handle_mouse(event) if event.y.zero?
+        return @input.handle_mouse(event) if event.y == @field_row
 
-        index = @state.offset + event.y - 1
+        index = @state.offset + event.y - @list_row
         matches = filtered_suggestions
         suggestion = matches[index]
         return nil unless suggestion
@@ -147,17 +162,20 @@ module Ratacharm
       def draw(frame, area)
         @input.focused = focused
         @input.app_theme = theme
-        @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min))
+        @field_row = @above ? [area.height - 1, 0].max : 0
+        @list_row = @above ? 0 : 1
+        @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min))
         matches = filtered_suggestions
         @drawn = matches.map(&:dup)
         follow_highlight(matches)
         rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
-        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + 1, width: area.width, height: [area.height - 1, 0].max)
+        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @list_row, width: area.width, height: [area.height - 1, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
         # ratatui scrolls back just enough to show the highlight.
         @state.select(nil) if @state.offset > [rows.length - list.height, 0].max
         @state.select(rows.empty? ? nil : selected_index)
+        frame.render_widget(RatatuiRuby::Widgets::Clear.new, list) # above the input it paints over the app's rows
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: rows, style: theme_style(:muted, {fg: :dark_gray}), highlight_symbol: "> ",

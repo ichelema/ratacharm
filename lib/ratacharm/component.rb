@@ -48,6 +48,22 @@ module Ratacharm
       area.with(x: x, y: y, width: area.right.clamp(x..screen&.right) - x, height: area.bottom.clamp(y..screen&.bottom) - y)
     end
 
+    # The pane of a one-row *field* (its x, y and width) with *rows* listed
+    # beside it, as an open dropdown: the rows below the field; above it when
+    # the *screen* has fewer rows below the field than *rows* and more above
+    # than below, as many as fit there. The list is above when the pane
+    # starts above the field. Without a screen the rows stay below.
+    def self.dropdown(field, rows, screen = nil)
+      return field.with(height: 1 + rows) unless screen
+
+      below = screen.bottom - field.y - 1
+      above = field.y - screen.y
+      return field.with(height: 1 + rows) unless below < rows && above > below
+
+      shown = [rows, above].min
+      field.with(y: field.y - shown, height: 1 + shown)
+    end
+
     # Paints over what lies under *area*, then its *style* (the theme's text
     # background, as View#paint_background) so it leaves no hole. An open
     # Form or Block grows over the panes below it and takes the mouse on its

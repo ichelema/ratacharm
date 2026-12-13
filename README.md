@@ -308,7 +308,12 @@ in screen coordinates; when that slot has a pane of its own (a dialog made of
 Buttons), a click beside the panes does nothing. Draw the overlay last.
 
 Select's dropdown needs no scope: while it is open it captures the printable
-keys. Size its pane with `select.height`, so clicks on the options reach it.
+keys. Give its pane with `select.rect(field)`, where `field` is the field's
+row (x, y and width), so clicks on the options reach it. The options open below
+the field, or above it when the screen has fewer rows below the field than
+options and more rows above than below; the draw and the clicks follow.
+`Autocomplete#rect` does the same with the matches. A pane sized with
+`height` keeps the list below the field.
 An open dropdown, in a Form or a Block too, takes the clicks on the panes it
 covers, while Tab keeps the pane order: draw it after those panes. An open
 Form or Block takes the clicks on its whole pane, so it paints all of it.
@@ -585,6 +590,8 @@ Charming already has the fix:
   message read as bytes, or, in a C locale, a UTF-8 message or an Errno on a
   non-ASCII file name. Charming's log line joins message and backtrace, and
   raises.
+- A Select or Autocomplete inside a `Form` always lists its options below the
+  field: on the screen's last rows they stay out of sight.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns

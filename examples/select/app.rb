@@ -11,9 +11,9 @@ module SelectDemo
   class ShowView < Ratacharm::View
     def panes(area)
       # The pane grows to cover the open option list, so clicks on the
-      # options hit-test onto the component.
-      height = color_select.open? ? 1 + COLORS.length : 1
-      {color_select: RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 24, height: height)}
+      # options hit-test onto the component: below the field, or above it
+      # on a terminal too short for the list below.
+      {color_select: color_select.rect(RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 24, height: 1))}
     end
 
     def draw(frame, area)

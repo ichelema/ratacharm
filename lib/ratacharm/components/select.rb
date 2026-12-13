@@ -3,7 +3,8 @@
 module Ratacharm
   module Components
     # Dropdown select. Closed it renders one row ("value ▾"); enter/space or a
-    # click opens the option list right below the field. `label:` maps an
+    # click opens the option list below the field (above it on the screen's
+    # last rows, see `rect`). `label:` maps an
     # option to its text (default to_s; any object draws via to_s, a ratatui
     # Line/Span/ListItem keeps its style, open or closed). Open:
     # up/down (k/j) move the highlight, home/end jump, the wheel scrolls;
@@ -18,18 +19,23 @@ module Ratacharm
     # binds those should check `select.open?` in the action. `close` is
     # public, for when the focus leaves another way (a Form closes its own).
     #
-    # Size the pane with `height` (1 closed, 1 + options open) so clicks on
-    # the options hit-test onto the component. A list taller than the pane or
-    # the screen scrolls to keep the highlight visible; clicks follow the
-    # scroll. Declare it in a `slot`; refresh changing options with `options=`.
+    # Give the pane with `rect(field)` (the field's x, y and width) so clicks
+    # on the options hit-test onto the component: the list opens above the
+    # field when the screen has no room for it below and more room above.
+    # A pane from `height` (1 closed, 1 + options open) keeps the list below.
+    # A list taller than the pane or the screen scrolls to keep the highlight
+    # visible; clicks follow the scroll. Declare it in a `slot`; refresh
+    # changing options with `options=`.
     #
-    #   {color: Rect.new(x: 2, y: 2, width: 24, height: color_select.height)}
+    #   {color: color_select.rect(Rect.new(x: 2, y: 2, width: 24, height: 1))}
     class Select < Component
       def initialize(options:, selected_index: 0, label: :to_s.to_proc, **assigns)
         super(**assigns)
         @label = label
         @open = false
         @state = RatatuiRuby::ListState.new(nil) # the open list's highlight and scroll offset
+        @field_row = 0 # pane-local rows of the field and of the first option, as last drawn
+        @list_row = 1
         @selected_index = selected_index
         self.options = options
       end
@@ -68,7 +74,17 @@ module Ratacharm
         open? ? handle_open_key(event) : handle_closed_key(event)
       end
 
-      # Pane-local: row 0 is the field, the options follow (scroll-aware).
+      # The pane for a field at *field* (its x, y and width): the field, then
+      # while open the options below it, or above it when the screen has no
+      # room for them below and more room above (Component.dropdown). The
+      # draw and the clicks follow the side this picks.
+      def rect(field)
+        pane = Component.dropdown(field, open? ? options.length : 0, @screen_area)
+        @above = pane.y < field.y
+        pane
+      end
+
+      # Pane-local, as last drawn: the field row and the options (scroll-aware).
       def handle_mouse(event)
         if open? && event.respond_to?(:scroll?) && event.scroll?
           return highlight(@state.selected + ((event.button_name == :scroll_up) ? -1 : 1))
@@ -76,8 +92,8 @@ module Ratacharm
         return nil unless event.respond_to?(:click?) && event.click?
         return open_dropdown unless open?
 
-        index = @state.offset + event.y - 1
-        return close if event.y.zero? || index >= options.length
+        index = @state.offset + event.y - @list_row
+        return close if event.y == @field_row || index >= options.length
 
         choose(index)
       end
@@ -89,12 +105,14 @@ module Ratacharm
       end
 
       def draw(frame, area)
-        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y, width: area.width, height: [area.height, 1].min)
+        @field_row = @above ? [area.height - 1, 0].max : 0
+        @list_row = @above ? 0 : 1
+        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
         return unless open?
 
         list = RatatuiRuby::Layout::Rect.new(
-          x: area.x, y: area.y + 1, width: area.width, height: (area.height - 1).clamp(0, options.length)
+          x: area.x, y: area.y + @list_row, width: area.width, height: (area.height - 1).clamp(0, options.length)
         )
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
         List.rewind(@state, options.length, list.height)
