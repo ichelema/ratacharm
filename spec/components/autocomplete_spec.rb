@@ -687,6 +687,25 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(background).to eq([Ratacharm::Theme.style(theme, :text).bg] * 2)
     end
 
+    it "takes only the background of :text above the input, so the matches look as below it" do
+      theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue, reverse: true, underline: true}, muted: {foreground: :yellow}})
+      look = lambda do |screen_height, field_y, focused|
+        combo = described_class.new(suggestions: %w[ruby rails], theme: theme)
+        combo.screen_area = pane(0, screen_height)
+        combo.focused = focused
+        type_into(combo, "r")
+        pane = combo.rect(field(field_y))
+        headless(30, screen_height) do
+          RatatuiRuby.draw { |frame| combo.draw(frame, pane) }
+          [pane.y, pane.y + 1].map { |row| RatatuiRuby.get_cell_at(2, row + ((field_y == pane.y) ? 1 : 0)).modifiers }
+        end
+      end
+
+      [false, true].each do |focused|
+        expect(look.call(4, 3, focused)).to eq(look.call(6, 1, focused)) # above, then below
+      end
+    end
+
     it "draws the input on top in a pane of the same size that rect did not give" do
       type_into(langs, "r")
       langs.rect(field(3)) # above: rows 0 to 3
