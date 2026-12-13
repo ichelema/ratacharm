@@ -110,7 +110,7 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     componenti: `\e[38;2m` dà il nero `#000000`. Scartato: ignorare il colore, che i criteri
     dell'issue permettevano. libghostty-vt ignora questi SGR (review della PR #29): la regola
     segue ECMA-48 e i test richiesti dall'issue, non quel terminale. Il commento con questa
-    decisione non è su Linear: la scrittura è stata rifiutata dai permessi della sessione.
+    decisione è su ICH-345 dal 2026-12-13.
 18. **2026-12-04 — Autocomplete: suggerimenti cambiati sul posto dall'app** (scelta
     dell'utente, ICH-354, PR #36). `Autocomplete` tiene le String dei suggerimenti come le dà
     l'app e le legge a ogni filtro e disegno, quindi un `replace` dell'app su un suggerimento
@@ -138,8 +138,8 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     dell'utente, ICH-355, PR #37). In un content Array un colore lasciato aperto passa alle String
     successive. Una `Text::Line` o uno `Text::Span` in mezzo non lo chiude e resta com'è. Un
     altro oggetto (per esempio `42`) resta come prima: mostra il suo `to_s`, non prende il
-    colore aperto e non lo cambia. L'issue non lo diceva. Il commento con questa decisione non
-    è su Linear: i permessi della sessione hanno rifiutato la scrittura.
+    colore aperto e non lo cambia. L'issue non lo diceva. Il commento con questa decisione è
+    su ICH-355 dal 2026-12-13.
 21. **2026-12-05 — Nomi riservati agli slot: prefisso `ratacharm_`** (scelta dell'utente,
     ICH-357 e ICH-358, PR #39). Il reader di uno slot è un metodo privato del controller e
     nasconde il metodo omonimo dei mixin. Per questo gli helper privati di `ControllerHelpers` e
