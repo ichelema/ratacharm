@@ -47,7 +47,7 @@ RSpec.describe Ratacharm::Components::Select do
   let(:result) { Charming::Components::Result }
   let(:select) { described_class.new(options: %w[red green blue]) }
 
-  def pane_click(y) = Charming::Events::MouseEvent.new(button: 0, x: 1, y: y)
+  def pane_click(y, button: 0) = Charming::Events::MouseEvent.new(button: button, x: 1, y: y)
 
   def wheel(button) = Charming::Events::MouseEvent.new(button: button, x: 1, y: 1)
 
@@ -108,6 +108,21 @@ RSpec.describe Ratacharm::Components::Select do
       select.handle_mouse(pane_click(0))
       expect(select.handle_mouse(pane_click(3))).to eq(result.selected("blue"))
       expect(select).not_to be_open
+    end
+
+    it "takes no right or middle click: it neither opens, closes nor picks" do
+      [2, 1].each do |button| # right, middle
+        expect(select.handle_mouse(pane_click(0, button: button))).to be_nil
+        expect(select).not_to be_open
+      end
+
+      select.handle_mouse(pane_click(0))
+      clicked_rows = [0, 2, 3, 4] # field, green, blue, past the last
+      [2, 1].each do |button|
+        clicked_rows.each { |y| expect(select.handle_mouse(pane_click(y, button: button))).to be_nil }
+      end
+      expect([select.open?, select.selected_option]).to eq([true, "red"])
+      expect(select.handle_mouse(pane_click(2))).to eq(result.selected("green"))
     end
 
     it "closes without picking on a click on the first row past the last option" do

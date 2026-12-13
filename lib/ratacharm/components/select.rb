@@ -10,7 +10,8 @@ module Ratacharm
     # up/down (k/j) move the highlight, home/end jump, the wheel scrolls;
     # enter or a click picks (→ Result.selected(option), routed via
     # `on_select`); escape or a click on the field row closes; tab closes and
-    # lets the focus move on.
+    # lets the focus move on. Clicks are left clicks: the other buttons do
+    # nothing, open or closed.
     #
     # While open, captures_text? is true: printable keys reach the dropdown
     # before key bindings and are swallowed ("q" can't quit under an open
@@ -88,7 +89,7 @@ module Ratacharm
         if open? && event.respond_to?(:scroll?) && event.scroll?
           return highlight(@state.selected + ((event.button_name == :scroll_up) ? -1 : 1))
         end
-        return nil unless event.respond_to?(:click?) && event.click?
+        return nil unless event.respond_to?(:click?) && event.click? && event.button_name == :left
         return open_dropdown unless open?
 
         index = @state.offset + event.y - (@above ? 0 : 1)
