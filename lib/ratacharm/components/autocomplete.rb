@@ -19,9 +19,10 @@ module Ratacharm
     # when nothing matches); escape → Result.cancelled. When the app changes
     # suggestions in place, the highlight stays on the one it was on.
     # captures_text? is true: printable keys type before key bindings.
-    # Mouse: a click on a suggestion submits it like enter (not once the app
-    # changed what that row holds since the last draw), a click on the input
-    # row places the cursor, the wheel moves the highlight.
+    # Mouse: a left click on a suggestion submits it like enter (not once the
+    # app changed what that row holds since the last draw; the other buttons
+    # do nothing there), a click on the input row places the cursor, the
+    # wheel moves the highlight.
     #
     # Give the pane with `rect(field)` (the input's x, y and width) so clicks
     # reach the suggestions: they list above the input when the screen has no
@@ -144,6 +145,7 @@ module Ratacharm
         return move((event.button_name == :scroll_up) ? -1 : +1) if event.scroll?
         return nil if !event.click? || event.y.negative? # above the pane: nothing of ours
         return @input.handle_mouse(event) if event.y == @field_row
+        return nil unless event.button_name == :left
 
         index = @state.offset + event.y - (@above ? 0 : 1)
         matches = filtered_suggestions

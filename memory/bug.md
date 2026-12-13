@@ -192,8 +192,7 @@ riga che ratatui non mostra insieme alla selezione (CD-05, commento ponytail in
 `Table#page`); `x_bounds:`/`y_bounds:` espliciti verso 1e307 sollevano in
 `Chart#highlight_cursor`; UTF-16 e codifiche non ASCII-compatibili sollevano in `Ansi.text`;
 `StatusBar` con testo binario solleva dentro Charming (parità); i matcher `render_text` e
-`render_match` non fanno lo scrub (parità con i matcher di Charming); click destro o
-centrale su un suggerimento di Autocomplete o su un'opzione di Select la sceglie; nomi di
+`render_match` non fanno lo scrub (parità con i matcher di Charming); nomi di
 schermata come `initialize_copy` o `active_record` ancora accettati.
 
 ## Review della fase di fix (revisore + verificatore, 2026-10-25)
