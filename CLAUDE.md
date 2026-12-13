@@ -52,8 +52,8 @@ suoi argomenti in un blocco di codice e fermati.
 | 2 | `/trinity:workflow:2_work-issue <ID...>` | Implementa le issue nel worktree fino alla PR |
 | 3 | `/trinity:workflow:2_work-simplify <ID...>` | Semplifica il codice della PR |
 | 4 | `/trinity:workflow:2_work-verify <ID...>` | Facoltativo: prova l'app sul terminale headless `rcvt` (skill `.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review <ID...> [hard|soft]` | Review avversaria in sola lettura (di solito `soft`; `hard` per modifiche più delicate) |
-| 6 | `/trinity:workflow:4_review-fix-loop <ID...>` | In alternativa: due review in parallelo e fix in al massimo 3 round |
+| 5 | `/trinity:workflow:3_independent-review <ID...> model=<reviewer> verify=<verify>` | Review avversaria in sola lettura: di solito `model=fable-high verify=deepseek` (l'ex `soft`), per modifiche più delicate `model=fable-xhigh verify=gpt-sol-high` (l'ex `hard`) |
+| 6 | `/trinity:workflow:4_review-fix-loop <ID...> [round=N] [model=…] [model2=…] [lastcheck=…]` | In alternativa: due review in parallelo e fix in al massimo 3 round (o `round=N`, da 1 a 5); gli argomenti facoltativi cambiano i modelli delle due review e del round finale sul diff dei fix |
 | 7 | Merge della PR | Lo fa l'utente, con tre suite verdi, `standardrb` pulito e nessun BLOCKER/HIGH aperto |
 | 8 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la chiusura di `.claude/skills/chiusura-issue/SKILL.md` |
 
