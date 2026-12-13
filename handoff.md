@@ -27,7 +27,8 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
    [CLAUDE.md](CLAUDE.md).
 2. La prossima issue è ICH-202 (far scegliere Select e Autocomplete solo con il tasto sinistro
    del mouse). [memory/piano.md](memory/piano.md) la mette subito dopo ICH-370, prima di
-   ICH-371 ([058]), perché tocca lo stesso `handle_mouse` di Select e Autocomplete. Ha la
+   ICH-371 ([058]), per scelta dell'utente del 2026-12-13: tocca lo stesso `handle_mouse` di
+   Select e Autocomplete. Ha la
    label `Bug`, quindi il branch è `bug/ICH-202`. Non ha la sezione «Collegamenti»: va da
    sola. Priorità Low, stima 1. Proponi il comando e fermati.
 
@@ -42,9 +43,6 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Decisioni che servono all'utente
 
-- **Ordine di ICH-202 e ICH-371**: questo file mette ICH-202 prima, leggendo «dopo ICH-370» di
-  [memory/piano.md](memory/piano.md) come punto d'inserimento. Il handoff precedente elencava
-  ICH-371 per prima. Conferma l'ordine.
 - **ICH-712** (lista dentro un Form o un Block): quando lavorarla. Non ha un posto nell'ordine
   di [memory/piano.md](memory/piano.md).
 - **README e sidebar di Charming**: aggiungere accanto al protocollo `open?` una riga che dice

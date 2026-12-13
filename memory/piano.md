@@ -81,7 +81,8 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   per scelta dell'utente.
 - ICH-687 (dalla seconda review della PR #47): chiusa il 2026-12-11 con la PR #48, prima di
   ICH-370 per scelta dell'utente.
-- ICH-202: in F5, dopo ICH-370: stesso `handle_mouse` di Select e Autocomplete.
+- ICH-202: in F5, dopo ICH-370 e prima di ICH-371 per scelta dell'utente (2026-12-13): stesso
+  `handle_mouse` di Select e Autocomplete.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.
 - ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
