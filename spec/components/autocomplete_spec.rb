@@ -521,6 +521,23 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(typed.cursor).to eq(2)
     end
 
+    # A right click that moved the highlight would let the next enter submit
+    # the suggestion it fell on.
+    it "takes no right or middle click on a suggestion, and leaves the highlight where it was" do
+      [2, 1].each do |button| # right, middle
+        expect(combo.handle_mouse(mouse_at(3, 2, button: button))).to be_nil
+        expect([combo.selected_index, combo.value]).to eq([0, ""])
+      end
+      expect(press_keys(combo, "enter")).to eq(result.submitted("ruby"))
+    end
+
+    it "places the cursor with a right click on the input row, like a TextInput" do
+      typed = described_class.new(suggestions: suggestions, value: "rspec")
+
+      expect(typed.handle_mouse(mouse_at(2, 0, button: 2))).to eq(result.handled)
+      expect(typed.cursor).to eq(2)
+    end
+
     it "maps clicks on wide text by display column" do
       wide = described_class.new(suggestions: %w[日本語 日本], value: "日本")
       expect(rows(wide, height: 3)).to eq(["日本", "  日本語", "> 日本"]) # value: 日本 is a pick
