@@ -60,9 +60,14 @@
     stampabili (il `q` dell'app generata) arrivano a loro prima dei binding globali.
     `spec/components/contract_spec.rb` ("covers every component") classifica ogni
     componente e fallisce se un componente nuovo manca dalla classificazione.
-14. **Pane calcolato dal componente.** Un componente che calcola il proprio pane (oggi solo
-    `Toast#rect`) taglia l'area con `Component.visible_area(area, @screen_area)`, come il
-    prepend `VisibleArea` fa nel draw con `frame.area`. `@screen_area` arriva dal controller:
+14. **Pane calcolato dal componente.** Un componente che calcola il proprio pane usa
+    `@screen_area`. `Toast#rect` taglia l'area con `Component.visible_area(area, @screen_area)`,
+    come il prepend `VisibleArea` fa nel draw con `frame.area`. `Select#rect(field)` e
+    `Autocomplete#rect(field)` danno il pane da `Component.dropdown(field, rows, screen)`: la
+    lista va sopra il campo quando sotto ci sono meno righe della lista e sopra più righe che
+    sotto. `rect` ricorda il lato; il draw ricorda le righe del campo e della lista
+    (`@field_row`, `@list_row`) e `handle_mouse` le usa. Il Form non chiama `rect`: la sua
+    tendina resta sotto (ICH-712) (PR di ICH-370). `@screen_area` arriva dal controller:
     `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
     `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
     `@screen_area`: usa solo l'area che riceve (PR #27).
