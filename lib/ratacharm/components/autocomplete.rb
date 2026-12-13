@@ -115,7 +115,8 @@ module Ratacharm
       # the matches below it, or above it when the screen has no room for them
       # below and more room above (Component.dropdown). A draw of that pane,
       # and the clicks after it, follow the side this picks; any other pane
-      # draws the input on top.
+      # draws the input on top. The screen comes from the controller to a
+      # view's assigns: without it the matches stay below.
       def rect(field)
         Component.dropdown(field, filtered_suggestions.length, @screen_area)
       end

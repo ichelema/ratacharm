@@ -312,7 +312,9 @@ keys. Give its pane with `select.rect(field)`, where `field` is the field's
 row (x, y and width), so clicks on the options reach it. The options open below
 the field, or above it when the screen has fewer rows below the field than
 options and more rows above than below; the draw and the clicks follow.
-Give that pane as it is to `panes` and to the draw, and leave the clipping to
+`rect` knows the screen only when the Select is one of the view's assigns, as
+for its theme and focus: in an Array, a Block or a lambda body it keeps the
+list below. Give that pane as it is to `panes` and to the draw, and leave the clipping to
 Ratacharm: a Rect of your own, such as one from `Rect#intersection`, draws the
 field on top. `Autocomplete#rect` does the same with the matches. A pane sized with
 `height` keeps the list below the field. An Autocomplete has no open state:
@@ -594,8 +596,11 @@ Charming already has the fix:
   message read as bytes, or, in a C locale, a UTF-8 message or an Errno on a
   non-ASCII file name. Charming's log line joins message and backtrace, and
   raises.
-- A Select or Autocomplete inside a `Form` always lists its options below the
-  field: on the screen's last rows they stay out of sight.
+- A Select or Autocomplete inside a `Form` or a `Block` always lists its options
+  below the field: on the screen's last rows they stay out of sight.
+- `rect` counts every screen row below the field as free, a status bar or other
+  chrome drawn there included: a list that fits in those rows opens below the
+  field, under the chrome.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns
