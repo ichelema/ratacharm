@@ -77,7 +77,8 @@ module Ratacharm
       # while open the options below it, or above it when the screen has no
       # room for them below and more room above (Component.dropdown). The
       # draw of that pane, and the clicks after it, follow the side this picks;
-      # any other pane draws the field on top.
+      # any other pane draws the field on top. The screen comes from the
+      # controller to a view's assigns: without it the options stay below.
       def rect(field)
         Component.dropdown(field, open? ? options.length : 0, @screen_area)
       end
@@ -114,7 +115,7 @@ module Ratacharm
           height: (@above ? [@field_row, area.height].min : area.height - 1).clamp(0, options.length)
         )
         # It paints over the app's rows, above or below, and paints their background back.
-        Component.cover(frame, list, Component.cleared_background(frame, theme_style(:text)))
+        Component.cover(frame, list, theme_style(:text))
         List.rewind(@state, options.length, list.height)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(

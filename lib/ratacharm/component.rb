@@ -82,12 +82,15 @@ module Ratacharm
     end
 
     # Paints over what lies under *area*, then its *style* (the theme's text
-    # background, as View#paint_background) so it leaves no hole. An open
-    # Form or Block grows over the panes below it and takes the mouse on its
-    # whole pane (ControllerHelpers): they cover it, so no cell shows a pane
-    # the clicks never reach. A class method, as visible_area.
+    # background, as View#paint_background) so it leaves no hole; a style
+    # without a background takes the one the view laid (cleared_background).
+    # An open Form or Block grows over the panes below it and takes the mouse
+    # on its whole pane (ControllerHelpers): they cover it, so no cell shows a
+    # pane the clicks never reach. A class method, as visible_area.
     def self.cover(frame, area, style)
       frame.render_widget(RatatuiRuby::Widgets::Clear.new, area)
+      background = cleared_background(frame, style)
+      style = style ? style.with(bg: background&.bg) : background
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), area) if style
     end
 
