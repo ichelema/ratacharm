@@ -54,7 +54,7 @@ suoi argomenti in un blocco di codice e fermati.
 | 4 | `/trinity:workflow:2_work-verify <ID...>` | Facoltativo: prova l'app sul terminale headless `rcvt` (skill `.claude/skills/verify/`) |
 | 5 | `/trinity:workflow:3_independent-review <ID...> model=<reviewer> verify=<verify>` | Review avversaria in sola lettura: di solito `model=fable-high verify=deepseek` (l'ex `soft`), per modifiche più delicate `model=fable-xhigh verify=gpt-sol-high` (l'ex `hard`) |
 | 6 | `/trinity:workflow:4_review-fix-loop <ID...> [round=N] [model=…] [model2=…] [lastcheck=…]` | In alternativa: due review in parallelo e fix in al massimo 3 round (o `round=N`, da 1 a 5); gli argomenti facoltativi cambiano i modelli delle due review e del round finale sul diff dei fix |
-| 7 | Merge della PR | Lo fa l'utente, con tre suite verdi, `standardrb` pulito e nessun BLOCKER/HIGH aperto |
+| 7 | Merge della PR | Lo fa l'utente, con tre suite verdi, `rubocop` pulito e nessun BLOCKER/HIGH aperto |
 | 8 | `/trinity:workflow:5_remove-worktree <worktree>` | Rimuove il worktree creato allo step 1 (per esempio `bug+ICH-326-327`) ed esegue la chiusura di `.claude/skills/chiusura-issue/SKILL.md` |
 
 Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
@@ -118,15 +118,17 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   spec, oppure una riga nella PR che spiega perché è equivalente. La PR riporta i mutanti
   fermati sul totale.
 - **Verifica prima della PR, dopo `2_work-simplify` e dopo ogni fix della review**: tutto verde
-  nelle tre configurazioni della suite e in `standardrb` (e `bin/mutate` se la modifica tocca la
-  correzione). In un worktree senza `Gemfile.lock` esegui prima `bundle install --local`: vedi
+  nelle tre configurazioni della suite e in `rubocop` (e `bin/mutate` se la modifica tocca la
+  correzione). `.rubocop_todo.yml` congela le offense che c'erano quando RuboCop è entrato nel
+  progetto: non rigenerarlo per far passare codice nuovo, correggi le offense. In un worktree
+  senza `Gemfile.lock` esegui prima `bundle install --local`: vedi
   [memory/ambiente.md](memory/ambiente.md).
 
   ```sh
   bundle exec rspec
   NO_COLOR=1 bundle exec rspec
   LANG=C LC_ALL=C bundle exec rspec
-  bundle exec standardrb
+  bundle exec rubocop
   ```
 
 - **Prima della review**: all'avvio di `3_independent-review` o di `4_review-fix-loop`, e prima
@@ -135,7 +137,7 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   il reviewer può rifiutare `git worktree add` e l'hook Blast Radius può mettere in coda la
   pulizia: la sezione dice come evitarlo.
 - **Fallimento inatteso**: quando una spec, una delle tre configurazioni della suite o
-  `standardrb` falliscono per un motivo che il diff non spiega, prima del debug apri
+  `rubocop` falliscono per un motivo che il diff non spiega, prima del debug apri
   [memory/punti-aperti.md](memory/punti-aperti.md), [memory/test.md](memory/test.md) e, per un
   panic o un errore di RatatuiRuby, [memory/ratatui-ruby.md](memory/ratatui-ruby.md). Poi fai un
   recall sul sintomo (nome della spec, messaggio d'errore, configurazione). Se il fallimento è
