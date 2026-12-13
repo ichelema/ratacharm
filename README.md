@@ -313,7 +313,9 @@ row (x, y and width), so clicks on the options reach it. The options open below
 the field, or above it when the screen has fewer rows below the field than
 options and more rows above than below; the draw and the clicks follow.
 `Autocomplete#rect` does the same with the matches. A pane sized with
-`height` keeps the list below the field.
+`height` keeps the list below the field. An Autocomplete has no open state:
+its matches get the clicks over another pane only when its pane comes after
+that pane in `panes`, and it is drawn after it too.
 An open dropdown, in a Form or a Block too, takes the clicks on the panes it
 covers, while Tab keeps the pane order: draw it after those panes. An open
 Form or Block takes the clicks on its whole pane, so it paints all of it.
