@@ -687,6 +687,35 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(background).to eq([Ratacharm::Theme.style(theme, :text).bg] * 2)
     end
 
+    it "keeps the background the view painted above the input when its own theme has none" do
+      view_theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}})
+      pinned = Charming::UI::Theme.new({text: {foreground: :white}, muted: {foreground: :yellow}})
+      [nil, pinned].each do |theme|
+        combo = described_class.new(suggestions: %w[ruby rails], theme: theme).tap { |c| c.screen_area = pane(0, 4) }
+        type_into(combo, "ru") # rect: the match on row 2, the input on row 3
+        view = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+        background = headless(30, 4) do
+          Ratacharm::Renderer.new.render(view.new(combo: combo, theme: view_theme))
+          [[2, 2], [20, 2], [1, 3], [20, 3]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg }
+        end
+
+        expect(background).to eq([Ratacharm::Theme.style(view_theme, :text).bg] * 4)
+      end
+    end
+
+    it "keeps its own theme's background above the input over the one the view painted" do
+      pinned = Charming::UI::Theme.new({text: {foreground: :white, background: :red}, muted: {foreground: :yellow}})
+      combo = described_class.new(suggestions: %w[ruby rails], theme: pinned).tap { |c| c.screen_area = pane(0, 4) }
+      type_into(combo, "ru")
+      view = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+      background = headless(30, 4) do
+        Ratacharm::Renderer.new.render(view.new(combo: combo, theme: Charming::UI::Theme.new({text: {background: :blue}})))
+        RatatuiRuby.get_cell_at(20, 2).bg
+      end
+
+      expect(background).to eq(Ratacharm::Theme.style(pinned, :text).bg)
+    end
+
     it "takes only the background of :text above the input, so the matches look as below it" do
       theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue, reverse: true, underline: true}, muted: {foreground: :yellow}})
       look = lambda do |screen_height, field_y, focused|
