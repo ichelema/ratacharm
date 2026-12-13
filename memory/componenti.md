@@ -67,7 +67,9 @@
     lista va sopra il campo quando il campo è visibile, sotto ci sono meno righe della lista e
     sopra più righe che sotto. Con la lista sopra il pane è un `Component::DropdownAbove`,
     sottoclasse di `Rect`: il clipping (`Data#with`) conserva la classe, e il draw legge il lato
-    dalla classe del pane (`@above`), non da uno stato di `rect`; ricorda la riga del campo
+    dalla classe del pane (`@above`), non da uno stato di `rect`. Il pane porta anche la riga del
+    campo sullo schermo (`field_y`, conservata da `with`): con uno schermo più corto il draw non
+    disegna un campo tagliato invece di spostarlo. Il draw ricorda la riga del campo
     (`@field_row`) e `handle_mouse` usa lato e riga dell'ultimo draw. Ogni altro pane (da
     `height`, del Form, anche uguale per valore) è un `Rect` e disegna il campo in cima. Un
     `DropdownAbove` non è `==` a un `Rect` con gli stessi valori (`Data#==` guarda la classe). Il Form non chiama `rect`: la sua tendina resta
