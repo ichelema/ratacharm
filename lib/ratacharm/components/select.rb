@@ -104,13 +104,14 @@ module Ratacharm
 
       def draw(frame, area)
         @above = area.is_a?(Component::DropdownAbove) # a pane rect gave above the field, clipped or not
-        @field_row = @above ? [area.height - 1, 0].max : 0
-        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min)
+        @field_row = @above ? area.field_y - area.y : 0 # past the pane when the screen cut the field off
+        field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: (area.height - @field_row).clamp(0, 1))
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
         return unless open?
 
         list = RatatuiRuby::Layout::Rect.new(
-          x: area.x, y: area.y + (@above ? 0 : 1), width: area.width, height: (area.height - 1).clamp(0, options.length)
+          x: area.x, y: area.y + (@above ? 0 : 1), width: area.width,
+          height: (@above ? [@field_row, area.height].min : area.height - 1).clamp(0, options.length)
         )
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, list)
         List.rewind(@state, options.length, list.height)

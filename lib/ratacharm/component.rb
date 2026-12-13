@@ -51,8 +51,19 @@ module Ratacharm
     # A pane with its list above its field, the field on its last row
     # (Component.dropdown). A Rect, so it clips and draws like one, and
     # clipping keeps the class (Data#with); a pane of the same size from
-    # anywhere else is a plain Rect, with the field on top.
-    class DropdownAbove < RatatuiRuby::Layout::Rect; end
+    # anywhere else is a plain Rect, with the field on top. *field_y* is the
+    # field's screen row (the last row unless given): clipping keeps it too,
+    # so a screen that cuts the field off hides it rather than moving it up.
+    class DropdownAbove < RatatuiRuby::Layout::Rect
+      attr_reader :field_y
+
+      def initialize(field_y: nil, **rect)
+        @field_y = field_y || rect[:y] + rect[:height] - 1
+        super(**rect)
+      end
+
+      def with(**changes) = self.class.new(field_y: field_y, **to_h, **changes)
+    end
 
     # The pane of a one-row *field* (its x, y and width) with *rows* listed
     # beside it, as an open dropdown: the rows below the field; above it when

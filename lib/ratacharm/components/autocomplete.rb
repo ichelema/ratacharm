@@ -161,19 +161,20 @@ module Ratacharm
         @input.focused = focused
         @input.app_theme = theme
         @above = area.is_a?(Component::DropdownAbove) # a pane rect gave above the field, clipped or not
-        @field_row = @above ? [area.height - 1, 0].max : 0
-        @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min))
+        @field_row = @above ? area.field_y - area.y : 0 # past the pane when the screen cut the field off
+        @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: (area.height - @field_row).clamp(0, 1)))
         matches = filtered_suggestions
         @drawn = matches.map(&:dup)
         follow_highlight(matches)
         rows = matches.map { |suggestion| Ansi.utf8(suggestion) }
-        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + (@above ? 0 : 1), width: area.width, height: [area.height - 1, 0].max)
+        list_rows = @above ? [@field_row, area.height].min : area.height - 1
+        list = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + (@above ? 0 : 1), width: area.width, height: [list_rows, 0].max)
         # ratatui keeps an offset the matches no longer fill (they narrowed, the
         # pane grew), hiding matches above blank rows: select(nil) zeroes it and
         # ratatui scrolls back just enough to show the highlight.
         @state.select(nil) if @state.offset > [rows.length - list.height, 0].max
         @state.select(rows.empty? ? nil : selected_index)
-        frame.render_widget(RatatuiRuby::Widgets::Clear.new, list) if @above # it paints over the app's rows
+        Component.cover(frame, list, theme_style(:text)) if @above # it paints over the app's rows
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: rows, style: theme_style(:muted, {fg: :dark_gray}), highlight_symbol: "> ",
