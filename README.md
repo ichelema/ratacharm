@@ -636,7 +636,7 @@ bundle exec ruby examples/NAME/app.rb
 ```sh
 bundle install
 bundle exec rspec
-bundle exec standardrb
+bundle exec rubocop
 COVERAGE=1 bundle exec rspec
 ```
 
