@@ -312,7 +312,9 @@ keys. Give its pane with `select.rect(field)`, where `field` is the field's
 row (x, y and width), so clicks on the options reach it. The options open below
 the field, or above it when the screen has fewer rows below the field than
 options and more rows above than below; the draw and the clicks follow.
-`Autocomplete#rect` does the same with the matches. A pane sized with
+Give that pane as it is to `panes` and to the draw, and leave the clipping to
+Ratacharm: a Rect of your own, such as one from `Rect#intersection`, draws the
+field on top. `Autocomplete#rect` does the same with the matches. A pane sized with
 `height` keeps the list below the field. An Autocomplete has no open state:
 its matches get the clicks over another pane only when its pane comes after
 that pane in `panes`, and it is drawn after it too.
