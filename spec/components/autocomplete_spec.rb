@@ -43,6 +43,24 @@ module AutocompleteSpecApp
   end
 end
 
+# The same combobox on the screen's last row, its pane from rect; a pick
+# keeps the text, so the matches keep their rows.
+module AutocompleteSpecBottom
+  class ShowView < AutocompleteSpecApp::ShowView
+    def panes(area) = {lang: lang.rect(AutocompleteSpecApp::Rect.new(x: 0, y: area.bottom - 1, width: area.width, height: 1))}
+  end
+
+  class HomeController < AutocompleteSpecApp::HomeController
+    def show = draw(ShowView.new(lang: lang, log: @log))
+
+    def chosen(value) = (@log = "chose=#{value}") && show
+  end
+
+  class Application < Charming::Application
+    routes { root "home#show" }
+  end
+end
+
 RSpec.describe Ratacharm::Components::Autocomplete do
   let(:result) { Charming::Components::Result }
   let(:nord) { Charming::UI::Theme.load_builtin("nord") }
@@ -584,6 +602,185 @@ RSpec.describe Ratacharm::Components::Autocomplete do
     end
   end
 
+  # rect(field) gives the pane: the matches go above the input when the
+  # screen has fewer rows below it than matches and more rows above than below.
+  describe "at the bottom of the screen" do
+    def field(y) = RatatuiRuby::Layout::Rect.new(x: 0, y: y, width: 30, height: 1)
+
+    def pane(y, height) = RatatuiRuby::Layout::Rect.new(x: 0, y: y, width: 30, height: height)
+
+    def above(y, height) = Ratacharm::Component::DropdownAbove.new(x: 0, y: y, width: 30, height: height)
+
+    def drawn(component, y, screen_height)
+      draw_text(width: 30, height: screen_height) { |frame, _| component.draw(frame, component.rect(field(y))) }.lines.map(&:rstrip)
+    end
+
+    let(:langs) do
+      described_class.new(suggestions: %w[ruby rails rspec python squirrel]).tap { |langs| langs.screen_area = pane(0, 4) }
+    end
+
+    it "lists the matches above an input on the last row" do
+      type_into(langs, "ru")
+
+      expect(langs.rect(field(3))).to eq(above(2, 2))
+      expect(drawn(langs, 3, 4)).to eq(["", "", "> ruby", "ru"])
+    end
+
+    it "submits a match clicked above the input, and a click on the input places the cursor" do
+      type_into(langs, "r")
+      expect(drawn(langs, 3, 4)).to eq(["> ruby", "  rails", "  rspec", "r"])
+
+      expect(langs.handle_mouse(mouse_at(3, 3))).to eq(result.handled)
+      expect(langs.cursor).to eq(1)
+      expect(langs.handle_mouse(mouse_at(3, 0))).to eq(result.submitted("ruby"))
+      expect(langs.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rspec"))
+    end
+
+    it "clears the rows of the matches, and only those, over the text behind them" do
+      type_into(langs, "ru")
+      text = draw_text(width: 30, height: 4) do |frame, area|
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 30] * 4).join("\n")), area)
+        langs.draw(frame, langs.rect(field(3)))
+      end
+
+      expect(text.lines.map(&:rstrip)[0..2]).to eq(["X" * 30, "X" * 30, "> ruby"])
+    end
+
+    it "leaves the text behind the rows below the input as it was" do
+      langs.screen_area = pane(0, 6)
+      type_into(langs, "ru")
+      text = draw_text(width: 30, height: 6) do |frame, area|
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: (["X" * 30] * 6).join("\n")), area)
+        langs.draw(frame, pane(0, 4)) # a pane taller than the matches
+      end
+
+      expect(text.lines.map(&:rstrip)[1..2]).to eq(["> ruby#{"X" * 24}", "X" * 30])
+    end
+
+    it "keeps the matches above when the screen clips the pane's width" do
+      type_into(langs, "r")
+      text = draw_text(width: 16, height: 4) { |frame, _| langs.draw(frame, langs.rect(field(3))) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["> ruby", "  rails", "  rspec", "r"])
+      expect(langs.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("rails"))
+    end
+
+    it "draws no input when a screen shorter than the one rect saw cuts it off" do
+      type_into(langs, "r") # rect: rows 0 to 3, the input on row 3
+      text = draw_text(width: 30, height: 3) do |frame, area|
+        langs.draw(frame, Ratacharm::Component.visible_area(langs.rect(field(3)), area))
+      end
+
+      expect(text.lines.map(&:rstrip)).to eq(["> ruby", "  rails", "  rspec"])
+      expect(langs.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rspec"))
+    end
+
+    it "keeps the theme's background on the rows it clears above the input" do
+      theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}, muted: {foreground: :yellow}})
+      themed = described_class.new(suggestions: %w[ruby rails], theme: theme).tap { |combo| combo.screen_area = pane(0, 4) }
+      type_into(themed, "ru") # rect: the match on row 2, the input on row 3
+      background = headless(30, 4) do
+        RatatuiRuby.draw { |frame| themed.draw(frame, themed.rect(field(3))) }
+        [RatatuiRuby.get_cell_at(2, 2).bg, RatatuiRuby.get_cell_at(20, 2).bg]
+      end
+
+      expect(background).to eq([Ratacharm::Theme.style(theme, :text).bg] * 2)
+    end
+
+    it "keeps the background the view painted above the input when its own theme has none" do
+      view_theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}})
+      pinned = Charming::UI::Theme.new({text: {foreground: :white}, muted: {foreground: :yellow}})
+      [nil, pinned].each do |theme|
+        combo = described_class.new(suggestions: %w[ruby rails], theme: theme).tap { |c| c.screen_area = pane(0, 4) }
+        type_into(combo, "ru") # rect: the match on row 2, the input on row 3
+        view = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+        background = headless(30, 4) do
+          Ratacharm::Renderer.new.render(view.new(combo: combo, theme: view_theme))
+          [[2, 2], [20, 2], [1, 3], [20, 3]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg }
+        end
+
+        expect(background).to eq([Ratacharm::Theme.style(view_theme, :text).bg] * 4)
+      end
+    end
+
+    it "keeps the background an outer view painted when a view drawn inside it paints none" do
+      combo = described_class.new(suggestions: %w[ruby rails]).tap { |c| c.screen_area = pane(0, 4) }
+      type_into(combo, "ru")
+      inner = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+      outer = Class.new(Ratacharm::View) { def draw(frame, _area) = inner.call(frame) }
+      background = headless(30, 4) do
+        blue = Charming::UI::Theme.new({text: {background: :blue}})
+        Ratacharm::Renderer.new.render(outer.new(inner: inner.new(combo: combo), theme: blue))
+        [[2, 2], [20, 2]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg }
+      end
+
+      expect(background).to eq([:blue, :blue])
+    end
+
+    it "draws the matches above on a frame double that stubs no background" do
+      type_into(langs, "ru")
+      frame = instance_spy(Ratacharm::ClippedFrame, area: pane(0, 4))
+
+      expect { langs.draw(frame, langs.rect(field(3))) }.not_to raise_error
+    end
+
+    it "keeps its own theme's background above the input over the one the view painted" do
+      pinned = Charming::UI::Theme.new({text: {foreground: :white, background: :red}, muted: {foreground: :yellow}})
+      combo = described_class.new(suggestions: %w[ruby rails], theme: pinned).tap { |c| c.screen_area = pane(0, 4) }
+      type_into(combo, "ru")
+      view = Class.new(Ratacharm::View) { def draw(frame, _area) = combo.draw(frame, combo.rect(RatatuiRuby::Layout::Rect.new(x: 0, y: 3, width: 30, height: 1))) }
+      background = headless(30, 4) do
+        Ratacharm::Renderer.new.render(view.new(combo: combo, theme: Charming::UI::Theme.new({text: {background: :blue}})))
+        RatatuiRuby.get_cell_at(20, 2).bg
+      end
+
+      expect(background).to eq(Ratacharm::Theme.style(pinned, :text).bg)
+    end
+
+    it "takes only the background of :text above the input, so the matches look as below it" do
+      theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue, reverse: true, underline: true}, muted: {foreground: :yellow}})
+      look = lambda do |screen_height, field_y, focused|
+        combo = described_class.new(suggestions: %w[ruby rails], theme: theme)
+        combo.screen_area = pane(0, screen_height)
+        combo.focused = focused
+        type_into(combo, "r")
+        pane = combo.rect(field(field_y))
+        headless(30, screen_height) do
+          RatatuiRuby.draw { |frame| combo.draw(frame, pane) }
+          [pane.y, pane.y + 1].map { |row| RatatuiRuby.get_cell_at(2, row + ((field_y == pane.y) ? 1 : 0)).modifiers }
+        end
+      end
+
+      [false, true].each do |focused|
+        expect(look.call(4, 3, focused)).to eq(look.call(6, 1, focused)) # above, then below
+      end
+    end
+
+    it "draws the input on top in a pane of the same size that rect did not give" do
+      type_into(langs, "r")
+      langs.rect(field(3)) # above: rows 0 to 3
+      text = draw_text(width: 30, height: 4) { |frame, _| langs.draw(frame, pane(0, 4)) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["r", "> ruby", "  rails", "  rspec"])
+    end
+
+    it "draws a pane that is not the one rect gave with the input on top" do
+      type_into(langs, "r")
+      drawn(langs, 3, 4) # above
+      text = draw_text(width: 30, height: 5) { |frame, _| langs.draw(frame, pane(0, langs.height)) }
+
+      expect(text.lines.map(&:rstrip)).to eq(["r", "> ruby", "  rails", "  rspec", "  squirrel"])
+    end
+
+    it "keeps the matches below while they fit there, the pane height tall" do
+      langs.screen_area = pane(0, 6)
+      type_into(langs, "r")
+
+      expect(langs.rect(field(1))).to eq(pane(1, langs.height))
+      expect(drawn(langs, 1, 6)).to eq(["", "r", "> ruby", "  rails", "  rspec", "  squirrel"])
+    end
+  end
+
   describe "styling" do
     it "paints the matches muted and the highlighted one with the focus style while focused" do
       expect(cell(combo, 2, 1).fg).to eq(:dark_gray)
@@ -626,6 +823,17 @@ RSpec.describe Ratacharm::Components::Autocomplete do
 
       expect(frames[1].lines[1..4].map(&:rstrip)).to eq(["s", "> rails", "  rspec", "  squirrel"])
       expect(frames.last).to include("log: chose=squirrel")
+    end
+
+    it "shows the matches above an input on the last row before enter or a click submits one" do
+      bottom = AutocompleteSpecBottom::Application.new
+      frames = run_app(bottom, *type("ru"), keystroke("enter"), width: 30, height: 4)
+      expect(frames[2].lines.map(&:rstrip)).to eq(["log:", "", "> ruby", "ru"])
+      expect(frames.last.lines.first).to include("log: chose=ruby")
+
+      frames = run_app(bottom, *type("r"), click(4, 3), release(4, 3), width: 30, height: 6)
+      expect(frames[1].lines.map(&:rstrip)).to eq(["log:", "> ruby", "  rails", "  rspec", "  squirrel", "r"])
+      expect(frames.last.lines.first).to include("log: chose=rspec")
     end
   end
 end

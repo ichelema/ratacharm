@@ -48,14 +48,61 @@ module Ratacharm
       area.with(x: x, y: y, width: area.right.clamp(x..screen&.right) - x, height: area.bottom.clamp(y..screen&.bottom) - y)
     end
 
+    # A pane with its list above its field, the field on its last row
+    # (Component.dropdown). A Rect, so it clips and draws like one, and
+    # clipping keeps the class (Data#with); a pane of the same size from
+    # anywhere else is a plain Rect, with the field on top. *field_y* is the
+    # field's screen row (the last row unless given): clipping keeps it too,
+    # so a screen that cuts the field off hides it rather than moving it up.
+    class DropdownAbove < RatatuiRuby::Layout::Rect
+      attr_reader :field_y
+
+      def initialize(field_y: nil, **rect)
+        @field_y = field_y || rect[:y] + rect[:height] - 1
+        super(**rect)
+      end
+
+      def with(**changes) = self.class.new(field_y: field_y, **to_h, **changes)
+    end
+
+    # The pane of a one-row *field* (its x, y and width) with *rows* listed
+    # beside it, as an open dropdown: the rows below the field; above it when
+    # the *screen* has fewer rows below the field than *rows* and more above
+    # than below, as many as fit there (a DropdownAbove). Without a screen,
+    # or with the field past its last row, the rows stay below.
+    def self.dropdown(field, rows, screen = nil)
+      return field.with(height: 1 + rows) unless screen
+
+      below = screen.bottom - field.y - 1
+      above = field.y - screen.y
+      return field.with(height: 1 + rows) unless below >= 0 && below < rows && above > below
+
+      shown = [rows, above].min
+      DropdownAbove.new(x: field.x, y: field.y - shown, width: field.width, height: 1 + shown)
+    end
+
     # Paints over what lies under *area*, then its *style* (the theme's text
-    # background, as View#paint_background) so it leaves no hole. An open
-    # Form or Block grows over the panes below it and takes the mouse on its
-    # whole pane (ControllerHelpers): they cover it, so no cell shows a pane
-    # the clicks never reach. A class method, as visible_area.
+    # background, as View#paint_background) so it leaves no hole; a style
+    # without a background takes the one the view laid (cleared_background).
+    # An open Form or Block grows over the panes below it and takes the mouse
+    # on its whole pane (ControllerHelpers): they cover it, so no cell shows a
+    # pane the clicks never reach. A class method, as visible_area.
     def self.cover(frame, area, style)
       frame.render_widget(RatatuiRuby::Widgets::Clear.new, area)
+      background = cleared_background(frame, style)
+      style = style ? style.with(bg: background&.bg) : background
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), area) if style
+    end
+
+    # The style that paints back, over cells a dropdown cleared, the
+    # background they had: the component's *text* style's (its theme's :text),
+    # else the one the view laid under the frame (ClippedFrame#background).
+    # Only the background, so the rows drawn on it look as they do elsewhere;
+    # nil without either. A class method, as cover.
+    def self.cleared_background(frame, text)
+      laid = frame.background if frame.respond_to?(:background)
+      background = text&.bg || (laid.bg if laid.is_a?(RatatuiRuby::Style::Style))
+      RatatuiRuby::Style::Style.new(bg: background) if background
     end
 
     attr_accessor :focused

@@ -264,6 +264,26 @@ module ControllerHelpersSpec
       end
     end
 
+    # The Select on the screen's last row, its pane from rect: the dropdown
+    # opens above the field, over the List. The Select's pane comes first, so
+    # only open? puts its target after the List's.
+    class BottomView < ShowView
+      def panes(area)
+        {color: color.rect(Rect.new(x: 2, y: area.bottom - 1, width: 24, height: 1)), files: Rect.new(x: 2, y: 1, width: 30, height: area.height - 2)}
+      end
+    end
+
+    class BottomController < HomeController
+      def show
+        @log ||= []
+        draw BottomView.new(color: color, files: files, log: "#{@log.join(",")} focus=#{focus.current}")
+      end
+    end
+
+    class BottomApplication < Charming::Application
+      routes { root "bottom#show" }
+    end
+
     # An app's component whose open? takes a node: no dropdown, not the protocol.
     class Folders < Ratacharm::Component
       def open?(_node) = true
@@ -937,6 +957,16 @@ RSpec.describe Ratacharm::ControllerHelpers do
       frames = run_app(app, click(2, 1), release(2, 1), click(2, 4), release(2, 4), keystroke("enter"), width: 60, height: 10)
 
       expect(frames.last.lines.first).to include("pick=blue").and include("focus=color")
+      expect(frames.last).not_to include("opened")
+    end
+
+    it "lets a click pick an option of a Select on the last row, open above it over a List, end to end" do
+      app = ControllerHelpersSpec::Dropdown::BottomApplication.new
+      frames = run_app(app, click(3, 9), release(3, 9), click(4, 7), release(4, 7), width: 60, height: 10)
+
+      open = frames.find { |frame| frame.include?("red ▴") }
+      expect(open.lines.map(&:rstrip)[6..9]).to eq(["  > red", "    green", "    blue", "  red ▴"])
+      expect(frames.last.lines.first).to include("pick=green").and include("focus=color")
       expect(frames.last).not_to include("opened")
     end
 

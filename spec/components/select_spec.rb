@@ -314,6 +314,166 @@ RSpec.describe Ratacharm::Components::Select do
     end
   end
 
+  # rect(field) gives the pane: the list goes above the field when the screen
+  # has fewer rows below it than options and more rows above than below.
+  describe "at the bottom of the screen" do
+    def field(y) = SelectSpec::Rect.new(x: 0, y: y, width: 30, height: 1)
+
+    def pane(y, height) = SelectSpec::Rect.new(x: 0, y: y, width: 30, height: height)
+
+    def above(y, height) = Ratacharm::Component::DropdownAbove.new(x: 0, y: y, width: 30, height: height)
+
+    def opened(options, screen_height)
+      described_class.new(options: options).tap do |select|
+        select.screen_area = pane(0, screen_height)
+        select.handle_key(key_event("enter"))
+      end
+    end
+
+    def drawn(select, y, screen_height)
+      rows(draw_text(width: 30, height: screen_height) { |frame, _| select.draw(frame, select.rect(field(y))) })
+    end
+
+    it "opens the list above a field on the last row, with the highlight visible" do
+      select = opened(%w[red green blue], 6)
+
+      expect(select.rect(field(5))).to eq(above(2, 4))
+      expect(drawn(select, 5, 6)).to eq(["", "", "> red", "  green", "  blue", "red ▴"])
+      select.handle_key(key_event("down"))
+      expect(drawn(select, 5, 6)).to eq(["", "", "  red", "> green", "  blue", "red ▴"])
+    end
+
+    it "keeps the list below while it fits there, the pane height tall, with more rows free above" do
+      select = opened(%w[red green blue], 8)
+
+      expect(select.rect(field(4))).to eq(pane(4, select.height))
+      expect(drawn(select, 4, 8)).to eq(["", "", "", "", "red ▴", "> red", "  green", "  blue"])
+    end
+
+    it "opens above once a row is missing below and more rows are free above" do
+      select = opened(%w[red green blue], 6)
+
+      expect(select.rect(field(3))).to eq(above(0, 4))
+      expect(drawn(select, 3, 6)).to eq(["> red", "  green", "  blue", "red ▴", "", ""])
+    end
+
+    it "keeps the list below when as many rows are free above as below" do
+      select = opened(%w[red green blue yellow magenta], 7)
+
+      expect(select.rect(field(3))).to eq(pane(3, 6))
+    end
+
+    it "fits a list taller than the rows above, scrolled to the highlight, and clicks follow the scroll" do
+      select = opened(SelectSpec::COLORS, 4)
+      select.handle_key(key_event("end"))
+
+      expect(select.rect(field(3))).to eq(above(0, 4))
+      expect(drawn(select, 3, 4)).to eq(["  yellow", "  magenta", "> cyan", "red ▴"])
+      expect(select.handle_mouse(pane_click(0))).to eq(result.selected("yellow"))
+    end
+
+    it "picks the option clicked above the field and closes on a click on the field" do
+      select = opened(%w[red green blue], 6)
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(0))).to eq(result.selected("red"))
+
+      select.handle_key(key_event("enter"))
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(2))).to eq(result.selected("blue"))
+
+      select.handle_key(key_event("enter"))
+      drawn(select, 5, 6)
+      expect(select.handle_mouse(pane_click(3))).to eq(result.handled)
+      expect(select).not_to be_open
+    end
+
+    it "opens above a field on the screen's last row, and below one past it, as with height" do
+      select = opened(%w[red green blue], 2)
+
+      expect(select.rect(field(1))).to eq(above(0, 2))
+      expect(select.rect(field(2))).to eq(pane(2, 4))
+      expect(drawn(select, 2, 2)).to eq(["", ""])
+    end
+
+    it "keeps the list above when the screen clips the pane's width, and clicks follow" do
+      select = opened(%w[red green blue], 4)
+      text = draw_text(width: 16, height: 4) { |frame, _| select.draw(frame, select.rect(field(3))) }
+
+      expect(rows(text)).to eq(["> red", "  green", "  blue", "red ▴"])
+      expect(select.handle_mouse(pane_click(0))).to eq(result.selected("red"))
+    end
+
+    it "draws no field when a screen shorter than the one rect saw cuts it off, and clicks follow" do
+      select = opened(%w[red green blue], 6) # rect: rows 2 to 5, the field on row 5
+      text = draw_text(width: 30, height: 5) do |frame, area|
+        select.draw(frame, Ratacharm::Component.visible_area(select.rect(field(5)), area))
+      end
+
+      expect(rows(text)).to eq(["", "", "> red", "  green", "  blue"])
+      expect(select.handle_mouse(pane_click(2))).to eq(result.selected("blue"))
+    end
+
+    it "draws the field on top in a pane of the same size that rect did not give" do
+      select = opened(%w[red green blue], 4)
+      select.rect(field(3)) # above: rows 0 to 3
+      text = draw_text(width: 30, height: 4) { |frame, _| select.draw(frame, pane(0, 4)) }
+
+      expect(rows(text)).to eq(["red ▴", "> red", "  green", "  blue"])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("red"))
+    end
+
+    it "keeps the background the view painted above the field, under its own theme's when it has one" do
+      view_theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}})
+      look = lambda do |theme|
+        select = described_class.new(options: %w[red green], theme: theme).tap do |s|
+          s.screen_area = pane(0, 4)
+          s.handle_key(key_event("enter"))
+        end
+        view = Class.new(Ratacharm::View) { def draw(frame, _area) = select.draw(frame, select.rect(SelectSpec::Rect.new(x: 0, y: 3, width: 20, height: 1))) }
+        headless(30, 4) do
+          Ratacharm::Renderer.new.render(view.new(select: select, theme: view_theme))
+          [[10, 2], [25, 2], [10, 3]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg } # list, beside it, field
+        end
+      end
+
+      expect(look.call(Charming::UI::Theme.new({text: {foreground: :white}}))).to eq([:blue] * 3)
+      expect(look.call(Charming::UI::Theme.new({text: {foreground: :white, background: :red}})).first).to eq(:red)
+    end
+
+    it "keeps the background the view painted under a list below the field too" do
+      select = described_class.new(options: %w[red green], theme: Charming::UI::Theme.new({text: {foreground: :white}})).tap do |s|
+        s.screen_area = pane(0, 4)
+        s.handle_key(key_event("enter"))
+      end
+      view = Class.new(Ratacharm::View) { def draw(frame, _area) = select.draw(frame, select.rect(SelectSpec::Rect.new(x: 0, y: 0, width: 20, height: 1))) }
+      background = headless(30, 4) do
+        Ratacharm::Renderer.new.render(view.new(select: select, theme: Charming::UI::Theme.new({text: {background: :blue}})))
+        [[10, 1], [10, 2], [25, 1]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg } # the list, beside it
+      end
+
+      expect(background).to eq([:blue] * 3)
+    end
+
+    it "draws a pane that is not the one rect gave with the field on top, and clicks follow" do
+      select = opened(%w[red green blue], 6)
+      drawn(select, 5, 6) # above
+      text = draw_text(width: 30, height: 6) { |frame, _| select.draw(frame, pane(0, select.height)) }
+
+      expect(rows(text)).to eq(["red ▴", "> red", "  green", "  blue", "", ""])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("red"))
+    end
+
+    it "gives the field alone while closed, and the list below without the screen's area" do
+      closed = described_class.new(options: %w[red green blue])
+      closed.screen_area = pane(0, 6)
+      expect(closed.rect(field(5))).to eq(pane(5, 1))
+
+      unsized = described_class.new(options: %w[red green blue])
+      unsized.handle_key(key_event("enter"))
+      expect(unsized.rect(field(5))).to eq(pane(5, 4))
+    end
+  end
+
   describe "end to end" do
     let(:app) { SelectSpec::Application.new }
 
