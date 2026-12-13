@@ -5,10 +5,10 @@ require_relative "text_input"
 module Ratacharm
   module Components
     # Combobox mirroring Charming's Autocomplete: a TextInput with the
-    # suggestions matching its text listed below it, or above (see `rect`)
-    # (filtered_suggestions):
-    # case-insensitive substring matches in their given order, at most
-    # `max_suggestions:`, every suggestion while the text is empty.
+    # suggestions matching its text listed below it, or above (`rect`).
+    # The matches (filtered_suggestions) are case-insensitive substring
+    # matches in their given order, at most `max_suggestions:`, every
+    # suggestion while the text is empty.
     # Suggestions stay as given (to_s, like Charming): enter, clicks and
     # filtered_suggestions return them, while their text read as UTF-8
     # (Ansi.utf8) filters and draws, so a Latin-1 file name still opens.
@@ -28,10 +28,10 @@ module Ratacharm
     # room for them below and more room above. A pane from `height` (the
     # input row plus one per suggestion) keeps them below. The highlighted
     # suggestion paints with the focus style while focused, else the theme's
-    # :selected; the others are :muted. suggestions= swaps the candidates and value= the text (to clear
-    # it after a submission); both reclamp the highlight. value is the text,
-    # or the suggestion value= or value: put in (a Form does on a pick) as
-    # given until the text changes: suggestions= keeps it, and once the app
+    # :selected; the others are :muted. suggestions= swaps the candidates
+    # and value= the text (to clear it after a submission); both reclamp the
+    # highlight. value is the text, or the suggestion value= or value: put
+    # in (a Form does on a pick) as given until the text changes: suggestions= keeps it, and once the app
     # changes it in place value keeps the bytes the input shows. While listed
     # it is among the matches, highlighted unless selected_index: says
     # otherwise; once not, enter sends the highlighted match, as for any text.
