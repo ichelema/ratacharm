@@ -72,7 +72,7 @@
     disegna un campo tagliato invece di spostarlo. Il draw ricorda la riga del campo
     (`@field_row`) e `handle_mouse` usa lato e riga dell'ultimo draw. Ogni altro pane (da
     `height`, del Form, anche uguale per valore) è un `Rect` e disegna il campo in cima. Un
-    `DropdownAbove` non è `==` a un `Rect` con gli stessi valori (`Data#==` guarda la classe). Il Form non chiama `rect`: la sua tendina resta
+    `DropdownAbove` non è `==` a un `Rect` con gli stessi valori (`Data#==` guarda la classe). Form e Block non chiamano `rect`: la tendina di un loro campo resta
     sotto (ICH-712) (PR #49). `@screen_area` arriva dal controller:
     `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
     `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
