@@ -91,6 +91,17 @@ module Ratacharm
       frame.render_widget(RatatuiRuby::Widgets::Block.new(style: style, borders: []), area) if style
     end
 
+    # The style that paints back, over cells a dropdown cleared, the
+    # background they had: the component's *text* style's (its theme's :text),
+    # else the one the view laid under the frame (ClippedFrame#background).
+    # Only the background, so the rows drawn on it look as they do elsewhere;
+    # nil without either. A class method, as cover.
+    def self.cleared_background(frame, text)
+      laid = frame.background if frame.respond_to?(:background)
+      background = text&.bg || (laid.bg if laid.is_a?(RatatuiRuby::Style::Style))
+      RatatuiRuby::Style::Style.new(bg: background) if background
+    end
+
     attr_accessor :focused
     attr_writer :app_theme
     # The screen's area, from ControllerHelpers#draw before it reads the view's

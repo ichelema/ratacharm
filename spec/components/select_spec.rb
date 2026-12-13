@@ -422,6 +422,24 @@ RSpec.describe Ratacharm::Components::Select do
       expect(select.handle_mouse(pane_click(1))).to eq(result.selected("red"))
     end
 
+    it "keeps the background the view painted above the field, under its own theme's when it has one" do
+      view_theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}})
+      look = lambda do |theme|
+        select = described_class.new(options: %w[red green], theme: theme).tap do |s|
+          s.screen_area = pane(0, 4)
+          s.handle_key(key_event("enter"))
+        end
+        view = Class.new(Ratacharm::View) { def draw(frame, _area) = select.draw(frame, select.rect(SelectSpec::Rect.new(x: 0, y: 3, width: 20, height: 1))) }
+        headless(30, 4) do
+          Ratacharm::Renderer.new.render(view.new(select: select, theme: view_theme))
+          [[10, 2], [25, 2], [10, 3]].map { |x, y| RatatuiRuby.get_cell_at(x, y).bg } # list, beside it, field
+        end
+      end
+
+      expect(look.call(Charming::UI::Theme.new({text: {foreground: :white}}))).to eq([:blue] * 3)
+      expect(look.call(Charming::UI::Theme.new({text: {foreground: :white, background: :red}})).first).to eq(:red)
+    end
+
     it "draws a pane that is not the one rect gave with the field on top, and clicks follow" do
       select = opened(%w[red green blue], 6)
       drawn(select, 5, 6) # above
