@@ -60,9 +60,20 @@
     stampabili (il `q` dell'app generata) arrivano a loro prima dei binding globali.
     `spec/components/contract_spec.rb` ("covers every component") classifica ogni
     componente e fallisce se un componente nuovo manca dalla classificazione.
-14. **Pane calcolato dal componente.** Un componente che calcola il proprio pane (oggi solo
-    `Toast#rect`) taglia l'area con `Component.visible_area(area, @screen_area)`, come il
-    prepend `VisibleArea` fa nel draw con `frame.area`. `@screen_area` arriva dal controller:
+14. **Pane calcolato dal componente.** Un componente che calcola il proprio pane usa
+    `@screen_area`. `Toast#rect` taglia l'area con `Component.visible_area(area, @screen_area)`,
+    come il prepend `VisibleArea` fa nel draw con `frame.area`. `Select#rect(field)` e
+    `Autocomplete#rect(field)` danno il pane da `Component.dropdown(field, rows, screen)`: la
+    lista va sopra il campo quando il campo è visibile, sotto ci sono meno righe della lista e
+    sopra più righe che sotto. Con la lista sopra il pane è un `Component::DropdownAbove`,
+    sottoclasse di `Rect`: il clipping (`Data#with`) conserva la classe, e il draw legge il lato
+    dalla classe del pane (`@above`), non da uno stato di `rect`. Il pane porta anche la riga del
+    campo sullo schermo (`field_y`, conservata da `with`): con uno schermo più corto il draw non
+    disegna un campo tagliato invece di spostarlo. Il draw ricorda la riga del campo
+    (`@field_row`) e `handle_mouse` usa lato e riga dell'ultimo draw. Ogni altro pane (da
+    `height`, del Form, anche uguale per valore) è un `Rect` e disegna il campo in cima. Un
+    `DropdownAbove` non è `==` a un `Rect` con gli stessi valori (`Data#==` guarda la classe). Form e Block non chiamano `rect`: la tendina di un loro campo resta
+    sotto (ICH-712) (PR #49). `@screen_area` arriva dal controller:
     `ControllerHelpers#ratacharm_sync_view` lo dà a ogni componente tra gli assign, e il probe di
     `ratacharm_layout_slots` lo dà agli slot che il Layout legge in `panes`. Il draw non usa
     `@screen_area`: usa solo l'area che riceve (PR #27).

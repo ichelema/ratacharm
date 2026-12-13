@@ -248,6 +248,31 @@ RSpec.describe Ratacharm::Components::Block do
       expect(framed).to be_open
       expect(described_class.new(child: Ratacharm::View.new)).not_to be_open
     end
+
+    it "paints the background the view laid over its whole pane while open, as its dropdown does" do
+      select = Ratacharm::Components::Select.new(options: %w[red green])
+      framed = described_class.new(child: select)
+      select.handle_key(key(:enter))
+      view = Class.new(Ratacharm::View) { def draw(frame, _area) = framed.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 20, height: framed.height)) }
+      background = headless(30, 6) do
+        Ratacharm::Renderer.new.render(view.new(framed: framed, theme: Charming::UI::Theme.new({text: {background: :blue}})))
+        (0...framed.height).map { |y| RatatuiRuby.get_cell_at(10, y).bg }
+      end
+
+      expect(background).to eq([:blue] * framed.height)
+    end
+
+    it "covers its pane while open with its theme's whole :text style, as the view paints the screen" do
+      select = Ratacharm::Components::Select.new(options: %w[red green])
+      framed = described_class.new(child: select, theme: Charming::UI::Theme.new({text: {background: :blue, underline: true}}))
+      select.handle_key(key(:enter))
+      empty = headless(30, 6) do
+        Ratacharm::Renderer.new.render(->(frame) { framed.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 20, height: framed.height)) })
+        RatatuiRuby.get_cell_at(18, 1) # inside the frame, beside the field
+      end
+
+      expect(empty).to have_attributes(bg: :blue, modifiers: include(:underlined))
+    end
   end
 
   it "sizes a self-sizing child's pane with the frame rows added" do
