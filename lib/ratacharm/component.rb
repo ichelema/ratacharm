@@ -48,12 +48,17 @@ module Ratacharm
       area.with(x: x, y: y, width: area.right.clamp(x..screen&.right) - x, height: area.bottom.clamp(y..screen&.bottom) - y)
     end
 
+    # A pane with its list above its field, the field on its last row
+    # (Component.dropdown). A Rect, so it clips and draws like one, and
+    # clipping keeps the class (Data#with); a pane of the same size from
+    # anywhere else is a plain Rect, with the field on top.
+    class DropdownAbove < RatatuiRuby::Layout::Rect; end
+
     # The pane of a one-row *field* (its x, y and width) with *rows* listed
     # beside it, as an open dropdown: the rows below the field; above it when
     # the *screen* has fewer rows below the field than *rows* and more above
-    # than below, as many as fit there. The list is above when the pane
-    # starts above the field. Without a screen, or with the field past its
-    # last row, the rows stay below.
+    # than below, as many as fit there (a DropdownAbove). Without a screen,
+    # or with the field past its last row, the rows stay below.
     def self.dropdown(field, rows, screen = nil)
       return field.with(height: 1 + rows) unless screen
 
@@ -62,7 +67,7 @@ module Ratacharm
       return field.with(height: 1 + rows) unless below >= 0 && below < rows && above > below
 
       shown = [rows, above].min
-      field.with(y: field.y - shown, height: 1 + shown)
+      DropdownAbove.new(x: field.x, y: field.y - shown, width: field.width, height: 1 + shown)
     end
 
     # Paints over what lies under *area*, then its *style* (the theme's text

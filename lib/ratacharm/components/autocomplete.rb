@@ -117,9 +117,7 @@ module Ratacharm
       # and the clicks after it, follow the side this picks; any other pane
       # draws the input on top.
       def rect(field)
-        pane = Component.dropdown(field, filtered_suggestions.length, @screen_area)
-        @above_pane = (pane if pane.y < field.y)
-        pane
+        Component.dropdown(field, filtered_suggestions.length, @screen_area)
       end
 
       def captures_text?
@@ -162,7 +160,7 @@ module Ratacharm
       def draw(frame, area)
         @input.focused = focused
         @input.app_theme = theme
-        @above = area == @above_pane # the side of the pane rect gave, if this is it
+        @above = area.is_a?(Component::DropdownAbove) # a pane rect gave above the field, clipped or not
         @field_row = @above ? [area.height - 1, 0].max : 0
         @input.draw(frame, RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: [area.height, 1].min))
         matches = filtered_suggestions
