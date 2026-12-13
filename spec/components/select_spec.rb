@@ -403,6 +403,16 @@ RSpec.describe Ratacharm::Components::Select do
       expect(select.handle_mouse(pane_click(0))).to eq(result.selected("red"))
     end
 
+    it "draws no field when a screen shorter than the one rect saw cuts it off, and clicks follow" do
+      select = opened(%w[red green blue], 6) # rect: rows 2 to 5, the field on row 5
+      text = draw_text(width: 30, height: 5) do |frame, area|
+        select.draw(frame, Ratacharm::Component.visible_area(select.rect(field(5)), area))
+      end
+
+      expect(rows(text)).to eq(["", "", "> red", "  green", "  blue"])
+      expect(select.handle_mouse(pane_click(2))).to eq(result.selected("blue"))
+    end
+
     it "draws the field on top in a pane of the same size that rect did not give" do
       select = opened(%w[red green blue], 4)
       select.rect(field(3)) # above: rows 0 to 3

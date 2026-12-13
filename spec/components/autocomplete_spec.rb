@@ -665,6 +665,28 @@ RSpec.describe Ratacharm::Components::Autocomplete do
       expect(langs.handle_mouse(mouse_at(3, 1))).to eq(result.submitted("rails"))
     end
 
+    it "draws no input when a screen shorter than the one rect saw cuts it off" do
+      type_into(langs, "r") # rect: rows 0 to 3, the input on row 3
+      text = draw_text(width: 30, height: 3) do |frame, area|
+        langs.draw(frame, Ratacharm::Component.visible_area(langs.rect(field(3)), area))
+      end
+
+      expect(text.lines.map(&:rstrip)).to eq(["> ruby", "  rails", "  rspec"])
+      expect(langs.handle_mouse(mouse_at(3, 2))).to eq(result.submitted("rspec"))
+    end
+
+    it "keeps the theme's background on the rows it clears above the input" do
+      theme = Charming::UI::Theme.new({text: {foreground: :white, background: :blue}, muted: {foreground: :yellow}})
+      themed = described_class.new(suggestions: %w[ruby rails], theme: theme).tap { |combo| combo.screen_area = pane(0, 4) }
+      type_into(themed, "ru") # rect: the match on row 2, the input on row 3
+      background = headless(30, 4) do
+        RatatuiRuby.draw { |frame| themed.draw(frame, themed.rect(field(3))) }
+        [RatatuiRuby.get_cell_at(2, 2).bg, RatatuiRuby.get_cell_at(20, 2).bg]
+      end
+
+      expect(background).to eq([Ratacharm::Theme.style(theme, :text).bg] * 2)
+    end
+
     it "draws the input on top in a pane of the same size that rect did not give" do
       type_into(langs, "r")
       langs.rect(field(3)) # above: rows 0 to 3
