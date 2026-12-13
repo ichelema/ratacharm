@@ -171,3 +171,15 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     - Scartati: un artifact per il bersaglio del mouse (porta focus slot vuoti e toglie lo
       scope di layout di un `draw` precedente) e un artifact a ogni render (cambia le
       schermate che non aprono la palette).
+24. **2026-12-13 — Lint e coverage come in notcursesruby** (scelta dell'utente).
+    - RuboCop al posto di `standardrb`, con la stessa `.rubocop.yml` di notcursesruby: config
+      di Standard, plugin `rubocop-performance` e `rubocop-thread_safety`, `NewCops: enable`.
+      Le 23 offense di quel giorno sono congelate in `.rubocop_todo.yml`, compresa quella della
+      PR #49 allora aperta.
+    - SimpleCov al posto della coverage con la stdlib: righe e branch di `lib/`, soglie 98 % in
+      totale e 90 % per file. La suite con `COVERAGE=1` è la prima delle tre configurazioni
+      della verifica prima della PR.
+    - Versioni delle gem bloccate come in notcursesruby: `Gemfile.lock` non è in git e, con
+      `NewCops`, una RuboCop più nuova porterebbe offense nuove.
+    - Scartato `simplecov-cobertura`: in notcursesruby serve solo a Codecov nella CI, e
+      ratacharm non ha CI.
