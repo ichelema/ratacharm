@@ -90,7 +90,7 @@ RSpec.describe Ratacharm::Components::Form do
 
   def press(component, *keys) = keys.map { |key| component.handle_key(key_event(key)) }.last
 
-  def pane_click(x, y) = Charming::Events::MouseEvent.new(button: 0, x: x, y: y)
+  def pane_click(x, y, button: 0) = Charming::Events::MouseEvent.new(button: button, x: x, y: y)
 
   def rows(text) = text.lines.map(&:rstrip)
 
@@ -363,6 +363,25 @@ RSpec.describe Ratacharm::Components::Form do
 
       form.handle_mouse(pane_click(0, 9)) # terms' input row toggles it
       expect([form.active_index, terms.value]).to eq([3, true])
+    end
+
+    it "keeps a Select field's value, and its list open, on a right or middle click on an option" do
+      form.handle_mouse(pane_click(0, 6)) # opens color
+      [2, 1].each do |button| # right, middle
+        expect(form.handle_mouse(pane_click(4, 8, button: button))).to eq(result.handled) # row 8 is "green"
+      end
+
+      expect([form.values[:color], color.open?]).to eq(["red", true])
+    end
+
+    it "keeps an Autocomplete field's value on a right or middle click on a suggestion" do
+      lang = FormSpec::RC::Autocomplete.new(suggestions: %w[ruby rust go])
+      clicked = described_class.new(fields: [{name: :lang, input: lang}])
+      [2, 1].each { |button| clicked.handle_mouse(pane_click(4, 3, button: button)) } # label 0, input 1, then ruby, rust, go
+
+      expect([clicked.values, lang.selected_index]).to eq([{lang: ""}, 0])
+      clicked.handle_mouse(pane_click(4, 3))
+      expect(clicked.values).to eq(lang: "rust")
     end
 
     it "closes the open Select of the field it leaves" do
