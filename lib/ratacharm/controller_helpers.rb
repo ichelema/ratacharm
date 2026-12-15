@@ -148,12 +148,41 @@ module Ratacharm
     # layout may keep a component it read in panes, before the move; the view's
     # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
+      ratacharm_return_layout_focus
       super
+      @ratacharm_layout_focus = ratacharm_layout_scope&.fetch(:current)
       return unless response
 
       @slots&.keys&.each { |name| component_for(name) }
       ratacharm_sync_view(response.body)
     end
+
+    # The focused pane leaves with no new Tab stop in its place (a Toast
+    # dismissed, a confirm panel answered): the layout focus goes back to the
+    # pane that had it before, where Charming's define_layout would pick the
+    # first pane. A new Tab stop means the screen changed shape, so Charming's
+    # rule holds; the pane of an open component (a Toast) is no such stop.
+    # Every commit, even one without artifacts, records the layout focus as it
+    # moved since the last one (a click focuses the Toast it then dismisses).
+    # The layout scope is Charming's private state: read with send, a rename
+    # fails loudly. Only that scope changes: an open modal keeps the keys.
+    def ratacharm_return_layout_focus
+      scope = ratacharm_layout_scope
+      current = scope&.fetch(:current)
+      unless current == @ratacharm_layout_focus
+        @ratacharm_layout_focus_before = @ratacharm_layout_focus
+        @ratacharm_layout_focus = current
+      end
+      slots = response&.artifacts&.focus_slots
+      return if current.nil? || slots.nil? || slots.include?(current)
+      return unless (slots - scope[:ring]).all? { |name| ratacharm_open_slot?(name) }
+
+      # A pane that left too sends define_layout to the first pane, as before.
+      scope[:current] = @ratacharm_layout_focus_before
+    end
+
+    # Charming's layout focus scope; @focus, so no lookup builds the focus ring.
+    def ratacharm_layout_scope = @focus&.send(:current_layout_scope)
 
     # Charming asks its Shell::Sidebar about a click before the mouse targets,
     # by the :sidebar target's name and whatever is drawn over it: a click on

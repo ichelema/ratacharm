@@ -5,3 +5,11 @@ All notable changes to ratacharm are listed here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+
+- When the focused pane leaves the screen and no new Tab stop comes with the same draw, the focus goes back to the pane that had it before, instead of the first pane (ICH-371).
+
+### Fixed
+
+- A Toast dismissed with a click, with escape or by a timer while it had the focus no longer sends the focus to the first pane: the keys typed next reach the pane that had the focus before (ICH-371).

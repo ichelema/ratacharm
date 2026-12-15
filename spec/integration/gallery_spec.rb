@@ -249,6 +249,13 @@ RSpec.describe "examples/gallery" do
 
       expect(overlays(*tabs(4), *keys("enter", "tab", "escape")).last).not_to include("Saved!")
     end
+
+    # The focus went to the first pane, the sidebar: up and enter opened Feedback.
+    it "gives the focus back to the Show button when esc dismisses the Toast" do
+      frames = overlays(*tabs(4), *keys("enter", "tab", "escape", "up", "enter"))
+
+      expect(frames.last).to include("Saved! Gone in 3 s.").and(satisfy { |frame| !frame.include?("Gallery › Feedback") })
+    end
   end
 
   describe "media" do
