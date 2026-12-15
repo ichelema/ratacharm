@@ -192,7 +192,7 @@ module ToastSpec
       end
     end
 
-    class HomeController < Charming::Controller
+    class Base < Charming::Controller
       include Ratacharm::ControllerHelpers
 
       key "ctrl+s", :save
@@ -217,7 +217,6 @@ module ToastSpec
       slot(:input) { Ratacharm::Components::TextInput.new }
       slot(:confirm) { Ratacharm::Components::Button.new(label: "[ OK ]") }
       slot(:extra) { Ratacharm::Components::Button.new(label: "[ more ]") }
-      slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
       slot(:modal) { Ratacharm::Components::Modal.new(message: "Sure?") }
 
       def show
@@ -289,8 +288,23 @@ module ToastSpec
       end
     end
 
+    class HomeController < Base
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
+    end
+
     class Application < Charming::Application
       routes { root "home#show" }
+    end
+
+    # The Toast from a method of the controller, not a declared slot.
+    module ByMethod
+      class HomeController < Base
+        def toast = @toast_component ||= Ratacharm::Components::Toast.new(message: "Saved!")
+      end
+
+      class Application < Charming::Application
+        routes { root "home#show" }
+      end
     end
   end
 end
@@ -541,8 +555,8 @@ RSpec.describe Ratacharm::Components::Toast do
     # "j" moved it and enter picked "beta" instead of typing in the TextInput.
     describe "when the focused pane leaves" do
       # Tab to the TextInput, "ab", the *events*, then "j" and enter.
-      def typed_after(*events)
-        run_app(ToastSpec::Focus::Application.new, keystroke("tab"), *type("ab"), *events, *type("j"), keystroke("enter"),
+      def typed_after(*events, app: ToastSpec::Focus::Application)
+        run_app(app.new, keystroke("tab"), *type("ab"), *events, *type("j"), keystroke("enter"),
           width: 40, height: 10).last
       end
 
@@ -566,6 +580,14 @@ RSpec.describe Ratacharm::Components::Toast do
         it "keeps Charming's rule, the first pane, when #{what}" do
           expect(typed_after(keystroke(chord), keystroke("tab"), keystroke("enter"))).to include("log: picked=beta")
         end
+      end
+
+      # The Toast from a method is not in Charming's memo of declared slots:
+      # it counted as a new Tab stop, so the List got the focus.
+      it "gives the focus back after a confirm Button that shows a Toast from a method" do
+        frames = typed_after(keystroke("ctrl+y"), keystroke("tab"), keystroke("enter"), app: ToastSpec::Focus::ByMethod::Application)
+
+        expect(frames).to include("log: submitted=abj").and include("Saved!")
       end
 
       # The confirm Button left with a new Tab stop, so the List got the focus.

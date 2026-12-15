@@ -165,7 +165,8 @@ module Ratacharm
     # dismissed, a confirm panel answered): the layout focus goes back to the
     # pane that had it before, where Charming's define_layout would pick the
     # first pane. A new Tab stop means the screen changed shape, so Charming's
-    # rule holds; the pane of an open component (a Toast) is no such stop.
+    # rule holds; the pane of an open component (a Toast) is no such stop,
+    # whether a declared slot or a method of the controller resolves it.
     # Every commit, even one without artifacts, records the layout focus as it
     # moved since the last one (a click focuses the Toast it then dismisses).
     # The layout scope is Charming's private state: read with send, a rename
@@ -179,7 +180,7 @@ module Ratacharm
         @ratacharm_layout_focus = current
       end
       slots = response&.artifacts&.focus_slots
-      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_open_slot?(name) }
+      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_open?(component_for(name)) }
         # A pane that left too sends define_layout to the first pane, as before.
         scope[:current] = @ratacharm_layout_focus_before
       end
@@ -270,8 +271,9 @@ module Ratacharm
     # a Block's; a Toast). Charming's memo (@slots, Symbol keys, as pane names
     # may be Strings): a slot never built is closed, and the lookup builds nothing.
     # An app's `open?` that needs arguments is no part of the protocol: closed.
-    def ratacharm_open_slot?(name)
-      component = @slots&.[](name.to_sym)
+    def ratacharm_open_slot?(name) = ratacharm_open?(@slots&.[](name.to_sym))
+
+    def ratacharm_open?(component)
       component.respond_to?(:open?) && [0, -1].include?(component.method(:open?).arity) && component.open?
     end
 
