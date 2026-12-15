@@ -172,16 +172,17 @@ module ToastSpec
     end
   end
 
-  # Where the focus goes when the focused pane leaves: a List (rows 1-3), a
+  # Where the focus goes when the focused pane leaves: a List (rows 1-3, ctrl+l
+  # hides it), an extra Button (row 7, a Tab stop before the TextInput), a
   # TextInput (row 5), a confirm Button (row 6) shown by ctrl+o, ctrl+x, ctrl+y
-  # or ctrl+z, an extra Button (row 7) and a Toast at the top right (ctrl+s).
-  # Enter on the List logs "picked=<item>", on the TextInput "submitted=<text>".
+  # or ctrl+z, and a Toast at the top right (ctrl+s). Enter logs "picked=<item>"
+  # on the List, "submitted=<text>" on the TextInput, "more" on the extra Button.
   module Focus
     class ShowView < Ratacharm::View
       def panes(area)
-        {list: Rect.new(x: 0, y: 1, width: 20, height: 3), input: (Rect.new(x: 0, y: 5, width: 20, height: 1) unless hide_input),
-         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown),
-         extra: (Rect.new(x: 0, y: 7, width: 10, height: 1) if extra_shown), toast: (toast.rect(area) if notice)}
+        {list: (Rect.new(x: 0, y: 1, width: 20, height: 3) unless hide_list), extra: (Rect.new(x: 0, y: 7, width: 10, height: 1) if extra_shown),
+         input: (Rect.new(x: 0, y: 5, width: 20, height: 1) unless hide_input),
+         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown), toast: (toast.rect(area) if notice)}
       end
 
       def draw(frame, area)
@@ -197,6 +198,7 @@ module ToastSpec
       key "ctrl+s", :save
       key "ctrl+k", :arm_expiry
       key "ctrl+d", :open_modal
+      key "ctrl+l", :hide_list
       # What a confirm brings with it when it leaves: nothing, a new Tab stop,
       # a Toast, or it takes the TextInput away too.
       {"ctrl+o" => nil, "ctrl+x" => :extra, "ctrl+y" => :toast, "ctrl+z" => :hide_input}.each do |chord, after|
@@ -207,6 +209,7 @@ module ToastSpec
       on_select :list, :picked
       on_submit :input, :submitted
       on_select :confirm, :confirmed
+      on_select :extra, :more
       on_cancel :toast, :dismiss
       on_cancel :modal, :close_modal
 
@@ -219,7 +222,7 @@ module ToastSpec
 
       def show
         draw ShowView.new(list: list, input: input, confirm: confirm, extra: extra, toast: toast, notice: @notice,
-          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, log: @log)
+          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, hide_list: @hide_list, log: @log)
       end
 
       def save
@@ -262,6 +265,16 @@ module ToastSpec
         @extra = true if @after == :extra
         @notice = true if @after == :toast
         @hide_input = true if @after == :hide_input
+        show
+      end
+
+      def hide_list
+        @hide_list = true
+        show
+      end
+
+      def more(_ = nil)
+        @log = "more"
         show
       end
 
@@ -553,6 +566,15 @@ RSpec.describe Ratacharm::Components::Toast do
         it "keeps Charming's rule, the first pane, when #{what}" do
           expect(typed_after(keystroke(chord), keystroke("tab"), keystroke("enter"))).to include("log: picked=beta")
         end
+      end
+
+      # The confirm Button left with a new Tab stop, so the List got the focus.
+      # The pane before the List is the confirm Button, gone: the first pane.
+      # The memory kept the TextInput, from before the confirm Button.
+      it "remembers the pane Charming's rule left, not the one before it" do
+        frames = typed_after(keystroke("ctrl+x"), keystroke("tab"), keystroke("enter"), keystroke("ctrl+l"))
+
+        expect(frames).to include("log: more").and(satisfy { |frame| !frame.include?("submitted") })
       end
     end
   end

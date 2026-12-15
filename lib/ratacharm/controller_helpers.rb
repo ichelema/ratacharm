@@ -148,9 +148,13 @@ module Ratacharm
     # layout may keep a component it read in panes, before the move; the view's
     # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
-      ratacharm_return_layout_focus
+      left = ratacharm_return_layout_focus
       super
-      @ratacharm_layout_focus = ratacharm_layout_scope&.fetch(:current)
+      # The commit moved the focus (back, or Charming's first pane): the pane
+      # before it is the one that left, not the one before that.
+      current = ratacharm_layout_scope&.fetch(:current)
+      @ratacharm_layout_focus_before = left unless current == left
+      @ratacharm_layout_focus = current
       return unless response
 
       @slots&.keys&.each { |name| component_for(name) }
@@ -166,6 +170,7 @@ module Ratacharm
     # moved since the last one (a click focuses the Toast it then dismisses).
     # The layout scope is Charming's private state: read with send, a rename
     # fails loudly. Only that scope changes: an open modal keeps the keys.
+    # Returns the layout focus it found, before any move.
     def ratacharm_return_layout_focus
       scope = ratacharm_layout_scope
       current = scope&.fetch(:current)
@@ -174,11 +179,11 @@ module Ratacharm
         @ratacharm_layout_focus = current
       end
       slots = response&.artifacts&.focus_slots
-      return if current.nil? || slots.nil? || slots.include?(current)
-      return unless (slots - scope[:ring]).all? { |name| ratacharm_open_slot?(name) }
-
-      # A pane that left too sends define_layout to the first pane, as before.
-      scope[:current] = @ratacharm_layout_focus_before
+      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_open_slot?(name) }
+        # A pane that left too sends define_layout to the first pane, as before.
+        scope[:current] = @ratacharm_layout_focus_before
+      end
+      current
     end
 
     # Charming's layout focus scope; @focus, so no lookup builds the focus ring.
