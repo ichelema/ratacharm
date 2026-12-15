@@ -18,6 +18,8 @@ module Ratacharm
     # that clears the notice). Register `rect(area)` as its pane, listed last
     # so it wins over the panes underneath: a click on the box, or escape
     # while it has focus (the pane joins the focus ring), → Result.cancelled.
+    # When its pane leaves while focused, the focus goes back to the pane
+    # that had it before (ControllerHelpers), not to the first pane.
     # Give `rect` the area the draw gets: the pane is the drawn box, also
     # where that area reaches past the screen (a layout's wide content_area).
     # The border takes the focus style while focused.

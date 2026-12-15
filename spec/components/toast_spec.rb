@@ -171,6 +171,115 @@ module ToastSpec
       routes { root "home#show" }
     end
   end
+
+  # Where the focus goes when the focused pane leaves: a List (rows 1-3), a
+  # TextInput (row 5), a confirm Button (row 6) shown by ctrl+o, ctrl+x, ctrl+y
+  # or ctrl+z, an extra Button (row 7) and a Toast at the top right (ctrl+s).
+  # Enter on the List logs "picked=<item>", on the TextInput "submitted=<text>".
+  module Focus
+    class ShowView < Ratacharm::View
+      def panes(area)
+        {list: Rect.new(x: 0, y: 1, width: 20, height: 3), input: (Rect.new(x: 0, y: 5, width: 20, height: 1) unless hide_input),
+         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown),
+         extra: (Rect.new(x: 0, y: 7, width: 10, height: 1) if extra_shown), toast: (toast.rect(area) if notice)}
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 30, height: 1))
+        panes(area).except(:toast).each { |slot, rect| send(slot).draw(frame, rect) if rect }
+        toast.draw(frame, area) if notice
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+s", :save
+      key "ctrl+k", :arm_expiry
+      key "ctrl+d", :open_modal
+      # What a confirm brings with it when it leaves: nothing, a new Tab stop,
+      # a Toast, or it takes the TextInput away too.
+      {"ctrl+o" => nil, "ctrl+x" => :extra, "ctrl+y" => :toast, "ctrl+z" => :hide_input}.each do |chord, after|
+        key chord, :"ask_#{after || :plain}"
+        define_method(:"ask_#{after || :plain}") { ask(after) }
+      end
+      timer :expiry, every: Float::EPSILON, action: :expire, autostart: false
+      on_select :list, :picked
+      on_submit :input, :submitted
+      on_select :confirm, :confirmed
+      on_cancel :toast, :dismiss
+      on_cancel :modal, :close_modal
+
+      slot(:list) { Ratacharm::Components::List.new(items: %w[alpha beta gamma]) }
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:confirm) { Ratacharm::Components::Button.new(label: "[ OK ]") }
+      slot(:extra) { Ratacharm::Components::Button.new(label: "[ more ]") }
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
+      slot(:modal) { Ratacharm::Components::Modal.new(message: "Sure?") }
+
+      def show
+        draw ShowView.new(list: list, input: input, confirm: confirm, extra: extra, toast: toast, notice: @notice,
+          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, log: @log)
+      end
+
+      def save
+        @notice = true
+        show
+      end
+
+      def arm_expiry = start_timer(:expiry)
+
+      def expire
+        stop_timer(:expiry)
+        dismiss
+      end
+
+      def dismiss
+        @notice = false
+        show
+      end
+
+      # The Toast's timer runs out while a Modal holds the keys.
+      def open_modal
+        focus.push_scope([:modal], origin: :modal)
+        arm_expiry
+        show
+      end
+
+      def close_modal
+        focus.pop_scope
+        show
+      end
+
+      def ask(after)
+        @confirm = true
+        @after = after
+        show
+      end
+
+      def confirmed(_ = nil)
+        @confirm = false
+        @extra = true if @after == :extra
+        @notice = true if @after == :toast
+        @hide_input = true if @after == :hide_input
+        show
+      end
+
+      def picked(item)
+        @log = "picked=#{item}"
+        show
+      end
+
+      def submitted(text)
+        @log = "submitted=#{text}"
+        show
+      end
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Components::Toast do
@@ -412,6 +521,38 @@ RSpec.describe Ratacharm::Components::Toast do
         expect(rows(frames.first)).to all(satisfy { |row| !row.include?("press") })
         expect(drawn(frames, 20..24, 0..2)).to eq([["╭───╮", "│ s │", "╰───╯"], "t1 b1"])
         expect(rows(frames.last)[4]).to start_with("press")
+      end
+    end
+
+    # The focused pane leaves: the focus went to the first pane, the List, so
+    # "j" moved it and enter picked "beta" instead of typing in the TextInput.
+    describe "when the focused pane leaves" do
+      # Tab to the TextInput, "ab", the *events*, then "j" and enter.
+      def typed_after(*events)
+        run_app(ToastSpec::Focus::Application.new, keystroke("tab"), *type("ab"), *events, *type("j"), keystroke("enter"),
+          width: 40, height: 10).last
+      end
+
+      {"a click on the Toast" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
+       "escape on the Toast reached with Tab" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("escape")] },
+       "the Toast's timer, while it has the focus" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+k")] },
+       "the Toast's timer, while a Modal holds the keys" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+d"), keystroke("escape")] },
+       "two clicks on the Toast in a row" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1), keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
+       "a confirm Button pressed with enter" => -> { [keystroke("ctrl+o"), keystroke("tab"), keystroke("enter")] },
+       "a confirm Button clicked" => -> { [keystroke("ctrl+o"), click(2, 6), release(2, 6)] },
+       # No release in between: the second click is the very next dispatch.
+       "a click on the Toast, then one on a confirm Button shown before it" =>
+         -> { [keystroke("ctrl+o"), keystroke("ctrl+s"), click(35, 1), click(2, 6), release(2, 6)] },
+       "a confirm Button that shows a Toast" => -> { [keystroke("ctrl+y"), keystroke("tab"), keystroke("enter")] }}.each do |what, events|
+        it "gives the focus back to the pane that had it before, after #{what}" do
+          expect(typed_after(*instance_exec(&events))).to include("log: submitted=abj").and(satisfy { |frame| !frame.include?("picked") })
+        end
+      end
+
+      {"a new Tab stop comes with the same draw" => "ctrl+x", "the pane that had the focus before leaves too" => "ctrl+z"}.each do |what, chord|
+        it "keeps Charming's rule, the first pane, when #{what}" do
+          expect(typed_after(keystroke(chord), keystroke("tab"), keystroke("enter"))).to include("log: picked=beta")
+        end
       end
     end
   end
