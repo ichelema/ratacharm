@@ -563,7 +563,9 @@ RSpec.describe Ratacharm::Components::Toast do
       {"a click on the Toast" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
        "escape on the Toast reached with Tab" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("escape")] },
        "the Toast's timer, while it has the focus" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+k")] },
-       "the Toast's timer, while a Modal holds the keys" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+d"), keystroke("escape")] },
+       # The Modal swallows the "x" typed after the timer, until escape closes it.
+       "the Toast's timer, while a Modal holds the keys" =>
+         -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+d"), keystroke("x"), keystroke("escape")] },
        "two clicks on the Toast in a row" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1), keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
        "a confirm Button pressed with enter" => -> { [keystroke("ctrl+o"), keystroke("tab"), keystroke("enter")] },
        "a confirm Button clicked" => -> { [keystroke("ctrl+o"), click(2, 6), release(2, 6)] },
