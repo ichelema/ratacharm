@@ -19,8 +19,9 @@ module Ratacharm
     # so it wins over the panes underneath: a click on the box, or escape
     # while it has focus (the pane joins the focus ring), → Result.cancelled.
     # When its pane leaves while focused, the focus goes back to the pane
-    # that had it before, if still there and no new Tab stop comes with the
-    # same draw; otherwise to the first pane (ControllerHelpers, README).
+    # that had it before, if that pane stayed on the screen and no new Tab
+    # stop comes with the same draw; otherwise to the first pane
+    # (ControllerHelpers, README).
     # Give `rect` the area the draw gets: the pane is the drawn box, also
     # where that area reaches past the screen (a layout's wide content_area).
     # The border takes the focus style while focused.
