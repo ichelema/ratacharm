@@ -201,6 +201,8 @@ module ToastSpec
       key "ctrl+d", :open_modal
       key "ctrl+l", :hide_list
       key "ctrl+f", :toast_for_format
+      key "ctrl+e", :toast_for_extra
+      key "ctrl+r", :list_for_toast
       # What a confirm brings with it when it leaves: nothing, a new Tab stop,
       # a Toast, or it takes the TextInput away too.
       {"ctrl+o" => nil, "ctrl+x" => :extra, "ctrl+y" => :toast, "ctrl+z" => :hide_input}.each do |chord, after|
@@ -266,6 +268,18 @@ module ToastSpec
         @extra = true if @after == :extra
         @notice = true if @after == :toast
         @hide_input = true if @after == :hide_input
+        show
+      end
+
+      def toast_for_extra
+        @notice = false
+        @extra = true
+        show
+      end
+
+      def list_for_toast
+        @hide_list = true
+        @notice = true
         show
       end
 
@@ -619,6 +633,15 @@ RSpec.describe Ratacharm::Components::Toast do
         frames = typed_after(keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+f"), app: ToastSpec::Focus::ExplicitRing::Application)
 
         expect(frames).to include("log: picked=beta")
+      end
+
+      # The Toast left with a new Tab stop, so the List got the focus; then the
+      # List leaves as the Toast comes back. The Toast was off the screen in
+      # between, so it is no pane that stayed: the first pane, the extra Button.
+      it "gives the focus to no pane that came back with the same draw" do
+        frames = typed_after(keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+e"), keystroke("ctrl+r"))
+
+        expect(frames).to include("log: more").and include("Saved!")
       end
 
       # The confirm Button left with a new Tab stop, so the List got the focus.

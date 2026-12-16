@@ -163,8 +163,9 @@ module Ratacharm
 
     # The focused pane leaves with no new Tab stop in its place (a Toast
     # dismissed, a confirm panel answered): the layout focus goes back to the
-    # pane that had it before, where Charming's define_layout would pick the
-    # first pane. A new Tab stop means the screen changed shape, so Charming's
+    # pane that had it before, if that pane stayed on the screen, where
+    # Charming's define_layout would pick the first pane. A pane that comes
+    # back with this draw (a Toast shown again) did not stay. A new Tab stop means the screen changed shape, so Charming's
     # rule holds; the pane of an open component (a Toast) is no such stop,
     # whether a declared slot or a method of the controller resolves it.
     # Every commit, even one without artifacts, records the layout focus as it
@@ -180,11 +181,18 @@ module Ratacharm
         @ratacharm_layout_focus = current
       end
       slots = response&.artifacts&.focus_slots
-      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_component_slot?(name) && ratacharm_open?(component_for(name)) }
+      before = @ratacharm_layout_focus_before
+      if current && slots && !slots.include?(current) && scope[:ring].include?(before) &&
+          (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
         # A pane that left too sends define_layout to the first pane, as before.
-        scope[:current] = @ratacharm_layout_focus_before
+        scope[:current] = before
       end
       current
+    end
+
+    # A pane new to the ring: a component that is not open, or no component.
+    def ratacharm_new_tab_stop?(name)
+      !(ratacharm_component_slot?(name) && ratacharm_open?(component_for(name)))
     end
 
     # Charming's layout focus scope; @focus, so no lookup builds the focus ring.

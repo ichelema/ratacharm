@@ -189,7 +189,8 @@ artifacts:
   a pane).
 - When the focused pane leaves the screen and no new Tab stop comes with the
   same draw (the pane of an open component, like a Toast, is not new), the
-  focus goes back to the pane that had it before, if that pane is still there.
+  focus goes back to the pane that had it before, if that pane stayed on the
+  screen (a pane that comes back with the same draw did not stay).
   Otherwise Charming's rule holds: the first pane. A handler that wants another
   pane calls `focus.focus(:slot)`.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
