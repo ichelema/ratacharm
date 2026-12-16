@@ -192,7 +192,8 @@ artifacts:
   focus goes back to the pane that had it before, if that pane stayed on the
   screen (a pane that comes back with the same draw did not stay).
   Otherwise Charming's rule holds: the first pane. A handler that wants another
-  pane calls `focus.focus(:slot)`.
+  pane calls `focus.focus(:slot)` with a pane that is a Tab stop already: a
+  pane that comes with the same draw is not one yet, and the call does nothing.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
   `focus_ring` entry and no method of the app's controller classes (Charming's
   own, like `screen` or `route`, do not count) is layout-only and is skipped.
