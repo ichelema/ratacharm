@@ -124,9 +124,11 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   sessione principale per modifiche molto complesse, ad alto impatto o su codice delicato
   (terminale e segnali in `lib/ratacharm/backend.rb`, `lib/ratacharm/patches.rb`, runtime di
   Charming, thread e concorrenza, macchine a stati, sicurezza, refactor architetturali, cambi
-  d'API pubblica non meccanici) e per modifiche minime dove l'handoff costa quanto farle. In tutti
-  gli altri casi, dopo l'ok sul piano, delega unità coerenti (spec e correzione: un agente per
-  issue o parte indipendente, in parallelo se non toccano gli stessi file) a
+  d'API pubblica non meccanici) e per modifiche minime dove l'handoff costa quanto farle. Se solo
+  una parte è delicata, tienila tu e delega il resto (spec, widget, documentazione): nel piano la
+  riga diventa «Chi implementa: sessione per <parte>, `litellm-bridge:implementer` per il resto».
+  In tutti gli altri casi, dopo l'ok sul piano, delega unità coerenti (spec e correzione: un
+  agente per issue o parte indipendente, in parallelo se non toccano gli stessi file) a
   `litellm-bridge:implementer` senza `model` (usa il `litellm-model` di `agents/implementer.md`,
   oggi DeepSeek Flash con effort max via LiteLLM). Nel prompt copia la sezione «Memoria
   consultata» e i «Mutanti» del piano, le regole «Prima la spec», «Correzione» e «Confine accanto
