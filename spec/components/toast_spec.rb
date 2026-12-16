@@ -182,12 +182,13 @@ module ToastSpec
       def panes(area)
         {list: (Rect.new(x: 0, y: 1, width: 20, height: 3) unless hide_list), extra: (Rect.new(x: 0, y: 7, width: 10, height: 1) if extra_shown),
          input: (Rect.new(x: 0, y: 5, width: 20, height: 1) unless hide_input),
-         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown), toast: (toast.rect(area) if notice)}
+         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown), toast: (toast.rect(area) if notice),
+         format: (Rect.new(x: 12, y: 6, width: 8, height: 1) if format_shown)}
       end
 
       def draw(frame, area)
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 30, height: 1))
-        panes(area).except(:toast).each { |slot, rect| send(slot).draw(frame, rect) if rect }
+        panes(area).except(:toast, :format).each { |slot, rect| send(slot).draw(frame, rect) if rect }
         toast.draw(frame, area) if notice
       end
     end
@@ -199,6 +200,7 @@ module ToastSpec
       key "ctrl+k", :arm_expiry
       key "ctrl+d", :open_modal
       key "ctrl+l", :hide_list
+      key "ctrl+f", :toast_for_format
       # What a confirm brings with it when it leaves: nothing, a new Tab stop,
       # a Toast, or it takes the TextInput away too.
       {"ctrl+o" => nil, "ctrl+x" => :extra, "ctrl+y" => :toast, "ctrl+z" => :hide_input}.each do |chord, after|
@@ -221,7 +223,7 @@ module ToastSpec
 
       def show
         draw ShowView.new(list: list, input: input, confirm: confirm, extra: extra, toast: toast, notice: @notice,
-          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, hide_list: @hide_list, log: @log)
+          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, hide_list: @hide_list, format_shown: @format, log: @log)
       end
 
       def save
@@ -267,6 +269,12 @@ module ToastSpec
         show
       end
 
+      def toast_for_format
+        @notice = false
+        @format = true
+        show
+      end
+
       def hide_list
         @hide_list = true
         show
@@ -294,6 +302,19 @@ module ToastSpec
 
     class Application < Charming::Application
       routes { root "home#show" }
+    end
+
+    # An explicit focus_ring with :format, a pane with no slot nor method of
+    # the app: Charming would call Kernel#format for its component.
+    module ExplicitRing
+      class HomeController < Base
+        focus_ring :list, :extra, :input, :confirm, :toast, :format
+        slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
+      end
+
+      class Application < Charming::Application
+        routes { root "home#show" }
+      end
     end
 
     # The Toast from a method of the controller, not a declared slot.
@@ -590,6 +611,14 @@ RSpec.describe Ratacharm::Components::Toast do
         frames = typed_after(keystroke("ctrl+y"), keystroke("tab"), keystroke("enter"), app: ToastSpec::Focus::ByMethod::Application)
 
         expect(frames).to include("log: submitted=abj").and include("Saved!")
+      end
+
+      # The check for new Tab stops resolved :format as a component: Kernel#format
+      # raised ArgumentError. A focus_ring entry with no component is a new Tab stop.
+      it "keeps Charming's rule when a focus_ring entry with no component comes with the same draw" do
+        frames = typed_after(keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+f"), app: ToastSpec::Focus::ExplicitRing::Application)
+
+        expect(frames).to include("log: picked=beta")
       end
 
       # The confirm Button left with a new Tab stop, so the List got the focus.

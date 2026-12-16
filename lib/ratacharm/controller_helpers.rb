@@ -180,7 +180,7 @@ module Ratacharm
         @ratacharm_layout_focus = current
       end
       slots = response&.artifacts&.focus_slots
-      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_open?(component_for(name)) }
+      if current && slots && !slots.include?(current) && (slots - scope[:ring]).all? { |name| ratacharm_component_slot?(name) && ratacharm_open?(component_for(name)) }
         # A pane that left too sends define_layout to the first pane, as before.
         scope[:current] = @ratacharm_layout_focus_before
       end
@@ -282,6 +282,17 @@ module Ratacharm
     # a layout-only pane named :format or :sleep was called as a component.
     def ratacharm_app_slot?(name)
       return true if self.class.slot_definitions.key?(name) || self.class.focus_ring_slots.include?(name)
+
+      ratacharm_controller_method?(name)
+    end
+
+    # A slot with a component to resolve: a focus_ring entry with neither
+    # (the shell handles it) would resolve to Kernel's method of its name.
+    def ratacharm_component_slot?(name)
+      self.class.slot_definitions.key?(name.to_sym) || ratacharm_controller_method?(name)
+    end
+
+    def ratacharm_controller_method?(name)
       return false unless respond_to?(name, true)
 
       owner = method(name).owner
