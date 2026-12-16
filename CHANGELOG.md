@@ -8,7 +8,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Changed
 
-- When the focused pane leaves the screen and no new Tab stop comes with the same draw, the focus goes back to the pane that had it before, instead of the first pane (ICH-371).
+- When the focused pane leaves the screen and no new Tab stop comes with the same draw, the focus goes back to the pane that had it before, if that pane stayed on the screen, instead of the first pane (ICH-371).
 
 ### Fixed
 
