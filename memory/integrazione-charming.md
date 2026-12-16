@@ -60,6 +60,13 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     ratacharm ogni pane di un componente `focusable?` è una fermata, e un `focus_ring`
     esplicito decide ordine e membri (ring ∩ pane). `define_layout` arriva dopo l'azione e
     può spostare il focus: `ControllerHelpers` rifà il sync in `commit_render_artifacts`.
+    - Quando il pane a fuoco sparisce, `define_layout` va al primo pane
+      (`Focus#current_layout_slot`). `ControllerHelpers#ratacharm_return_layout_focus` (PR
+      #51, ICH-371) riporta il focus al pane di prima se nello stesso draw non compare una
+      fermata nuova (un componente `open?` non conta) e se quel pane era nel ring uscente e
+      in quello nuovo. Legge lo scope `:layout` privato con `send(:current_layout_scope)`.
+    - `focus.focus(:slot)` agisce solo sul ring in cima: dentro un'azione non può scegliere
+      un pane che arriva con lo stesso draw.
 12. **Bersagli del mouse obsoleti.** Charming conserva i bersagli dell'ultimo draw che ne
     ha registrati. `ControllerHelpers` registra sempre gli artifact di un `draw` (anche
     vuoti), così i bersagli di una view precedente spariscono. Un `render` di una String non
