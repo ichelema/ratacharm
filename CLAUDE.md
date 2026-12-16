@@ -118,6 +118,22 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   `bin/mutate <file>.yml`, con il file nello scratchpad. Un mutante sopravvissuto diventa una
   spec, oppure una riga nella PR che spiega perché è equivalente. La PR riporta i mutanti
   fermati sul totale.
+- **Implementazione con `implementer`** (prevale sulla sezione «Implementazione» di `2_work-issue`):
+  in `2_work-issue`, nel piano dichiara una riga «Chi implementa: `litellm-bridge:implementer`»
+  oppure «Chi implementa: sessione (<motivo>)», così l'utente può cambiarla dando l'ok. Resta nella
+  sessione principale per modifiche molto complesse, ad alto impatto o su codice delicato
+  (terminale e segnali in `lib/ratacharm/backend.rb`, `lib/ratacharm/patches.rb`, runtime di
+  Charming, thread e concorrenza, macchine a stati, sicurezza, refactor architetturali, cambi
+  d'API pubblica non meccanici) e per modifiche minime dove l'handoff costa quanto farle. In tutti
+  gli altri casi, dopo l'ok sul piano, delega unità coerenti (spec e correzione: un agente per
+  issue o parte indipendente, in parallelo se non toccano gli stessi file) a
+  `litellm-bridge:implementer` senza `model` (usa il `litellm-model` di `agents/implementer.md`,
+  oggi DeepSeek Flash con effort max via LiteLLM). Nel prompt copia la sezione «Memoria
+  consultata» e i «Mutanti» del piano, le regole «Prima la spec», «Correzione» e «Confine accanto
+  al bug», e i comandi di «Verifica prima della PR». Riserva `trinity:fast-worker` a piccoli edit
+  meccanici o puntuali. Il codice scritto dal subagente non è nel tuo contesto, quindi rileggi
+  sempre il suo diff contro il piano: per difetti grandi continua lo stesso subagente con
+  `SendMessage` (conserva contesto e cache); per difetti piccoli correggi tu.
 - **Verifica prima della PR, dopo `2_work-simplify` e dopo ogni fix della review**: tutto verde
   nelle tre configurazioni della suite e in `rubocop` (e `bin/mutate` se la modifica tocca la
   correzione). La prima configurazione misura anche la coverage di `lib/` ed esce con 2 sotto il
