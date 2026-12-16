@@ -148,12 +148,55 @@ module Ratacharm
     # layout may keep a component it read in panes, before the move; the view's
     # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
+      left = ratacharm_return_layout_focus
       super
+      # The commit moved the focus (back, or Charming's first pane): the pane
+      # before it is the one that left, not the one before that.
+      current = ratacharm_layout_scope&.fetch(:current)
+      @ratacharm_layout_focus_before = left unless current == left
+      @ratacharm_layout_focus = current
       return unless response
 
       @slots&.keys&.each { |name| component_for(name) }
       ratacharm_sync_view(response.body)
     end
+
+    # The focused pane leaves with no new Tab stop in its place (a Toast
+    # dismissed, a confirm panel answered): the layout focus goes back to the
+    # pane that had it before, if that pane stayed on the screen, where
+    # Charming's define_layout would pick the first pane. A pane that comes
+    # back with this draw (a Toast shown again) did not stay. A new Tab stop means the screen changed shape, so Charming's
+    # rule holds; the pane of an open component (a Toast) is no such stop,
+    # whether a declared slot or a method of the controller resolves it.
+    # Every commit, even one without artifacts, records the layout focus as it
+    # moved since the last one (a click focuses the Toast it then dismisses).
+    # The layout scope is Charming's private state: read with send, a rename
+    # fails loudly. Only that scope changes: an open modal keeps the keys.
+    # Returns the layout focus it found, before any move.
+    def ratacharm_return_layout_focus
+      scope = ratacharm_layout_scope
+      current = scope&.fetch(:current)
+      unless current == @ratacharm_layout_focus
+        @ratacharm_layout_focus_before = @ratacharm_layout_focus
+        @ratacharm_layout_focus = current
+      end
+      slots = response&.artifacts&.focus_slots
+      before = @ratacharm_layout_focus_before
+      if current && slots && !slots.include?(current) && scope[:ring].include?(before) &&
+          (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
+        # A pane that left too sends define_layout to the first pane, as before.
+        scope[:current] = before
+      end
+      current
+    end
+
+    # A pane new to the ring: a component that is not open, or no component.
+    def ratacharm_new_tab_stop?(name)
+      !(ratacharm_component_slot?(name) && ratacharm_open?(component_for(name)))
+    end
+
+    # Charming's layout focus scope; @focus, so no lookup builds the focus ring.
+    def ratacharm_layout_scope = @focus&.send(:current_layout_scope)
 
     # Charming asks its Shell::Sidebar about a click before the mouse targets,
     # by the :sidebar target's name and whatever is drawn over it: a click on
@@ -236,8 +279,9 @@ module Ratacharm
     # a Block's; a Toast). Charming's memo (@slots, Symbol keys, as pane names
     # may be Strings): a slot never built is closed, and the lookup builds nothing.
     # An app's `open?` that needs arguments is no part of the protocol: closed.
-    def ratacharm_open_slot?(name)
-      component = @slots&.[](name.to_sym)
+    def ratacharm_open_slot?(name) = ratacharm_open?(@slots&.[](name.to_sym))
+
+    def ratacharm_open?(component)
       component.respond_to?(:open?) && [0, -1].include?(component.method(:open?).arity) && component.open?
     end
 
@@ -246,6 +290,17 @@ module Ratacharm
     # a layout-only pane named :format or :sleep was called as a component.
     def ratacharm_app_slot?(name)
       return true if self.class.slot_definitions.key?(name) || self.class.focus_ring_slots.include?(name)
+
+      ratacharm_controller_method?(name)
+    end
+
+    # A slot with a component to resolve: a focus_ring entry with neither
+    # (the shell handles it) would resolve to Kernel's method of its name.
+    def ratacharm_component_slot?(name)
+      self.class.slot_definitions.key?(name.to_sym) || ratacharm_controller_method?(name)
+    end
+
+    def ratacharm_controller_method?(name)
       return false unless respond_to?(name, true)
 
       owner = method(name).owner

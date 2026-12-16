@@ -187,6 +187,13 @@ artifacts:
 - Tab cycles over the panes whose component is focusable, in pane order. With an
   explicit `focus_ring`, Tab keeps the ring's order and members (those that have
   a pane).
+- When the focused pane leaves the screen and no new Tab stop comes with the
+  same draw (the pane of an open component, like a Toast, is not new), the
+  focus goes back to the pane that had it before, if that pane stayed on the
+  screen (a pane that comes back with the same draw did not stay).
+  Otherwise Charming's rule holds: the first pane. A handler that wants another
+  pane calls `focus.focus(:slot)` with a pane that is a Tab stop already: a
+  pane that comes with the same draw is not one yet, and the call does nothing.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
   `focus_ring` entry and no method of the app's controller classes (Charming's
   own, like `screen` or `route`, do not count) is layout-only and is skipped.

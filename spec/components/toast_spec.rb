@@ -171,6 +171,177 @@ module ToastSpec
       routes { root "home#show" }
     end
   end
+
+  # Where the focus goes when the focused pane leaves: a List (rows 1-3, ctrl+l
+  # hides it), an extra Button (row 7, a Tab stop before the TextInput), a
+  # TextInput (row 5), a confirm Button (row 6) shown by ctrl+o, ctrl+x, ctrl+y
+  # or ctrl+z, and a Toast at the top right (ctrl+s). Enter logs "picked=<item>"
+  # on the List, "submitted=<text>" on the TextInput, "more" on the extra Button.
+  module Focus
+    class ShowView < Ratacharm::View
+      def panes(area)
+        {list: (Rect.new(x: 0, y: 1, width: 20, height: 3) unless hide_list), extra: (Rect.new(x: 0, y: 7, width: 10, height: 1) if extra_shown),
+         input: (Rect.new(x: 0, y: 5, width: 20, height: 1) unless hide_input),
+         confirm: (Rect.new(x: 0, y: 6, width: 10, height: 1) if confirm_shown), toast: (toast.rect(area) if notice),
+         format: (Rect.new(x: 12, y: 6, width: 8, height: 1) if format_shown)}
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 30, height: 1))
+        panes(area).except(:toast, :format).each { |slot, rect| send(slot).draw(frame, rect) if rect }
+        toast.draw(frame, area) if notice
+      end
+    end
+
+    class Base < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+s", :save
+      key "ctrl+k", :arm_expiry
+      key "ctrl+d", :open_modal
+      key "ctrl+l", :hide_list
+      key "ctrl+f", :toast_for_format
+      key "ctrl+e", :toast_for_extra
+      key "ctrl+r", :list_for_toast
+      # What a confirm brings with it when it leaves: nothing, a new Tab stop,
+      # a Toast, or it takes the TextInput away too.
+      {"ctrl+o" => nil, "ctrl+x" => :extra, "ctrl+y" => :toast, "ctrl+z" => :hide_input}.each do |chord, after|
+        key chord, :"ask_#{after || :plain}"
+        define_method(:"ask_#{after || :plain}") { ask(after) }
+      end
+      timer :expiry, every: Float::EPSILON, action: :expire, autostart: false
+      on_select :list, :picked
+      on_submit :input, :submitted
+      on_select :confirm, :confirmed
+      on_select :extra, :more
+      on_cancel :toast, :dismiss
+      on_cancel :modal, :close_modal
+
+      slot(:list) { Ratacharm::Components::List.new(items: %w[alpha beta gamma]) }
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:confirm) { Ratacharm::Components::Button.new(label: "[ OK ]") }
+      slot(:extra) { Ratacharm::Components::Button.new(label: "[ more ]") }
+      slot(:modal) { Ratacharm::Components::Modal.new(message: "Sure?") }
+
+      def show
+        draw ShowView.new(list: list, input: input, confirm: confirm, extra: extra, toast: toast, notice: @notice,
+          confirm_shown: @confirm, extra_shown: @extra, hide_input: @hide_input, hide_list: @hide_list, format_shown: @format, log: @log)
+      end
+
+      def save
+        @notice = true
+        show
+      end
+
+      def arm_expiry = start_timer(:expiry)
+
+      def expire
+        stop_timer(:expiry)
+        dismiss
+      end
+
+      def dismiss
+        @notice = false
+        show
+      end
+
+      # The Toast's timer runs out while a Modal holds the keys.
+      def open_modal
+        focus.push_scope([:modal], origin: :modal)
+        arm_expiry
+        show
+      end
+
+      def close_modal
+        focus.pop_scope
+        show
+      end
+
+      def ask(after)
+        @confirm = true
+        @after = after
+        show
+      end
+
+      def confirmed(_ = nil)
+        @confirm = false
+        @extra = true if @after == :extra
+        @notice = true if @after == :toast
+        @hide_input = true if @after == :hide_input
+        show
+      end
+
+      def toast_for_extra
+        @notice = false
+        @extra = true
+        show
+      end
+
+      def list_for_toast
+        @hide_list = true
+        @notice = true
+        show
+      end
+
+      def toast_for_format
+        @notice = false
+        @format = true
+        show
+      end
+
+      def hide_list
+        @hide_list = true
+        show
+      end
+
+      def more(_ = nil)
+        @log = "more"
+        show
+      end
+
+      def picked(item)
+        @log = "picked=#{item}"
+        show
+      end
+
+      def submitted(text)
+        @log = "submitted=#{text}"
+        show
+      end
+    end
+
+    class HomeController < Base
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+
+    # An explicit focus_ring with :format, a pane with no slot nor method of
+    # the app: Charming would call Kernel#format for its component.
+    module ExplicitRing
+      class HomeController < Base
+        focus_ring :list, :extra, :input, :confirm, :toast, :format
+        slot(:toast) { Ratacharm::Components::Toast.new(message: "Saved!") }
+      end
+
+      class Application < Charming::Application
+        routes { root "home#show" }
+      end
+    end
+
+    # The Toast from a method of the controller, not a declared slot.
+    module ByMethod
+      class HomeController < Base
+        def toast = @toast_component ||= Ratacharm::Components::Toast.new(message: "Saved!")
+      end
+
+      class Application < Charming::Application
+        routes { root "home#show" }
+      end
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Components::Toast do
@@ -412,6 +583,74 @@ RSpec.describe Ratacharm::Components::Toast do
         expect(rows(frames.first)).to all(satisfy { |row| !row.include?("press") })
         expect(drawn(frames, 20..24, 0..2)).to eq([["╭───╮", "│ s │", "╰───╯"], "t1 b1"])
         expect(rows(frames.last)[4]).to start_with("press")
+      end
+    end
+
+    # The focused pane leaves: the focus went to the first pane, the List, so
+    # "j" moved it and enter picked "beta" instead of typing in the TextInput.
+    describe "when the focused pane leaves" do
+      # Tab to the TextInput, "ab", the *events*, then "j" and enter.
+      def typed_after(*events, app: ToastSpec::Focus::Application)
+        run_app(app.new, keystroke("tab"), *type("ab"), *events, *type("j"), keystroke("enter"),
+          width: 40, height: 10).last
+      end
+
+      {"a click on the Toast" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
+       "escape on the Toast reached with Tab" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("escape")] },
+       "the Toast's timer, while it has the focus" => -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+k")] },
+       # The Modal swallows the "x" typed after the timer, until escape closes it.
+       "the Toast's timer, while a Modal holds the keys" =>
+         -> { [keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+d"), keystroke("x"), keystroke("escape")] },
+       "two clicks on the Toast in a row" => -> { [keystroke("ctrl+s"), click(35, 1), release(35, 1), keystroke("ctrl+s"), click(35, 1), release(35, 1)] },
+       "a confirm Button pressed with enter" => -> { [keystroke("ctrl+o"), keystroke("tab"), keystroke("enter")] },
+       "a confirm Button clicked" => -> { [keystroke("ctrl+o"), click(2, 6), release(2, 6)] },
+       # No release in between: the second click is the very next dispatch.
+       "a click on the Toast, then one on a confirm Button shown before it" =>
+         -> { [keystroke("ctrl+o"), keystroke("ctrl+s"), click(35, 1), click(2, 6), release(2, 6)] },
+       "a confirm Button that shows a Toast" => -> { [keystroke("ctrl+y"), keystroke("tab"), keystroke("enter")] }}.each do |what, events|
+        it "gives the focus back to the pane that had it before, after #{what}" do
+          expect(typed_after(*instance_exec(&events))).to include("log: submitted=abj").and(satisfy { |frame| !frame.include?("picked") })
+        end
+      end
+
+      {"a new Tab stop comes with the same draw" => "ctrl+x", "the pane that had the focus before leaves too" => "ctrl+z"}.each do |what, chord|
+        it "keeps Charming's rule, the first pane, when #{what}" do
+          expect(typed_after(keystroke(chord), keystroke("tab"), keystroke("enter"))).to include("log: picked=beta")
+        end
+      end
+
+      # The Toast from a method is not in Charming's memo of declared slots:
+      # it counted as a new Tab stop, so the List got the focus.
+      it "gives the focus back after a confirm Button that shows a Toast from a method" do
+        frames = typed_after(keystroke("ctrl+y"), keystroke("tab"), keystroke("enter"), app: ToastSpec::Focus::ByMethod::Application)
+
+        expect(frames).to include("log: submitted=abj").and include("Saved!")
+      end
+
+      # The check for new Tab stops resolved :format as a component: Kernel#format
+      # raised ArgumentError. A focus_ring entry with no component is a new Tab stop.
+      it "keeps Charming's rule when a focus_ring entry with no component comes with the same draw" do
+        frames = typed_after(keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+f"), app: ToastSpec::Focus::ExplicitRing::Application)
+
+        expect(frames).to include("log: picked=beta")
+      end
+
+      # The Toast left with a new Tab stop, so the List got the focus; then the
+      # List leaves as the Toast comes back. The Toast was off the screen in
+      # between, so it is no pane that stayed: the first pane, the extra Button.
+      it "gives the focus to no pane that came back with the same draw" do
+        frames = typed_after(keystroke("ctrl+s"), keystroke("tab"), keystroke("ctrl+e"), keystroke("ctrl+r"))
+
+        expect(frames).to include("log: more").and include("Saved!")
+      end
+
+      # The confirm Button left with a new Tab stop, so the List got the focus.
+      # The pane before the List is the confirm Button, gone: the first pane.
+      # The memory kept the TextInput, from before the confirm Button.
+      it "remembers the pane Charming's rule left, not the one before it" do
+        frames = typed_after(keystroke("ctrl+x"), keystroke("tab"), keystroke("enter"), keystroke("ctrl+l"))
+
+        expect(frames).to include("log: more").and(satisfy { |frame| !frame.include?("submitted") })
       end
     end
   end
