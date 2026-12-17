@@ -76,12 +76,8 @@ module PatchesSpec
     end
   end
 
-  class SuspendLogBackend < Ratacharm::Backend
-    def initialize(log)
-      super()
-      @log = log
-    end
-
+  # Records whether the terminal was still the app's when the escape went out.
+  class SuspendLogBackend < LogBackend
     def write_escape(_sequence)
       @log << [:escape, RatatuiRuby.terminal_active?]
     end
