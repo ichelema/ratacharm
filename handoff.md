@@ -32,7 +32,4 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Decisioni che servono all'utente
 
-- La ricetta per verificare le immagini Kitty senza display (byte dell'app catturati su PTY con
-  `bundle exec`, poi dati allo `Screen` di Kitty con `kitty +runpy`) non è salvata nella skill
-  `verify`: i file sono in `~/.claude/tmp/verify.Yy3xln` (`capture.rb`, `kitty_replay.py`,
-  `app.rb`). Chiedi se aggiungerla a `.claude/skills/verify/` prima che la cartella sparisca.
+Nessuna.

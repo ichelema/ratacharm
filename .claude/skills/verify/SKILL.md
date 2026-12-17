@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Recipe to verify ratacharm by hand, end to end, on a real terminal without a display. rcvt (in this folder) runs a Charming app on a pty with libghostty-vt 1.x (Ghostty's VT core) as the terminal, drives it like a user with keys, mouse, paste, resize, signals and hangup, and prints the screen, the cursor, the terminal modes, the tty state and the style of single cells. Use it in /trinity:workflow:2_work-verify, or to watch a component, a key binding, a theme, the runtime or the terminal lifecycle live, with the old lib against the new one.
+description: Recipe to verify ratacharm by hand, end to end, on a real terminal without a display. rcvt (in this folder) runs a Charming app on a pty with libghostty-vt 1.x (Ghostty's VT core) as the terminal, drives it like a user with keys, mouse, paste, resize, signals and hangup, and prints the screen, the cursor, the terminal modes, the tty state and the style of single cells; for Kitty graphics, kitty_capture.rb and kitty_replay.py feed the app's PTY bytes to kitty's own parser, headless. Use it in /trinity:workflow:2_work-verify, or to watch a component, a key binding, a theme, the runtime or the terminal lifecycle live, with the old lib against the new one.
 ---
 
 # Verifying ratacharm on a real terminal
@@ -142,6 +142,42 @@ cell (5, 2), clicks, lets the app redraw and quits with q. The pair verified ICH
 | new, `0 5e306` | Empty canvas with `bg=#2e3440`, the click is ignored (`log: no click`), exit 0, terminal restored. |
 | old, `0 5e306` | `wait failed: log: no click` on an empty screen, then `timeout after 20 s (SIGKILL)`: the final snapshot keeps `screen=alternate`, the mouse modes and `tty=raw`. |
 
+## Kitty graphics without a display
+
+rcvt shows no images. For a change that touches Kitty graphics (image transmissions,
+placeholder cells, out-of-band escapes) capture the bytes the app writes on a PTY and feed them
+to kitty's own parser and graphics manager, headless, through `kitty +runpy` (kitty must be
+installed; verified with 0.51.1). It is kitty's code, not its GPU: no window is drawn.
+
+- `kitty_image_app.rb`: a gradient in a 20x10-cell image under `n=<count>`. `MODE=embed`
+  (default) hosts Charming's `Image` in an `Embed`, so the transmission is registered while the
+  view draws; `MODE=native` uses `Components::Image` with `register_transmit` in the dispatch.
+  space redraws, q quits.
+- `kitty_capture.rb <worktree> <lib> <out> [MODE] [NO_COLOR]`: runs the app with
+  `bundle exec` on a PTY with `TERM=xterm-kitty` and saves one `.bin` per step (first frame,
+  three redraws, resize, SIGTSTP, SIGCONT, a redraw, quit), printing transmissions, placements,
+  placeholder cells and truecolour foregrounds per step.
+- `kitty_replay.py`: feeds each `.bin` to kitty's `Screen` in 1 KB pieces, painting after each
+  piece, and prints `image_rows_drawn`, the image rows kitty resolves.
+
+```sh
+O=$(mktemp -d "$HOME/.claude/tmp/verify.XXXXXX")
+ruby .claude/skills/verify/kitty_capture.rb "$PWD" "$PWD/lib" "$O/out"
+KITTY_REPLAY_DIR="$O/out" kitty +runpy \
+  "import runpy; runpy.run_path('$PWD/.claude/skills/verify/kitty_replay.py', run_name='__main__')"
+```
+
+| Lib | Observed (ICH-372) |
+|---|---|
+| new | `1-first-frame transmits=1`, no transmission in the later steps; kitty resolves 10 of 10 rows after the first frame, the resize and SIGCONT. |
+| old | `transmits=0` in every step, `image_rows_drawn=0`. |
+| new, `NO_COLOR=1` | `transmits=1` but `truecolor_fg=0`: the placeholders lose the image id and kitty resolves 0 rows (Known limits, ICH-768). |
+
+- Without `bundle exec`, ruby loads charming from RubyGems instead of the Gemfile's fork: the
+  capture script always goes through Bundler.
+- A real window is still the final check: give the user
+  `kitty --directory <wt-path> --hold env -u NO_COLOR bundle exec ruby -Ilib .claude/skills/verify/kitty_image_app.rb`.
+
 ## Traps
 
 - Wait for a text that appears only after the action (`log: no click`, then `log: clicked`), not
@@ -161,7 +197,7 @@ cell (5, 2), clicks, lets the app redraw and quits with q. The pair verified ICH
 - Without a mouse mode on, mouse actions send nothing, as on a real terminal. `paste` without mode
   2004 turns `\n` into `\r`.
 - The snapshot is text only: it shows no cell width (use `cell` on wide glyphs) and no images
-  (Kitty graphics).
+  (Kitty graphics: see «Kitty graphics without a display»).
 - A test command that reads the pty from a shell must `exec` the reader: a child left in a
   background process group stops on SIGTTIN and reads nothing.
 
