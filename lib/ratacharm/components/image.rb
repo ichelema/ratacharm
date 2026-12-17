@@ -9,8 +9,9 @@ module Ratacharm
     # rebuilt as ratatui text + exact truecolour style (Charming's ANSI
     # placeholder string would not survive ratatui's cell pipeline).
     #
-    # The controller MUST call `register_transmit` inside the dispatch (e.g.
-    # at the top of `show`) — Charming collects escapes only there.
+    # The controller should call `register_transmit` inside the dispatch (e.g.
+    # at the top of `show`): the image data goes out ahead of the frame; called
+    # while a view draws, it goes out right after the frame.
     # Terminals without graphics support (per Source#supports_graphics?), and
     # NO_COLOR sessions, get the `fallback:` text. Phase 1 upstream: Kitty and Ghostty.
     class Image < Component
@@ -27,7 +28,8 @@ module Ratacharm
 
       attr_reader :source, :rows, :cols
 
-      # One-time out-of-band transmission; call during a dispatch.
+      # One-time out-of-band transmission: ahead of the frame in a dispatch,
+      # right after it in a draw.
       def register_transmit
         return unless graphics? && !source.transmitted?
 

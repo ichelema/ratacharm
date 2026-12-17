@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Compensations for charming bugs (and two for how Ratacharm draws),
+  # Compensations for charming bugs (and three for how Ratacharm draws),
   # applied on require. Each bug fix must stay a no-op where charming already
   # carries it (the Windows checkout on PR #26's branch).
   module Patches
@@ -101,6 +101,24 @@ module Ratacharm
     end
 
     Charming::Runtime.prepend(ErrorModeResize)
+
+    # Not a charming bug: Charming collects out-of-band escapes only while an
+    # action runs, and Ratacharm views draw later, in Runtime#render. A Charming
+    # Image inside an Embed registered its transmission into nothing and marked
+    # it sent, so the image never showed. The draw's escapes now go out right
+    # after the frame (Kitty resolves placeholder cells drawn before their
+    # image). Inside DeferredSuspend, so they reach the terminal before a
+    # deferred suspend; outside SafeRender, so a draw error keeps them.
+    module DrawEscapes
+      private
+
+      def render(response)
+        escapes = Charming::Escape.collecting { super }
+        escapes.each { |sequence| @backend.write_escape(sequence) } if @backend.respond_to?(:write_escape)
+      end
+    end
+
+    Charming::Runtime.prepend(DrawEscapes)
 
     # Not a charming bug: RatatuiRuby lends its terminal out while a frame draws,
     # so a SIGTSTP trapped inside a view's draw restored nothing and STOP left the

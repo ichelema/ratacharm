@@ -41,7 +41,7 @@ module ImageDemo
     key "q", :quit
 
     def show
-      image.register_transmit # inside the dispatch: Charming collects escapes only here
+      image.register_transmit # inside the dispatch: the image data goes out ahead of the frame
       draw ShowView.new(image: image, protocol: terminal.protocol)
     end
 
