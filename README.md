@@ -399,7 +399,9 @@ bold).
   state (see `examples/audio`).
 - `Components::Image` shows a `Charming::Image::Source` with the Kitty graphics
   protocol (Kitty, Ghostty), and fallback text elsewhere or with `NO_COLOR`. Call
-  `image.register_transmit` inside the action (see `examples/image`).
+  `image.register_transmit` inside the action (see `examples/image`): the image
+  data goes out ahead of the frame, and right after the frame when called in a
+  draw.
 
 ## Components
 
@@ -589,6 +591,10 @@ Charming already has the fix:
 - a SIGTSTP that arrives while a frame draws suspends the app as soon as the
   frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell
   stayed in raw mode on the alternate screen and `fg` showed a blank screen);
+- out-of-band escapes registered while a view draws (a Charming `Image` inside
+  an `Embed`) reach the terminal right after the frame (Charming collects them
+  only while an action runs, so the image data never arrived and the image
+  never showed);
 - `key "+"` and `key "ctrl++"` bind the plus key (Charming's key name parser
   raised `NoMethodError` while the controller class loaded), and
   `key_event("+")` works in tests.
@@ -613,6 +619,9 @@ Charming already has the fix:
   field, under the chrome.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
+- A Charming `Image` inside an `Embed` shows empty cells with `NO_COLOR` set:
+  crossterm drops the colour that carries the image id. `Components::Image`
+  shows its fallback text instead.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns
   the terminal input), so `Charming::UI::AdaptiveColor` follows `COLORFGBG` and
   otherwise assumes a dark background. Set
