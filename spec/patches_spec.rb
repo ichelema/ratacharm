@@ -50,6 +50,75 @@ module PatchesSpec
   class Application < Charming::Application
     routes { root "pad#show" }
   end
+
+  # Records out-of-band escapes and painted frames in one list, without writing
+  # to stdout.
+  class LogBackend < Ratacharm::Backend
+    def initialize(log)
+      super()
+      @log = log
+    end
+
+    def write_escape(sequence)
+      @log << [:escape, sequence.payload]
+    end
+  end
+
+  class LogRenderer < Ratacharm::Renderer
+    def initialize(log)
+      super()
+      @log = log
+    end
+
+    def render(body)
+      super
+      @log << :frame
+    end
+  end
+
+  class SuspendLogBackend < Ratacharm::Backend
+    def initialize(log)
+      super()
+      @log = log
+    end
+
+    def write_escape(_sequence)
+      @log << [:escape, RatatuiRuby.terminal_active?]
+    end
+  end
+
+  class NoEscapeBackend < Ratacharm::Backend
+    undef_method :write_escape
+  end
+
+  # A draw that raises the first time, after the embedded Charming Image
+  # registered its transmit.
+  module DrawFailure
+    class ShowView < Ratacharm::View
+      def draw(frame, area)
+        image.draw(frame, area)
+        raise "kaboom-draw" if attempt == 1
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      slot(:image) do
+        source = Charming::Image::Source.new(data: "fake-png-bytes", terminal: Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}))
+        Ratacharm::Components::Embed.new(Charming::Components::Image.new(source: source, rows: 1, cols: 1))
+      end
+
+      def show
+        @attempts = @attempts.to_i + 1
+        draw(ShowView.new(image: image, attempt: @attempts))
+      end
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Patches do
@@ -103,6 +172,97 @@ RSpec.describe Ratacharm::Patches do
         RatatuiRuby.init_test_terminal(10, 2) # SIGCONT's resume
         runtime.send(:render, Charming::Response.render("next"))
         expect(log).to eq([:draw, :drawn, "STOP"])
+      end
+    end
+  end
+
+  describe "DrawEscapes" do
+    it "writes the escapes registered while a view draws right after the frame, after the dispatch's" do
+      log = []
+      headless(10, 2) do
+        runtime = Charming::Runtime.new(
+          Charming::Application.new,
+          backend: PatchesSpec::LogBackend.new(log),
+          renderer: PatchesSpec::LogRenderer.new(log)
+        )
+        view = lambda do |_frame|
+          Charming::Escape.register(Charming::Escape.title("t"))
+          Charming::Escape.register(Charming::Escape.bell)
+        end
+        response = Charming::Response.render(view).with(escapes: [Charming::Escape.clipboard("x")])
+        runtime.send(:render, response)
+      end
+
+      expect(log).to eq([
+        [:escape, Charming::Escape.clipboard("x").payload],
+        :frame,
+        [:escape, Charming::Escape.title("t").payload],
+        [:escape, Charming::Escape.bell.payload]
+      ])
+    end
+
+    it "writes an escape registered before a draw raises, with the error screen" do
+      log = []
+      headless(60, 16) do
+        runtime = Charming::Runtime.new(
+          Charming::Application.new,
+          backend: PatchesSpec::LogBackend.new(log),
+          renderer: PatchesSpec::LogRenderer.new(log)
+        )
+        view = lambda do |_frame|
+          Charming::Escape.register(Charming::Escape.bell)
+          raise "kaboom-draw"
+        end
+        runtime.send(:render, Charming::Response.render(view))
+
+        expect(RatatuiRuby.get_buffer_content).to include("kaboom-draw")
+      end
+
+      expect(log.count([:escape, Charming::Escape.bell.payload])).to eq(1)
+    end
+
+    it "does not resend the image transmit of a draw that raised, after a key dismisses the error screen" do
+      frames = run_app(PatchesSpec::DrawFailure::Application.new, keystroke("x"), width: 60, height: 16)
+
+      expect(frames.escapes.length).to eq(1)
+      expect(frames.escapes.first.payload).to start_with("\e_Ga=t").and include("a=p,U=1")
+    end
+
+    it "suspends after writing the escapes the draw registered" do
+      log = []
+      allow(Process).to receive(:kill) { |signal, _pid| log << signal }
+
+      headless(10, 2) do
+        runtime = Charming::Runtime.new(
+          Charming::Application.new,
+          backend: PatchesSpec::SuspendLogBackend.new(log),
+          renderer: Ratacharm::Renderer.new
+        )
+        view = lambda do |_frame|
+          log << :draw
+          Charming::Escape.register(Charming::Escape.bell)
+          runtime.send(:suspend) # what the TSTP trap runs
+        end
+        runtime.send(:render, Charming::Response.render(view))
+
+        expect(log).to eq([:draw, [:escape, true], "STOP"])
+      end
+    end
+
+    it "draws the frame when the backend cannot write escapes" do
+      headless(10, 2) do
+        runtime = Charming::Runtime.new(
+          Charming::Application.new,
+          backend: PatchesSpec::NoEscapeBackend.new,
+          renderer: Ratacharm::Renderer.new
+        )
+        view = lambda do |frame|
+          Charming::Escape.register(Charming::Escape.bell)
+          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "drawn"), frame.area)
+        end
+
+        expect { runtime.send(:render, Charming::Response.render(view)) }.not_to raise_error
+        expect(RatatuiRuby.get_buffer_content).to include("drawn")
       end
     end
   end
