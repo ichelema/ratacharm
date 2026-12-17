@@ -61,6 +61,33 @@ module EmbedSpec
       routes { root "home#show" }
     end
   end
+
+  # Charming's Image embedded in a Ratacharm view: its transmit is registered
+  # while the Embed draws, not during the dispatch.
+  module Image
+    class ShowView < Ratacharm::View
+      def draw(frame, area) = image.draw(frame, area)
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "r", :reload
+
+      slot(:image) do
+        source = Charming::Image::Source.new(data: "fake-png-bytes", terminal: Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}))
+        Ratacharm::Components::Embed.new(Charming::Components::Image.new(source: source, rows: 2, cols: 2))
+      end
+
+      def show = draw(ShowView.new(image: image))
+
+      def reload = show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Components::Embed do
@@ -235,6 +262,14 @@ RSpec.describe Ratacharm::Components::Embed do
       frames = run_app(EmbedSpec::Spin::Application.new, quit: false, width: 10, height: 1)
 
       expect(frames.map(&:strip)).to eq(["- load", "\\ load", "| load", "/ load"])
+    end
+
+    it "sends an embedded Charming Image's transmit once, when the Embed draws it" do
+      frames = run_app(EmbedSpec::Image::Application.new, keystroke("r"), keystroke("r"), width: 10, height: 3)
+
+      transmits = frames.escapes.map(&:payload)
+      expect(transmits.length).to eq(1)
+      expect(transmits.first).to start_with("\e_Ga=t").and include("a=p,U=1")
     end
   end
 end

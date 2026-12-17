@@ -539,7 +539,7 @@ module GalleryDemo
     slot(:readme) { Components::Markdown.new(content: README) }
 
     def show
-      image.register_transmit # inside the dispatch: Charming collects escapes only here
+      image.register_transmit # inside the dispatch: the image data goes out ahead of the frame
       page(MediaView, mascot: mascot, logo: logo, image: image, audio: audio, wrapped: wrapped, readme: readme)
     end
 
