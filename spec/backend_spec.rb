@@ -567,6 +567,17 @@ RSpec.describe Ratacharm::Backend do
         expect { backend.leave_alt_screen }.to raise_failure
       end
 
+      it "ends a session a later SIGCONT started before it raises the failed resume's error" do
+        backend = on_tty(described_class.new, @slave)
+        fail_init
+        expect { backend.resume }.to raise_failure
+        allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+        backend.resume
+
+        expect { backend.leave_alt_screen }.to raise_failure
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
       # crossterm puts CONIN$ in raw mode on Windows, whatever fd 0 is: with stdin
       # redirected there is no tty to save, but the console still needs its mode.
       it "puts back the console's own mode on Windows, where stdin may be no tty" do
