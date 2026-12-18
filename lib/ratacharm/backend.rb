@@ -35,6 +35,7 @@ module Ratacharm
     def disable_mouse_tracking = nil
 
     def read_event(timeout: nil)
+      raise @resume_error if @resume_error
       return size_event if @resized
 
       event, @peeked = @peeked, nil
@@ -44,6 +45,7 @@ module Ratacharm
     # Charming's EventLoop drains a held key's auto-repeat while this is true
     # (coalesce_input). The peeked event is what the next read_event returns.
     def input_pending?
+      raise @resume_error if @resume_error
       return true if @resized
 
       @peeked ||= translate(poll(0.0))
@@ -54,7 +56,16 @@ module Ratacharm
     def suspend = leave_alt_screen
 
     # Runtime#resume (SIGCONT) calls this, then notify_resize for the repaint.
-    def resume = enter_alt_screen
+    # A failure raises in the trap, inside whatever the main thread runs: when
+    # Runtime#process rescues it, the app would go on with no terminal, so every
+    # later read raises it again, and so does leave_alt_screen, where every
+    # runtime ends: an app that rescues it and quits still fails with it.
+    def resume
+      enter_alt_screen
+    rescue => error
+      @resume_error = error
+      raise
+    end
 
     # The next read_event reports the current size, so the runtime repaints.
     def notify_resize
@@ -65,12 +76,24 @@ module Ratacharm
       Size.from(RatatuiRuby.get_terminal_size)
     end
 
+    # init_terminal marks the session active and turns raw mode on before its
+    # first write. When a write fails (stdout on /dev/full, a closed pipe), raw
+    # mode stays on and restore_terminal finds no terminal to undo: the tty gets
+    # back its own mode here, and the session ends.
     def enter_alt_screen
-      RatatuiRuby.init_terminal unless RatatuiRuby.terminal_active?
+      return if RatatuiRuby.terminal_active?
+
+      mode = console_mode
+      RatatuiRuby.init_terminal
+    rescue => error
+      quietly { console.console_mode = mode if mode }
+      quietly { RatatuiRuby.restore_terminal }
+      raise error
     end
 
     def leave_alt_screen
       RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+      raise @resume_error if @resume_error
     end
 
     # Out-of-band escape (Kitty image transmit, clipboard, notification):
@@ -167,6 +190,23 @@ module Ratacharm
       @tty = IO.for_fd(0, autoclose: false).then { |stdin| stdin.tty? ? stdin : File.open("/dev/tty") }
     rescue Errno::ENXIO
       @tty = nil
+    end
+
+    # What crossterm puts in raw mode: the tty on POSIX, CONIN$ on Windows
+    # whatever fd 0 is (IO.console reads CONIN$ there); nil without one.
+    def console = Gem.win_platform? ? IO.console : tty
+
+    def console_mode
+      console&.console_mode
+    rescue SystemCallError # no /dev/tty (EACCES in a sandbox)
+      nil
+    end
+
+    # A failed cleanup must not hide the error that started it.
+    def quietly
+      yield
+    rescue
+      nil
     end
 
     def translate(event)

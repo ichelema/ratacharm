@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require_relative "support/tty_modes"
 
 RSpec.describe Ratacharm::Backend do
   # The tty read_event waits on: a pipe holding a byte, so every read polls the
@@ -419,6 +420,190 @@ RSpec.describe Ratacharm::Backend do
       runtime.send(:resume)
 
       expect(backend.read_event).to eq(Charming::Events::ResizeEvent.new(width: 20, height: 4))
+    end
+
+    it "touches neither the tty nor the session when the terminal already runs" do
+      RatatuiRuby.init_test_terminal(10, 2)
+      expect(backend).not_to receive(:tty)
+      expect(RatatuiRuby).not_to receive(:init_terminal)
+
+      backend.enter_alt_screen
+
+      expect(RatatuiRuby.terminal_active?).to be true
+    ensure
+      RatatuiRuby.restore_terminal
+    end
+
+    # ICH-373: init_terminal turns raw mode on and marks the session active before
+    # its first write. When the write fails (stdout on /dev/full, a closed pipe),
+    # the shell stayed raw, without echo, and restore_terminal had nothing to undo.
+    context "when init_terminal fails halfway", skip: Gem.win_platform? && "needs a POSIX PTY" do
+      include TtyModes
+
+      let(:failure) { RatatuiRuby::Error::Terminal.new("No space left on device (os error 28)") }
+
+      before do
+        require "pty"
+        @master, @slave = PTY.open
+      end
+
+      after do
+        [@master, @slave].each { it.close unless it.closed? }
+        RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+      end
+
+      # Like RatatuiRuby's: the session active, raw mode on, then the write fails.
+      def fail_init(error = failure)
+        allow(RatatuiRuby).to receive(:init_terminal) do
+          RatatuiRuby.init_test_terminal(10, 2)
+          @slave.raw!
+          raise error
+        end
+      end
+
+      def raise_failure = raise_error { expect(it).to be(failure) }
+
+      it "puts back the tty's own mode, ends the session, and raises init_terminal's error" do
+        @slave.echo = false # the shell's own mode, not a default one
+        modes = tty_modes(@slave)
+        fail_init
+
+        expect { on_tty(described_class.new, @slave).enter_alt_screen }.to raise_failure
+        expect(tty_modes(@slave)).to eq(modes)
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
+      it "leaves raw mode and the session on when init_terminal succeeds" do
+        allow(RatatuiRuby).to receive(:init_terminal) do
+          RatatuiRuby.init_test_terminal(10, 2)
+          @slave.raw!
+        end
+
+        on_tty(described_class.new, @slave).enter_alt_screen
+
+        expect(tty_modes(@slave)).to eq(%w[-echo -icanon -isig])
+        expect(RatatuiRuby.terminal_active?).to be true
+      end
+
+      it "raises init_terminal's error when the mode cannot go back" do
+        fail_init
+        allow(@slave).to receive(:console_mode=).and_raise(Errno::EIO)
+
+        expect { on_tty(described_class.new, @slave).enter_alt_screen }.to raise_failure
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
+      it "raises init_terminal's error, with the mode back, when ending the session fails" do
+        modes = tty_modes(@slave)
+        fail_init
+        allow(RatatuiRuby).to receive(:restore_terminal).and_wrap_original do |restore|
+          restore.call
+          raise IOError, "closed stream"
+        end
+
+        expect { on_tty(described_class.new, @slave).enter_alt_screen }.to raise_failure
+        expect(tty_modes(@slave)).to eq(modes)
+      end
+
+      # With stdin no tty crossterm opens /dev/tty itself, which a sandbox may
+      # lack (ENOENT) or forbid (EACCES): no mode is saved, init_terminal still runs.
+      [nil, Errno::ENOENT, Errno::EACCES].each do |tty|
+        it "starts the terminal, or ends the session and raises its error, with #{tty.inspect} for a tty" do
+          backend = described_class.new
+          tty ? allow(backend).to(receive(:tty).and_raise(tty)) : allow(backend).to(receive(:tty).and_return(nil))
+          allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+          backend.enter_alt_screen
+          expect(RatatuiRuby.terminal_active?).to be true
+          RatatuiRuby.restore_terminal
+          fail_init
+
+          expect { backend.enter_alt_screen }.to raise_failure
+          expect(RatatuiRuby.terminal_active?).to be false
+        end
+      end
+
+      # SIGCONT's trap raises inside whatever the main thread runs. Runtime#process
+      # rescues an error from an action and renders the ErrorScreen, which draws
+      # nothing without a terminal: the app went on, cooked, and quit with 0. Every
+      # read after a failed resume raises the error, outside Charming's rescues.
+      it "fails SIGCONT's resume the same way, and every later read raises the error" do
+        backend = on_tty(described_class.new, @slave)
+        allow(backend).to receive(:size).and_return([20, 4])
+        runtime = Charming::Runtime.new(Charming::Application.new, backend: backend, renderer: Ratacharm::Renderer.new)
+        allow(Process).to receive(:kill)
+        modes = tty_modes(@slave)
+        fail_init
+
+        runtime.send(:suspend)
+        expect { runtime.send(:resume) }.to raise_failure
+        expect(tty_modes(@slave)).to eq(modes)
+        expect(RatatuiRuby.terminal_active?).to be false
+        expect { backend.input_pending? }.to raise_failure
+        expect { backend.read_event }.to raise_failure
+      end
+
+      # A read can answer without polling crossterm: a resize from an earlier
+      # resume, not read yet, or a key input_pending? peeked.
+      {resize: :notify_resize, key: :input_pending?}.each do |pending, setup|
+        it "raises a failed resume's error before a pending #{pending}" do
+          backend = on_tty(described_class.new, @slave)
+          allow(RatatuiRuby).to receive(:poll_event).and_return(RatatuiRuby::Event::Key.new(code: "j", modifiers: []))
+          backend.public_send(setup)
+          fail_init
+
+          expect { backend.resume }.to raise_failure
+          expect { backend.input_pending? }.to raise_failure
+          expect { backend.read_event }.to raise_failure
+        end
+      end
+
+      # Every runtime ends in leave_alt_screen (Runtime#restore_terminal): an app
+      # that rescues the error and quits before another read still fails with it.
+      it "raises a failed resume's error when the runtime ends without another read" do
+        backend = on_tty(described_class.new, @slave)
+        fail_init
+
+        expect { backend.resume }.to raise_failure
+        expect { backend.leave_alt_screen }.to raise_failure
+      end
+
+      it "ends a session a later SIGCONT started before it raises the failed resume's error" do
+        backend = on_tty(described_class.new, @slave)
+        fail_init
+        expect { backend.resume }.to raise_failure
+        allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+        backend.resume
+
+        expect { backend.leave_alt_screen }.to raise_failure
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
+      # crossterm puts CONIN$ in raw mode on Windows, whatever fd 0 is: with stdin
+      # redirected there is no tty to save, but the console still needs its mode.
+      it "puts back the console's own mode on Windows, where stdin may be no tty" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(@slave)
+        backend = described_class.new
+        allow(backend).to receive(:tty).and_raise(Errno::ENOENT)
+        @slave.echo = false
+        modes = tty_modes(@slave)
+        fail_init
+
+        expect { backend.enter_alt_screen }.to raise_failure
+        expect(tty_modes(@slave)).to eq(modes)
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
+      it "starts the terminal on Windows with no console, and raises its error" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(nil)
+        backend = described_class.new
+        expect(backend).not_to receive(:tty)
+        fail_init
+
+        expect { backend.enter_alt_screen }.to raise_failure
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
     end
 
     it "writes out-of-band escapes raw to stdout" do
