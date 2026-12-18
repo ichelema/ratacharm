@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require_relative "support/tty_modes"
 
 module RatacharmSpec
   class HomeController < Charming::Controller
@@ -45,6 +46,32 @@ RSpec.describe Ratacharm do
 
     expect { described_class.run(RatacharmSpec::Application.new) }.to raise_error("boom")
     expect(RatatuiRuby.terminal_active?).to be false
+  end
+
+  # ICH-373: init_terminal turns raw mode on before its first write, and a failed
+  # write (stdout on /dev/full, a closed pipe) left the shell raw, without echo.
+  it "gives the shell back its tty mode when the terminal cannot start", skip: Gem.win_platform? && "needs a POSIX PTY" do
+    require "pty"
+    extend TtyModes
+
+    master, slave = PTY.open
+    modes = tty_modes(slave)
+    allow(Ratacharm::Backend).to receive(:new).and_wrap_original do |new|
+      new.call.tap { allow(it).to receive(:tty).and_return(slave) }
+    end
+    failure = RatatuiRuby::Error::Terminal.new("Broken pipe (os error 32)")
+    allow(RatatuiRuby).to receive(:init_terminal) do
+      RatatuiRuby.init_test_terminal(10, 2)
+      slave.raw!
+      raise failure
+    end
+    expect(Charming::Runtime).not_to receive(:new)
+
+    expect { described_class.run(RatacharmSpec::Application.new) }.to raise_error { expect(it).to be(failure) }
+    expect(tty_modes(slave)).to eq(modes)
+    expect(RatatuiRuby.terminal_active?).to be false
+  ensure
+    [master, slave].each { it&.close }
   end
 end
 

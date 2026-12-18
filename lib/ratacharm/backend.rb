@@ -54,7 +54,15 @@ module Ratacharm
     def suspend = leave_alt_screen
 
     # Runtime#resume (SIGCONT) calls this, then notify_resize for the repaint.
-    def resume = enter_alt_screen
+    # A failure raises in the trap, inside whatever the main thread runs: when
+    # Runtime#process rescues it, the app would go on with no terminal, so every
+    # later poll raises it again.
+    def resume
+      enter_alt_screen
+    rescue => error
+      @resume_error = error
+      raise
+    end
 
     # The next read_event reports the current size, so the runtime repaints.
     def notify_resize
@@ -65,8 +73,19 @@ module Ratacharm
       Size.from(RatatuiRuby.get_terminal_size)
     end
 
+    # init_terminal marks the session active and turns raw mode on before its
+    # first write. When a write fails (stdout on /dev/full, a closed pipe), raw
+    # mode stays on and restore_terminal finds no terminal to undo: the tty gets
+    # back its own mode here, and the session ends.
     def enter_alt_screen
-      RatatuiRuby.init_terminal unless RatatuiRuby.terminal_active?
+      return if RatatuiRuby.terminal_active?
+
+      mode = console_mode
+      RatatuiRuby.init_terminal
+    rescue => error
+      quietly { tty.console_mode = mode if mode }
+      quietly { RatatuiRuby.restore_terminal }
+      raise error
     end
 
     def leave_alt_screen
@@ -99,6 +118,7 @@ module Ratacharm
     # hangup raises EOFError: Runtime#run's ensure saves the session and
     # restores the terminal.
     def poll(timeout)
+      raise @resume_error if @resume_error
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
 
       winsize_changed? unless @winsize # the size to compare with, before any key
@@ -167,6 +187,20 @@ module Ratacharm
       @tty = IO.for_fd(0, autoclose: false).then { |stdin| stdin.tty? ? stdin : File.open("/dev/tty") }
     rescue Errno::ENXIO
       @tty = nil
+    end
+
+    # The mode of the tty crossterm puts in raw mode; nil without one.
+    def console_mode
+      tty&.console_mode
+    rescue SystemCallError # no /dev/tty (ENOENT on Windows, EACCES in a sandbox)
+      nil
+    end
+
+    # A failed cleanup must not hide the error that started it.
+    def quietly
+      yield
+    rescue
+      nil
     end
 
     def translate(event)

@@ -68,8 +68,8 @@ module Ratacharm
   def self.run(application)
     # Runtime#initialize reads backend.size before setup_terminal runs, and
     # RatatuiRuby refuses size queries on an uninitialized terminal.
-    RatatuiRuby.init_terminal unless RatatuiRuby.terminal_active?
-    Charming::Runtime.new(application, backend: Backend.new, renderer: Renderer.new).run
+    backend = Backend.new.tap(&:enter_alt_screen)
+    Charming::Runtime.new(application, backend: backend, renderer: Renderer.new).run
   ensure
     RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
   end
