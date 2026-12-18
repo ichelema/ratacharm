@@ -16,7 +16,8 @@ module TerminalStartSpec
   end
 
   # Pausing on "z" sends SIGTSTP from inside the action (Runtime#process), so
-  # SIGCONT's resume runs under Charming's rescue of the action error.
+  # SIGCONT's resume runs under Charming's rescue of the action error. On "x"
+  # the action rescues that error itself and quits, with no read after it.
   PAUSE_APP = <<~RUBY
     require "ratacharm"
 
@@ -31,6 +32,7 @@ module TerminalStartSpec
         include Ratacharm::ControllerHelpers
 
         key "z", :pause
+        key "x", :pause_or_quit
 
         def show
           draw HomeView.new
@@ -39,6 +41,12 @@ module TerminalStartSpec
         def pause
           Process.kill("TSTP", Process.pid)
           show
+        end
+
+        def pause_or_quit
+          pause
+        rescue RatatuiRuby::Error::Terminal
+          quit
         end
       end
 
@@ -222,18 +230,20 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
     end
   end
 
-  it "restores the tty and exits 1 when SIGCONT resumes from inside an action" do
-    Dir.mktmpdir do |dir|
-      script = File.join(dir, "app.rb")
-      File.write(script, TerminalStartSpec::PAUSE_APP)
-      with_stdout_pipe(script, dir) do |app, reader|
-        app.wait_for(reader, "Ratacharm")
-        app.write("z")
-        expect(app.wait_stopped.stopped?).to be(true)
-        reader.close
-        Process.kill("CONT", app.pid)
+  {"z" => "Charming rescues the error", "x" => "the action rescues the error and quits"}.each do |key, outcome|
+    it "restores the tty and exits 1 when SIGCONT resumes from inside an action and #{outcome}" do
+      Dir.mktmpdir do |dir|
+        script = File.join(dir, "app.rb")
+        File.write(script, TerminalStartSpec::PAUSE_APP)
+        with_stdout_pipe(script, dir) do |app, reader|
+          app.wait_for(reader, "Ratacharm")
+          app.write(key)
+          expect(app.wait_stopped.stopped?).to be(true)
+          reader.close
+          Process.kill("CONT", app.pid)
 
-        expect_terminal_failure(app, "Broken pipe (os error 32)")
+          expect_terminal_failure(app, "Broken pipe (os error 32)")
+        end
       end
     end
   end

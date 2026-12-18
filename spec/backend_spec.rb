@@ -541,6 +541,31 @@ RSpec.describe Ratacharm::Backend do
         expect { backend.input_pending? }.to raise_failure
         expect { backend.read_event }.to raise_failure
       end
+
+      # A read can answer without polling crossterm: a resize from an earlier
+      # resume, not read yet, or a key input_pending? peeked.
+      {resize: :notify_resize, key: :input_pending?}.each do |pending, setup|
+        it "raises a failed resume's error before a pending #{pending}" do
+          backend = on_tty(described_class.new, @slave)
+          allow(RatatuiRuby).to receive(:poll_event).and_return(RatatuiRuby::Event::Key.new(code: "j", modifiers: []))
+          backend.public_send(setup)
+          fail_init
+
+          expect { backend.resume }.to raise_failure
+          expect { backend.input_pending? }.to raise_failure
+          expect { backend.read_event }.to raise_failure
+        end
+      end
+
+      # Every runtime ends in leave_alt_screen (Runtime#restore_terminal): an app
+      # that rescues the error and quits before another read still fails with it.
+      it "raises a failed resume's error when the runtime ends without another read" do
+        backend = on_tty(described_class.new, @slave)
+        fail_init
+
+        expect { backend.resume }.to raise_failure
+        expect { backend.leave_alt_screen }.to raise_failure
+      end
     end
 
     it "writes out-of-band escapes raw to stdout" do
