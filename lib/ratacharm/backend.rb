@@ -35,6 +35,7 @@ module Ratacharm
     def disable_mouse_tracking = nil
 
     def read_event(timeout: nil)
+      raise @resume_error if @resume_error
       return size_event if @resized
 
       event, @peeked = @peeked, nil
@@ -44,6 +45,7 @@ module Ratacharm
     # Charming's EventLoop drains a held key's auto-repeat while this is true
     # (coalesce_input). The peeked event is what the next read_event returns.
     def input_pending?
+      raise @resume_error if @resume_error
       return true if @resized
 
       @peeked ||= translate(poll(0.0))
@@ -56,7 +58,8 @@ module Ratacharm
     # Runtime#resume (SIGCONT) calls this, then notify_resize for the repaint.
     # A failure raises in the trap, inside whatever the main thread runs: when
     # Runtime#process rescues it, the app would go on with no terminal, so every
-    # later poll raises it again.
+    # later read raises it again, and so does leave_alt_screen, where every
+    # runtime ends: an app that rescues it and quits still fails with it.
     def resume
       enter_alt_screen
     rescue => error
@@ -90,6 +93,7 @@ module Ratacharm
 
     def leave_alt_screen
       RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+      raise @resume_error if @resume_error
     end
 
     # Out-of-band escape (Kitty image transmit, clipboard, notification):
@@ -118,7 +122,6 @@ module Ratacharm
     # hangup raises EOFError: Runtime#run's ensure saves the session and
     # restores the terminal.
     def poll(timeout)
-      raise @resume_error if @resume_error
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
 
       winsize_changed? unless @winsize # the size to compare with, before any key
