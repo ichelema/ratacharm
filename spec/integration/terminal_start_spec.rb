@@ -1,0 +1,247 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require_relative "../support/tty_modes"
+require "pty"
+require "tmpdir"
+
+module TerminalStartSpec
+  ROOT = File.expand_path("../..", __dir__)
+  # The lib directory rspec loaded, so bin/mutate's copy is what the child runs.
+  LIB = begin
+    feature = $LOADED_FEATURES.find { it.end_with?("/ratacharm.rb") }
+    raise "ratacharm.rb not loaded" unless feature
+
+    File.dirname(feature)
+  end
+
+  # Pausing on "z" sends SIGTSTP from inside the action (Runtime#process), so
+  # SIGCONT's resume runs under Charming's rescue of the action error.
+  PAUSE_APP = <<~RUBY
+    require "ratacharm"
+
+    module PauseApp
+      class HomeView < Ratacharm::View
+        def draw(frame, area)
+          frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "Ratacharm pause app"), area)
+        end
+      end
+
+      class HomeController < Charming::Controller
+        include Ratacharm::ControllerHelpers
+
+        key "z", :pause
+
+        def show
+          draw HomeView.new
+        end
+
+        def pause
+          Process.kill("TSTP", Process.pid)
+          show
+        end
+      end
+
+      class Application < Charming::Application
+        routes { root "home#show" }
+      end
+    end
+
+    Ratacharm.run(PauseApp::Application.new)
+  RUBY
+
+  # A Ruby app on its own PTY at 80x24. stdout goes to *out* (a path, :close, or
+  # a pipe's write end); stderr is saved to a file. The master is drained with
+  # nonblocking reads so writes to the tty never block the app.
+  class PtyApp
+    attr_reader :pid, :slave, :error_path
+
+    def initialize(script, dir:, out:)
+      @master, @slave = PTY.open
+      @slave.winsize = [24, 80]
+      @error_path = File.join(dir, "stderr")
+      @pid = Process.spawn(RbConfig.ruby, "-I", TerminalStartSpec::LIB, script,
+        in: @slave, out: out, err: @error_path, pgroup: true)
+    end
+
+    def write(text) = @master.write(text)
+
+    # Reads the pipe until *text* shows, or raises with what came so far.
+    def wait_for(reader, text, seconds: 10)
+      output = +""
+      deadline = now + seconds
+      until output.include?(text)
+        remaining = deadline - now
+        raise "no #{text.inspect} in stdout: #{output.inspect}" if remaining <= 0
+
+        ready, = IO.select([reader, @master], nil, nil, remaining)
+        raise "no #{text.inspect} in stdout: #{output.inspect}" unless ready
+
+        drain_master if ready.include?(@master)
+        next unless ready.include?(reader)
+
+        output << reader.read_nonblock(65_536)
+      end
+      output
+    rescue EOFError
+      raise "no #{text.inspect} in stdout: #{output.inspect}"
+    end
+
+    def wait_stopped(seconds: 10)
+      deadline = now + seconds
+      loop do
+        drain_master
+        _, status = Process.waitpid2(@pid, Process::WUNTRACED | Process::WNOHANG)
+        return status if status
+        raise "the app did not stop within #{seconds}s" if now > deadline
+
+        sleep(0.02)
+      end
+    end
+
+    def wait_exit(seconds: 15)
+      deadline = now + seconds
+      loop do
+        drain_master
+        _, status = Process.waitpid2(@pid, Process::WNOHANG)
+        return status if status
+        return nil if now > deadline
+
+        sleep(0.02)
+      end
+    rescue Errno::ECHILD
+      nil
+    end
+
+    def stderr = File.read(@error_path)
+
+    def kill
+      Process.kill(:KILL, -@pid)
+    rescue Errno::ESRCH
+      nil
+    ensure
+      reap
+      [@master, @slave].each { it.close unless it.closed? }
+    end
+
+    private
+
+    def drain_master
+      loop do
+        @master.read_nonblock(65_536)
+      rescue IO::WaitReadable
+        break
+      rescue EOFError, Errno::EIO
+        break
+      end
+    end
+
+    def reap
+      Process.waitpid(@pid)
+    rescue Errno::ECHILD
+      nil
+    end
+
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end
+
+# ICH-373: RatatuiRuby.init_terminal turns raw mode on before its first write.
+# When that write fails (stdout on /dev/full, a closed or dead pipe), the app
+# exited with RatatuiRuby::Error::Terminal leaving the shell raw, without echo,
+# icanon or isig; the same happened on SIGCONT when the stdout reader had died
+# while the app was suspended.
+RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform? && "needs a POSIX PTY" do
+  include TtyModes
+
+  let(:hello) { File.join(TerminalStartSpec::ROOT, "examples/hello/app.rb") }
+  let(:shell_modes) { %w[echo icanon isig] }
+
+  def with_app(script, dir:, out:)
+    app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: out)
+    yield app
+  ensure
+    app&.kill
+  end
+
+  def with_stdout_pipe(script, dir)
+    reader, writer = IO.pipe
+    with_app(script, dir: dir, out: writer) do |app|
+      writer.close
+      yield app, reader
+    end
+  ensure
+    reader&.close unless reader&.closed?
+    writer&.close unless writer&.closed?
+  end
+
+  def expect_terminal_failure(app, message)
+    status = app.wait_exit
+    expect(status).to be_a(Process::Status), "the app did not exit: #{app.stderr}"
+    expect(status.exitstatus).to eq(1)
+    expect(app.stderr).to include("RatatuiRuby::Error::Terminal", message)
+    expect(tty_modes(app.slave)).to eq(shell_modes)
+  end
+
+  describe "when stdout cannot be written" do
+    it "restores the tty and exits 1 with /dev/full" do
+      Dir.mktmpdir do |dir|
+        with_app(hello, dir: dir, out: "/dev/full") do |app|
+          expect_terminal_failure(app, "No space left on device (os error 28)")
+        end
+      end
+    end
+
+    it "restores the tty and exits 1 with a pipe that has no reader" do
+      reader, writer = IO.pipe
+      reader.close
+      Dir.mktmpdir do |dir|
+        with_app(hello, dir: dir, out: writer) do |app|
+          writer.close
+          expect_terminal_failure(app, "Broken pipe (os error 32)")
+        end
+      end
+    ensure
+      writer&.close unless writer&.closed?
+    end
+
+    it "restores the tty and exits 1 with stdout closed" do
+      Dir.mktmpdir do |dir|
+        with_app(hello, dir: dir, out: :close) do |app|
+          expect_terminal_failure(app, "Broken pipe (os error 32)")
+        end
+      end
+    end
+  end
+
+  it "restores the tty and exits 1 when SIGCONT resumes with the stdout reader gone" do
+    Dir.mktmpdir do |dir|
+      with_stdout_pipe(hello, dir) do |app, reader|
+        expect(app.wait_for(reader, "Ratacharm")).to include("Ratacharm")
+        Process.kill("TSTP", app.pid)
+        expect(app.wait_stopped.stopped?).to be(true)
+        expect(tty_modes(app.slave)).to eq(shell_modes)
+        reader.close
+        Process.kill("CONT", app.pid)
+
+        expect_terminal_failure(app, "Broken pipe (os error 32)")
+      end
+    end
+  end
+
+  it "restores the tty and exits 1 when SIGCONT resumes from inside an action" do
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "app.rb")
+      File.write(script, TerminalStartSpec::PAUSE_APP)
+      with_stdout_pipe(script, dir) do |app, reader|
+        expect(app.wait_for(reader, "Ratacharm")).to include("Ratacharm")
+        app.write("z")
+        expect(app.wait_stopped.stopped?).to be(true)
+        reader.close
+        Process.kill("CONT", app.pid)
+
+        expect_terminal_failure(app, "Broken pipe (os error 32)")
+      end
+    end
+  end
+end
