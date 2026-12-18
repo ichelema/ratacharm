@@ -72,17 +72,12 @@ module TerminalStartSpec
       deadline = now + seconds
       until output.include?(text)
         remaining = deadline - now
-        raise "no #{text.inspect} in stdout: #{output.inspect}" if remaining <= 0
-
-        ready, = IO.select([reader, @master], nil, nil, remaining)
-        raise "no #{text.inspect} in stdout: #{output.inspect}" unless ready
+        ready = remaining.positive? && IO.select([reader, @master], nil, nil, remaining)&.first
+        raise EOFError unless ready # out of time, like the pipe closing
 
         drain_master if ready.include?(@master)
-        next unless ready.include?(reader)
-
-        output << reader.read_nonblock(65_536)
+        output << reader.read_nonblock(65_536) if ready.include?(reader)
       end
-      output
     rescue EOFError
       raise "no #{text.inspect} in stdout: #{output.inspect}"
     end
@@ -129,9 +124,7 @@ module TerminalStartSpec
     def drain_master
       loop do
         @master.read_nonblock(65_536)
-      rescue IO::WaitReadable
-        break
-      rescue EOFError, Errno::EIO
+      rescue IO::WaitReadable, EOFError, Errno::EIO
         break
       end
     end
@@ -217,7 +210,7 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
   it "restores the tty and exits 1 when SIGCONT resumes with the stdout reader gone" do
     Dir.mktmpdir do |dir|
       with_stdout_pipe(hello, dir) do |app, reader|
-        expect(app.wait_for(reader, "Ratacharm")).to include("Ratacharm")
+        app.wait_for(reader, "Ratacharm")
         Process.kill("TSTP", app.pid)
         expect(app.wait_stopped.stopped?).to be(true)
         expect(tty_modes(app.slave)).to eq(shell_modes)
@@ -234,7 +227,7 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
       script = File.join(dir, "app.rb")
       File.write(script, TerminalStartSpec::PAUSE_APP)
       with_stdout_pipe(script, dir) do |app, reader|
-        expect(app.wait_for(reader, "Ratacharm")).to include("Ratacharm")
+        app.wait_for(reader, "Ratacharm")
         app.write("z")
         expect(app.wait_stopped.stopped?).to be(true)
         reader.close
