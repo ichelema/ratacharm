@@ -86,7 +86,7 @@ module Ratacharm
       mode = console_mode
       RatatuiRuby.init_terminal
     rescue => error
-      quietly { tty.console_mode = mode if mode }
+      quietly { console.console_mode = mode if mode }
       quietly { RatatuiRuby.restore_terminal }
       raise error
     end
@@ -192,10 +192,13 @@ module Ratacharm
       @tty = nil
     end
 
-    # The mode of the tty crossterm puts in raw mode; nil without one.
+    # What crossterm puts in raw mode: the tty on POSIX, CONIN$ on Windows
+    # whatever fd 0 is (IO.console reads CONIN$ there); nil without one.
+    def console = Gem.win_platform? ? IO.console : tty
+
     def console_mode
-      tty&.console_mode
-    rescue SystemCallError # no /dev/tty (ENOENT on Windows, EACCES in a sandbox)
+      console&.console_mode
+    rescue SystemCallError # no /dev/tty (EACCES in a sandbox)
       nil
     end
 

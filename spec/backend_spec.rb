@@ -505,8 +505,8 @@ RSpec.describe Ratacharm::Backend do
         expect(tty_modes(@slave)).to eq(modes)
       end
 
-      # crossterm opens /dev/tty itself: Windows has none (ENOENT), nor has a
-      # sandbox; without a tty no mode is saved, and init_terminal still runs.
+      # With stdin no tty crossterm opens /dev/tty itself, which a sandbox may
+      # lack (ENOENT) or forbid (EACCES): no mode is saved, init_terminal still runs.
       [nil, Errno::ENOENT, Errno::EACCES].each do |tty|
         it "starts the terminal, or ends the session and raises its error, with #{tty.inspect} for a tty" do
           backend = described_class.new
@@ -565,6 +565,33 @@ RSpec.describe Ratacharm::Backend do
 
         expect { backend.resume }.to raise_failure
         expect { backend.leave_alt_screen }.to raise_failure
+      end
+
+      # crossterm puts CONIN$ in raw mode on Windows, whatever fd 0 is: with stdin
+      # redirected there is no tty to save, but the console still needs its mode.
+      it "puts back the console's own mode on Windows, where stdin may be no tty" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(@slave)
+        backend = described_class.new
+        allow(backend).to receive(:tty).and_raise(Errno::ENOENT)
+        @slave.echo = false
+        modes = tty_modes(@slave)
+        fail_init
+
+        expect { backend.enter_alt_screen }.to raise_failure
+        expect(tty_modes(@slave)).to eq(modes)
+        expect(RatatuiRuby.terminal_active?).to be false
+      end
+
+      it "starts the terminal on Windows with no console, and raises its error" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(nil)
+        backend = described_class.new
+        expect(backend).not_to receive(:tty)
+        fail_init
+
+        expect { backend.enter_alt_screen }.to raise_failure
+        expect(RatatuiRuby.terminal_active?).to be false
       end
     end
 
