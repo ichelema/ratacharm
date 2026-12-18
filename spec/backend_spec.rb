@@ -145,8 +145,13 @@ RSpec.describe Ratacharm::Backend do
       expect(mouse("moved", button: "none")).to be_nil
 
       hover = on_tty(described_class.new.tap { |b| b.enable_mouse_tracking(motion: :all) })
-      moved = translate(RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none"), backend: hover)
-      expect(moved).to have_attributes(motion?: true, click?: false, release?: false)
+      event = RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none")
+      expect(translate(event, backend: hover)).to have_attributes(
+        motion?: true, drag?: false, click?: false, release?: false, button_name: :release
+      )
+
+      hover.enable_mouse_tracking
+      expect(translate(event, backend: hover)).to be_nil
     end
 
     it "drops the horizontal wheel (Charming would read 66/67 as a vertical scroll)" do
