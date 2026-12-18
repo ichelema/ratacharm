@@ -186,6 +186,8 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
 
   describe "when stdout cannot be written" do
     it "restores the tty and exits 1 with /dev/full" do
+      skip "needs /dev/full (Linux)" unless File.exist?("/dev/full")
+
       Dir.mktmpdir do |dir|
         with_app(hello, dir: dir, out: "/dev/full") do |app|
           expect_terminal_failure(app, "No space left on device (os error 28)")
