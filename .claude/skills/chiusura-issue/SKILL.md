@@ -17,8 +17,11 @@ fare.
 
 1. Per ogni issue della PR, nella sua riga in `memory/bug.md` scrivi lo stato `corretto`, la
    PR, il commit di merge e la correzione in breve.
-2. Controlla lo stato di ogni issue in Linear: dopo il merge deve essere Done.
-3. Fai il retain in Hindsight, con il formato di `.claude/skills/hindsight-ratacharm/SKILL.md`.
+2. Controlla lo stato di ogni issue in Linear: dopo il merge deve essere Done. Nella stessa
+   richiesta chiedi le issue aperte del progetto con la label `Improvement` o `Performance`:
+   servono al passo 3.
+3. Fai il retain in Hindsight, con il formato di `.claude/skills/hindsight-ratacharm/SKILL.md`,
+   compreso il paragrafo «Stato del lavoro».
 4. Se la classe dell'issue resta senza issue aperte, valuta la spec di contratto descritta in
    `memory/piano.md` (reflect: `.claude/skills/hindsight-ratacharm/SKILL.md`).
 5. Se la fase è chiusa, aggiorna «Avanzamento» in `memory/piano.md`.

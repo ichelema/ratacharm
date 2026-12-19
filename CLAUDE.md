@@ -226,8 +226,8 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
 `trinity:hindsight`.
 
 - Il bank è `ratacharm`: lo shim MCP lo ricava dal remote `origin`. Usa i tool
-  `mcp__hindsight__*`, non comandi shell. L'unica eccezione è la lettura completa di un periodo
-  con `curl` in GET, descritta nella skill.
+  `mcp__hindsight__*`, non comandi shell. Le eccezioni sono due: la lettura completa di un periodo
+  con `curl` in GET, descritta nella skill, e la configurazione del bank (punto «Configurazione»).
 - Recall e retain automatici sono spenti: li chiami tu. All'avvio un hook mostra solo il mental
   model «Apprendimenti ricorrenti e criticità»: è un consiglio, come il recall.
 - **Recall** (`mcp__hindsight__recall`) all'avvio di `2_work-issue`, con una query sul componente e
@@ -262,5 +262,8 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   fine di ogni task significativo fuori dalle issue; il reflect (`mcp__hindsight__reflect`) solo al
   passo 4 della chiusura. Prima di chiamarli leggi `.claude/skills/hindsight-ratacharm/SKILL.md`:
   formato di `context`, `content` e `tags`, cosa non salvare e quando il reflect serve.
+- **Configurazione**: `hindsight.config.json` non arriva da solo nel bank. Dopo ogni modifica del
+  file applicala al bank come dice «Configurazione del bank» di
+  `.claude/skills/hindsight-ratacharm/SKILL.md`.
 - La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non
   risponde, prosegui e dillo in una riga.
