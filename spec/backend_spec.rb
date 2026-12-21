@@ -178,7 +178,7 @@ RSpec.describe Ratacharm::Backend do
       start(backend)
 
       expect { backend.enable_mouse_tracking }.to output(drags_only).to_stdout
-      expect(backend).to have_received(:write_escape).with(have_attributes(payload: drags_only)).once
+      expect(backend).to have_received(:write_escape).with(drags_only).once
     end
 
     it "turns them off again after SIGCONT's init_terminal, not on a SIGCONT that finds the terminal running" do
