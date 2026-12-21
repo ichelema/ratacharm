@@ -186,9 +186,11 @@ RSpec.describe Ratacharm::Backend do
       expect { backend.enable_mouse_tracking(motion: :drag) }.to output(drags_only).to_stdout
       backend.suspend
 
-      expect { backend.resume }.to output(drags_only).to_stdout
+      expect { backend.resume }.not_to output.to_stdout # it runs in a trap: the next read writes
+      expect { translate(RatatuiRuby::Event::None.new) }.to output(drags_only).to_stdout
       allow(RatatuiRuby).to receive(:terminal_active?).and_return(true)
-      expect { backend.resume }.not_to output.to_stdout
+      backend.resume
+      expect { translate(RatatuiRuby::Event::None.new) }.not_to output.to_stdout
     end
 
     it "leaves the terminal alone with mouse_motion :all" do
@@ -198,6 +200,7 @@ RSpec.describe Ratacharm::Backend do
         backend.enable_mouse_tracking(motion: :all)
         backend.suspend
         backend.resume
+        translate(RatatuiRuby::Event::None.new)
       end.not_to output.to_stdout
     end
 
@@ -511,9 +514,11 @@ RSpec.describe Ratacharm::Backend do
 
       runtime.send(:suspend)
       expect(Process).to have_received(:kill).with("STOP", Process.pid)
-      expect { runtime.send(:resume) }.to output("\e[?1003l\e[?1002h").to_stdout
+      runtime.send(:resume)
 
-      expect(backend.read_event).to eq(Charming::Events::ResizeEvent.new(width: 20, height: 4))
+      resized = nil
+      expect { resized = backend.read_event }.to output("\e[?1003l\e[?1002h").to_stdout
+      expect(resized).to eq(Charming::Events::ResizeEvent.new(width: 20, height: 4))
     end
 
     it "touches neither the tty nor the session when the terminal already runs" do

@@ -106,11 +106,12 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     e lo restituisce alla `read_event` successiva. Salta gli eventi che l'app non vede
     (hover senza `:all`, rotella orizzontale): uno solo fermava il drenaggio (ICH-375).
     `init_terminal` accende sempre `?1003h`: senza `mouse_motion :all` il Backend scrive
-    `\e[?1003l\e[?1002h` dopo ogni suo `init_terminal` (avvio e `resume`), solo su un tty
-    che crossterm legge; mai su Windows né sul terminale di test. La scrittura in `resume`
-    gira nel trap di SIGCONT: Ruby solleva `ThreadError` se il thread principale sta
-    scrivendo su `$stdout`. Non succede perché ogni `write_escape` passa da
-    `Runtime#render`, e `Patches::DeferredSuspend` rimanda la sospensione alla sua fine.
+    `\e[?1003l\e[?1002h` dopo ogni suo `init_terminal`, solo su un tty che crossterm legge:
+    mai su Windows né in `run_app`. All'avvio scrive in `enable_mouse_tracking`, dopo
+    SIGCONT nella prima `read_event`, non in `resume`: `resume` gira nel trap, sul thread
+    principale, e con stdout su un tty Ruby solleva `ThreadError` se quel thread sta già
+    scrivendo su `$stdout`. `Patches::DeferredSuspend` copre solo le scritture dentro
+    `Runtime#render`, non quelle di un'azione dell'app.
 20. **ctrl+z e sospensione.** Il raw mode di Charming (`IO#raw` senza `intr: true`) e quello
     di crossterm spengono ISIG: ctrl+z arriva come tasto (`key: :z, ctrl: true`) e non
     sospende. La sospensione parte solo da un SIGTSTP esterno (`kill -TSTP <pid>`).
