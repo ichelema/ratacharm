@@ -20,16 +20,21 @@ module Ratacharm
     FIONREAD = RUBY_PLATFORM.match?(/darwin|bsd/) ? 0x4004667F : 0x541B
     # ioctl that reads the tty's whole winsize, pixel size included: macOS/BSD, else Linux.
     TIOCGWINSZ = RUBY_PLATFORM.match?(/darwin|bsd/) ? 0x40087468 : 0x5413
+    # Button-event tracking without any-event tracking: moves are reported only
+    # while a button is held. ?1003l alone would stop clicks too: terminals keep
+    # one mouse tracking mode, which ?1003l turns off.
+    BUTTON_EVENT_TRACKING = Charming::Escape::Sequence.new(payload: "\e[?1003l\e[?1002h")
 
     def initialize
       @mouse_motion = :drag
     end
 
-    # Runtime#setup_terminal hands over the app's mouse_motion. crossterm's mouse
-    # capture always reports hover moves; without the :all opt-in they are dropped,
-    # like Charming's TTY, which never enables hover tracking then.
+    # Runtime#setup_terminal hands over the app's mouse_motion, right after
+    # enter_alt_screen. Without the :all opt-in hover moves are dropped, and the
+    # terminal stops sending them, like Charming's TTY, which never enables them.
     def enable_mouse_tracking(motion: :drag)
       @mouse_motion = motion
+      track_buttons_only
     end
 
     def disable_mouse_tracking = nil
@@ -44,12 +49,19 @@ module Ratacharm
 
     # Charming's EventLoop drains a held key's auto-repeat while this is true
     # (coalesce_input). The peeked event is what the next read_event returns.
+    # Events the app never sees (a hover without :all, the sideways wheel) are
+    # skipped: one of them ended the drain.
     def input_pending?
       raise @resume_error if @resume_error
       return true if @resized
 
-      @peeked ||= translate(poll(0.0))
-      !@peeked.nil?
+      until @peeked
+        event = poll(0.0)
+        return false if event.none?
+
+        @peeked = translate(event)
+      end
+      true
     end
 
     # Runtime#suspend (SIGTSTP) calls this before stopping the process.
@@ -62,6 +74,7 @@ module Ratacharm
     # runtime ends: an app that rescues it and quits still fails with it.
     def resume
       enter_alt_screen
+      track_buttons_only
     rescue => error
       @resume_error = error
       raise
@@ -85,6 +98,7 @@ module Ratacharm
 
       mode = console_mode
       RatatuiRuby.init_terminal
+      @any_motion = true
     rescue => error
       quietly { console.console_mode = mode if mode }
       quietly { RatatuiRuby.restore_terminal }
@@ -200,6 +214,19 @@ module Ratacharm
       console&.console_mode
     rescue SystemCallError # no /dev/tty (EACCES in a sandbox)
       nil
+    end
+
+    # init_terminal's mouse capture (crossterm's EnableMouseCapture) turns on
+    # any-event tracking too: every move sent a report, which ended
+    # coalesce_input's drain of a held key, and the reports on the way at exit
+    # landed in the shell's input. Only after this backend's own init_terminal on
+    # a tty crossterm reads: Windows has no such modes (the console API), and
+    # RatatuiRuby's test terminal is not the terminal of whoever runs the specs.
+    def track_buttons_only
+      return unless @any_motion && @mouse_motion != :all && crossterm_tty?
+
+      @any_motion = false
+      write_escape(BUTTON_EVENT_TRACKING)
     end
 
     # A failed cleanup must not hide the error that started it.

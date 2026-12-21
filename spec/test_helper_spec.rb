@@ -227,15 +227,20 @@ RSpec.describe Ratacharm::TestHelper do
   end
 
   # Ratacharm::Backend waits on a tty crossterm holds in raw mode; a shell left
-  # raw by a killed app would hide the injected events from it.
-  it "never waits on a terminal, even one left in raw mode", skip: Gem.win_platform? && "needs a POSIX PTY" do
+  # raw by a killed app would hide the injected events from it. Nor does the
+  # test terminal get the mouse modes the Backend sets on a terminal it started.
+  it "never waits on a terminal, even one left in raw mode, nor sets its mouse modes", skip: Gem.win_platform? && "needs a POSIX PTY" do
     require "pty"
     master, slave = PTY.open
     slave.raw!
     allow(IO).to receive(:for_fd).and_call_original
     allow(IO).to receive(:for_fd).with(0, autoclose: false).and_return(slave)
+    frames = nil
 
-    expect(run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1, timeout: 2).last).to eq("marks=1   \n")
+    expect { frames = run_app(TestHelperSpec::Application.new, keystroke("x"), width: 10, height: 1, timeout: 2) }
+      .not_to output.to_stdout
+    expect(frames.last).to eq("marks=1   \n")
+    expect(frames.escapes).to be_empty
   ensure
     [master, slave].each { it&.close }
   end

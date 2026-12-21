@@ -415,6 +415,14 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
     expect(frames.last).to include("presses=jk")
   end
 
+  # ICH-375: a hover move after each repeat ended the drain: one press per repeat.
+  it "collapses the burst when hover moves come between the repeats" do
+    burst = Array.new(10) { [keystroke("j"), mouse("moved", 3, 0, :none)] }
+    frames = run_app(RuntimeSpecApps::Coalesce::Application.new, burst, keystroke("k"), width: 30, height: 1)
+
+    expect(frames.last).to include("presses=jk")
+  end
+
   it "shows Charming's welcome screen without raw escape codes when no route exists" do
     frames = run_app(RuntimeSpecApps::Welcome::Application.new, width: 80, height: 30)
 

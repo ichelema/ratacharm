@@ -74,6 +74,9 @@ module TerminalStartSpec
 
     def write(text) = @master.write(text)
 
+    # Drops *text* when the tty's input is full: the app stopped reading.
+    def write_nonblock(text) = @master.write_nonblock(text, exception: false)
+
     # Reads the pipe until *text* shows, or raises with what came so far.
     def wait_for(reader, text, seconds: 10)
       output = +""
@@ -247,6 +250,77 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
           expect_terminal_failure(app, "Broken pipe (os error 32)")
         end
       end
+    end
+  end
+end
+
+# ICH-375: init_terminal's mouse capture turns on any-event tracking (?1003h)
+# even for an app without mouse_motion :all: the terminal sent a report for
+# every move, and those on the way when the app quit landed in the shell's
+# input. The spec plays a terminal that sends a hover report every 1ms while
+# the last any-event tracking mode the app set is on. The app quits within a
+# few ms of the q, so the leftover check finds the bug most of the time, not
+# always; the mode checks find it every time.
+RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "needs a POSIX PTY" do
+  let(:hello) { File.join(TerminalStartSpec::ROOT, "examples/hello/app.rb") }
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  def any_motion?(output)
+    (output.rindex("\e[?1003h") || -1) > (output.rindex("\e[?1003l") || -1)
+  end
+
+  # What the app wrote to stdout within 1ms; empty when nothing came or it exited.
+  def read_ready(reader)
+    return "".b unless reader.wait_readable(0.001)
+
+    reader.read_nonblock(65_536)
+  rescue EOFError
+    sleep(0.001)
+    "".b
+  end
+
+  # Reads the app's stdout into *output* until the block is true, sending a
+  # hover report every 1ms while any-event tracking is on.
+  def play(app, reader, output, seconds: 10)
+    deadline = now + seconds
+    until yield
+      raise "timed out, stdout ends with #{(output.byteslice(-300, 300) || output).inspect}" if now > deadline
+
+      app.write_nonblock("\e[<35;10;5M") if any_motion?(output)
+      output << read_ready(reader)
+    end
+  end
+
+  it "keeps hover reports off at launch and after SIGCONT, and leaves none in the shell's input" do
+    Dir.mktmpdir do |dir|
+      reader, writer = IO.pipe
+      app = TerminalStartSpec::PtyApp.new(hello, dir: dir, out: writer)
+      writer.close
+      output = "".b
+
+      play(app, reader, output) { output.include?("Ratacharm") }
+      expect(any_motion?(output)).to be(false), "any-event tracking is on at the first frame"
+
+      Process.kill("TSTP", app.pid)
+      expect(app.wait_stopped.stopped?).to be(true)
+      until (chunk = read_ready(reader)).empty?
+        output << chunk
+      end
+      resumed = output.bytesize
+      Process.kill("CONT", app.pid)
+      play(app, reader, output) { output.byteslice(resumed..).include?("Ratacharm") }
+      expect(any_motion?(output)).to be(false), "any-event tracking is on after SIGCONT"
+
+      app.write("q")
+      status = nil
+      play(app, reader, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+      expect(status).to be_success, app.stderr
+      app.slave.raw! # the restored, canonical tty would hold back a report with no newline
+      expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+    ensure
+      app&.kill
+      reader&.close
     end
   end
 end

@@ -160,6 +160,64 @@ RSpec.describe Ratacharm::Backend do
     end
   end
 
+  # ICH-375: init_terminal's mouse capture turns on any-event tracking (?1003h),
+  # so with mouse_motion :drag the terminal still sent a report for every move:
+  # coalesce_input's drain of a held key stopped at the first one, and the
+  # reports on the way at exit landed in the shell's input.
+  describe "mouse modes" do
+    let(:drags_only) { "\e[?1003l\e[?1002h" }
+
+    def start(backend, active: false)
+      allow(RatatuiRuby).to receive(:terminal_active?).and_return(active)
+      allow(RatatuiRuby).to receive(:init_terminal)
+      backend.enter_alt_screen
+    end
+
+    it "turns hover reports off after its own init_terminal, keeping clicks and drags" do
+      allow(backend).to receive(:write_escape).and_call_original
+      start(backend)
+
+      expect { backend.enable_mouse_tracking }.to output(drags_only).to_stdout
+      expect(backend).to have_received(:write_escape).with(have_attributes(payload: drags_only)).once
+    end
+
+    it "turns them off again after SIGCONT's init_terminal, not on a SIGCONT that finds the terminal running" do
+      start(backend)
+      expect { backend.enable_mouse_tracking(motion: :drag) }.to output(drags_only).to_stdout
+      backend.suspend
+
+      expect { backend.resume }.to output(drags_only).to_stdout
+      allow(RatatuiRuby).to receive(:terminal_active?).and_return(true)
+      expect { backend.resume }.not_to output.to_stdout
+    end
+
+    it "leaves the terminal alone with mouse_motion :all" do
+      start(backend)
+
+      expect do
+        backend.enable_mouse_tracking(motion: :all)
+        backend.suspend
+        backend.resume
+      end.not_to output.to_stdout
+    end
+
+    # RatatuiRuby's test terminal (run_app, the specs) is not the terminal of
+    # whoever runs them; Windows reads the mouse through the console API.
+    it "writes nothing where it did not start crossterm on a tty" do
+      RatatuiRuby.init_test_terminal(10, 2)
+      expect { backend.tap(&:enter_alt_screen).enable_mouse_tracking }.not_to output.to_stdout
+      RatatuiRuby.restore_terminal
+
+      windows = on_tty(described_class.new)
+      allow(Gem).to receive(:win_platform?).and_return(true)
+      allow(IO).to receive(:console).and_return(nil)
+      start(windows)
+      expect { windows.enable_mouse_tracking }.not_to output.to_stdout
+    ensure
+      RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
+    end
+  end
+
   describe "event loop hooks (coalesce_input, resize)" do
     it "peeks one event for input_pending?, then returns it from read_event" do
       expect(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).once
@@ -172,7 +230,27 @@ RSpec.describe Ratacharm::Backend do
     it "reports no pending input on an empty queue" do
       allow(RatatuiRuby).to receive(:poll_event).and_return(RatatuiRuby::Event::None.new)
 
-      expect(backend.input_pending?).to be false
+      expect(Timeout.timeout(2) { backend.input_pending? }).to be false
+    end
+
+    # ICH-375: a hover move the app never sees ended coalesce_input's drain, so a
+    # held key acted once per repeat while the mouse moved.
+    it "skips the events the app never sees, a hover without :all or the sideways wheel" do
+      allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(
+        RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none"),
+        RatatuiRuby::Event::Mouse.new(kind: "scroll_left", x: 1, y: 2, button: "none"),
+        RatatuiRuby::Event::Key.new(code: "j", modifiers: [])
+      )
+
+      expect(backend.input_pending?).to be true
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    it "reports no pending input when only skipped events are queued" do
+      moved = RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none")
+      allow(RatatuiRuby).to receive(:poll_event).and_return(moved, moved, RatatuiRuby::Event::None.new)
+
+      expect(Timeout.timeout(2) { backend.input_pending? }).to be false
     end
 
     # Runtime#resume calls notify_resize: a stuck flag would hide every key after `fg`.
@@ -234,7 +312,7 @@ RSpec.describe Ratacharm::Backend do
 
         expect(waiting.read_event).to be_nil
         expect(waiting.read_event(timeout: 0.1)).to be_nil
-        expect(waiting.input_pending?).to be false
+        expect(Timeout.timeout(2) { waiting.input_pending? }).to be false
         expect(idle.first).to have_received(:wait_readable).with(0.05).once
         expect(idle.first).to have_received(:wait_readable).with(0.1).once
       end
@@ -270,6 +348,17 @@ RSpec.describe Ratacharm::Backend do
 
         expect { waiting.read_event }.to raise_error(EOFError)
         expect { waiting.input_pending? }.to raise_error(EOFError)
+      end
+
+      it "stops skipping the events the app never sees at a hangup" do
+        idle.last.write("x")
+        expect(RatatuiRuby).to receive(:poll_event).once do
+          idle.first.read_nonblock(1) # crossterm read the hover report, then the terminal closed
+          idle.last.close
+          RatatuiRuby::Event::Mouse.new(kind: "moved", x: 1, y: 2, button: "none")
+        end
+
+        expect { Timeout.timeout(2) { waiting.input_pending? } }.to raise_error(EOFError)
       end
 
       it "checks for a hangup after the wait, before polling crossterm" do
@@ -422,7 +511,7 @@ RSpec.describe Ratacharm::Backend do
 
       runtime.send(:suspend)
       expect(Process).to have_received(:kill).with("STOP", Process.pid)
-      runtime.send(:resume)
+      expect { runtime.send(:resume) }.to output("\e[?1003l\e[?1002h").to_stdout
 
       expect(backend.read_event).to eq(Charming::Events::ResizeEvent.new(width: 20, height: 4))
     end
