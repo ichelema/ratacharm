@@ -103,7 +103,14 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     l'ErrorScreen anche al primo frame e dopo la chiusura di un errore.
 19. **`coalesce_input true`.** L'EventLoop chiama `backend.input_pending?` dopo ogni tasto
     (senza `respond_to?`). Il Backend legge un evento in anticipo (`poll_event(timeout: 0.0)`)
-    e lo restituisce alla `read_event` successiva.
+    e lo restituisce alla `read_event` successiva. Salta gli eventi che l'app non vede
+    (hover senza `:all`, rotella orizzontale): uno solo fermava il drenaggio (ICH-375).
+    `init_terminal` accende sempre `?1003h`: senza `mouse_motion :all` il Backend scrive
+    `\e[?1003l\e[?1002h` dopo ogni suo `init_terminal` (avvio e `resume`), solo su un tty
+    che crossterm legge; mai su Windows né sul terminale di test. La scrittura in `resume`
+    gira nel trap di SIGCONT: Ruby solleva `ThreadError` se il thread principale sta
+    scrivendo su `$stdout`. Non succede perché ogni `write_escape` passa da
+    `Runtime#render`, e `Patches::DeferredSuspend` rimanda la sospensione alla sua fine.
 20. **ctrl+z e sospensione.** Il raw mode di Charming (`IO#raw` senza `intr: true`) e quello
     di crossterm spengono ISIG: ctrl+z arriva come tasto (`key: :z, ctrl: true`) e non
     sospende. La sospensione parte solo da un SIGTSTP esterno (`kill -TSTP <pid>`).
