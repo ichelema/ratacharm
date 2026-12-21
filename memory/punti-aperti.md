@@ -66,7 +66,7 @@ nel progetto Linear Ratacharm.
     [integrazione-charming.md](integrazione-charming.md)).
 16. **Possibile flake di `spec/generators_spec.rb:67`** (nomi d'app rifiutati, low). Il
     2026-12-21, su `master` (`56df0a3`), è fallita 1 volta con `COVERAGE=1`: un nome non
-    ha dato il rifiuto atteso. Poi 0 su 13 suite complete (11 con `COVERAGE=1`) e
+    ha dato il rifiuto atteso. Poi 0 su 38 suite complete (36 con `COVERAGE=1`) e
     0 su 1 da sola. Seed e nome dell'app non registrati, causa ignota. Alla prossima
     occorrenza salva il log intero: la spec suppone che `Socket`, `Json` e `Yaml` non siano
     costanti già caricate.
