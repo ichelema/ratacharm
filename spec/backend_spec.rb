@@ -167,8 +167,8 @@ RSpec.describe Ratacharm::Backend do
   describe "mouse modes" do
     let(:drags_only) { "\e[?1003l\e[?1002h" }
 
-    def start(backend, active: false)
-      allow(RatatuiRuby).to receive(:terminal_active?).and_return(active)
+    def start(backend)
+      allow(RatatuiRuby).to receive(:terminal_active?).and_return(false)
       allow(RatatuiRuby).to receive(:init_terminal)
       backend.enter_alt_screen
     end
