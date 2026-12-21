@@ -74,10 +74,9 @@ module Ratacharm
     # Runtime#process rescues it, the app would go on with no terminal, so every
     # later read raises it again, and so does leave_alt_screen, where every
     # runtime ends: an app that rescues it and quits still fails with it.
-    # The next read_event turns hover reports off: a write to $stdout in the trap
-    # raises ThreadError when the main thread is already inside one.
     def resume
       enter_alt_screen
+      track_buttons_only
     rescue => error
       @resume_error = error
       raise
@@ -230,6 +229,8 @@ module Ratacharm
 
       @any_motion = false
       write_escape(BUTTON_EVENT_TRACKING)
+    rescue ThreadError # resume's trap ran while the main thread was inside a $stdout write: the next read_event writes
+      @any_motion = true
     end
 
     # A failed cleanup must not hide the error that started it.

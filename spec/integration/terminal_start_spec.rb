@@ -18,6 +18,7 @@ module TerminalStartSpec
   # Pausing on "z" sends SIGTSTP from inside the action (Runtime#process), so
   # SIGCONT's resume runs under Charming's rescue of the action error. On "x"
   # the action rescues that error itself and quits, with no read after it.
+  # "w" quits a while after the pause, with no read after it.
   # On "p" the main thread writes to stdout outside a render, and stays inside
   # that write until the spec reads.
   PAUSE_APP = <<~RUBY
@@ -35,6 +36,7 @@ module TerminalStartSpec
 
         key "z", :pause
         key "x", :pause_or_quit
+        key "w", :pause_and_quit
         key "p", :print_dots
         key "q", :quit
 
@@ -50,6 +52,12 @@ module TerminalStartSpec
         def pause_or_quit
           pause
         rescue RatatuiRuby::Error::Terminal
+          quit
+        end
+
+        def pause_and_quit
+          Process.kill("TSTP", Process.pid)
+          sleep(0.3)
           quit
         end
 
@@ -266,8 +274,9 @@ end
 # ICH-375: init_terminal's mouse capture turns on any-event tracking (?1003h)
 # even for an app without mouse_motion :all: the terminal sent a report for
 # every move, and those on the way when the app quit landed in the shell's
-# input. The spec plays a terminal that sends a hover report every 1ms while
-# the last any-event tracking mode the app set is on. The app quits within a
+# input. The spec plays a terminal that sends a hover report every 1ms once the
+# last any-event tracking mode the app set has been on for 50ms (init_terminal
+# turns it on, and the Backend off right after). The app quits within a
 # few ms of the q, so the leftover check finds the bug most of the time, not
 # always; the mode checks find it every time.
 RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "needs a POSIX PTY" do
@@ -290,13 +299,15 @@ RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "nee
   end
 
   # Reads the app's stdout into *output* until the block is true, sending a
-  # hover report every 1ms while any-event tracking is on.
+  # hover report every 1ms once any-event tracking has been on for 50ms.
   def play(app, reader, output, seconds: 10)
     deadline = now + seconds
+    on_since = nil
     until yield
       raise "timed out, stdout ends with #{(output.byteslice(-300, 300) || output).inspect}" if now > deadline
 
-      app.write_nonblock("\e[<35;10;5M") if any_motion?(output)
+      on_since = any_motion?(output) ? (on_since || now) : nil
+      app.write_nonblock("\e[<35;10;5M") if on_since && now - on_since > 0.05
       output << read_ready(reader)
     end
   end
@@ -330,6 +341,42 @@ RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "nee
     ensure
       app&.kill
       reader&.close
+    end
+  end
+
+  {"z" => "draws a frame", "w" => "quits with no read after it"}.each do |key, outcome|
+    it "keeps hover reports off when SIGCONT resumes an action that #{outcome}" do
+      Dir.mktmpdir do |dir|
+        script = File.join(dir, "app.rb")
+        File.write(script, TerminalStartSpec::PAUSE_APP)
+        reader, writer = IO.pipe
+        app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: writer)
+        writer.close
+        output = "".b
+        play(app, reader, output) { output.include?("Ratacharm") }
+
+        app.write(key)
+        expect(app.wait_stopped.stopped?).to be(true)
+        until (chunk = read_ready(reader)).empty?
+          output << chunk
+        end
+        resumed = output.bytesize
+        Process.kill("CONT", app.pid)
+        if key == "z"
+          play(app, reader, output) { output.byteslice(resumed..).include?("Ratacharm") }
+          expect(any_motion?(output)).to be(false), "any-event tracking is on at the action's frame"
+          app.write("q")
+        end
+
+        status = nil
+        play(app, reader, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+        expect(status).to be_success, app.stderr
+        app.slave.raw!
+        expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+      ensure
+        app&.kill
+        reader&.close
+      end
     end
   end
 
