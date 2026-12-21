@@ -63,7 +63,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
      inserisce `focus_ring`: un ring esplicito toglierebbe da Tab i pane degli screen.
 9. **2026-10-25 — Issue su Linear.** L'utente ha creato il progetto Linear **Ratacharm** per
    tenere traccia delle issue: bug nuovi, limiti da riprendere e lavoro futuro vanno lì.
-   [bug.md](bug.md) resta la memoria tecnica (causa, stato, correzione) dei bug già trattati.
+   Dal 2026-12-21 (scelta dell'utente) [bug.md](bug.md) tiene solo i bug aperti e i limiti
+   accettati: un bug corretto esce dal file, e la sua storia resta in git, nella PR, in Linear e
+   in Hindsight.
 10. **2026-11-20 — `run_app` sull'ErrorScreen: la forma semplice** (scelta dell'utente,
     ICH-320). In `run_app` ogni `ctrl+c` non associato sull'ErrorScreen ferma il run e
     solleva l'errore dell'app; un'app che associa `ctrl+c` finisce con `Timeout::Error`.

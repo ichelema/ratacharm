@@ -1,8 +1,8 @@
 # Piano di lavoro
 
 Obiettivo del progetto e piano della revisione completa del 2026-11-06 (ICH-314…ICH-417). Lo
-stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il prossimo passo è in
-[handoff.md](../handoff.md).
+stato di ogni issue è in Linear; quelle aperte hanno una riga RC- in [bug.md](bug.md). Il
+prossimo passo è in [handoff.md](../handoff.md).
 
 ## Obiettivo (richiesta dell'utente, 2026-10-25)
 
@@ -18,8 +18,8 @@ stato di ogni issue è in Linear e nella sua riga RC- di [bug.md](bug.md). Il pr
 
 ## Avanzamento
 
-- Fondamenta, generatori, 44 componenti, audit e fix fino al 2026-11-06: storia in `git log`,
-  cause ed esiti in [bug.md](bug.md).
+- Fondamenta, generatori, 44 componenti, audit e fix fino al 2026-11-06: storia, cause ed esiti
+  in `git log`.
 - Revisione completa (2026-11-06): 104 finding, issue ICH-314…ICH-417. Report e analisi in
   [REPORT_REVIEW.md](../REPORT_REVIEW.md).
 - F1 chiusa: ICH-314…ICH-324, PR #4…#11.
@@ -42,11 +42,11 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 - I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417 l'ultima.
 - Le relazioni "blocks" di Linear indicano le dipendenze.
 - La sezione «Collegamenti» della descrizione ha la riga «Nella stessa PR» con le issue da fare
-  nello stesso branch (53 issue al 2026-11-22). In due gruppi aperti il rimando non è
+  nello stesso branch (53 issue al 2026-11-22). In due gruppi il rimando non è
   reciproco: ICH-341 cita ICH-342 e ICH-343, ma ICH-343 non ha la riga e ICH-342 cita solo
   ICH-341; ICH-395 cita ICH-394, che cita solo ICH-393.
-- Ogni issue rimanda alla sua riga RC- di [bug.md](bug.md) e alla sua sezione di
-  [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario, prova e correzione proposta.
+- Ogni issue rimanda alla sua sezione di [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario,
+  prova e correzione proposta. La riga RC- in [bug.md](bug.md) c'è solo finché l'issue è aperta.
 
 ## Fasi
 
@@ -77,13 +77,6 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 
 Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
 
-- ICH-209: chiusa il 2026-11-23 con la PR #23, prima di ICH-339 per scelta dell'utente.
-- ICH-629 (dalla review della PR #26): chiusa il 2026-12-01 con la PR #27, prima di ICH-344
-  per scelta dell'utente.
-- ICH-687 (dalla seconda review della PR #47): chiusa il 2026-12-11 con la PR #48, prima di
-  ICH-370 per scelta dell'utente.
-- ICH-202: chiusa il 2026-12-13 con la PR #50, dopo ICH-370 e prima di ICH-371 per scelta
-  dell'utente.
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.
 - ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
@@ -108,14 +101,11 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   un namespace esplicito è rifiutato da screen, view e controller; screen e controller non
   confrontano `NOMEState` e `NOMEController` con i file dell'app.
 - ICH-583 (dal verify di ICH-335, low): un resize subito dopo il primo frame non ridisegna fino
-  al primo input, e quel click usa la geometria vecchia.
+  al primo input, e quel click usa la geometria vecchia. La causa non è quella di ICH-589.
 - ICH-584 (dal verify di ICH-335, medium, classe "Numeri fuori dal dominio di ratatui"): un
   `Widgets::Canvas` grezzo con limiti enormi blocca ancora l'app. Il punto è
   `ClippedFrame#safe`, lo stesso del BarChart grezzo (punto 11 di
   [punti-aperti.md](punti-aperti.md)).
-- ICH-589 (dal verify di ICH-209, low): chiusa il 2026-11-23 con la PR #24, prima di ICH-339
-  per scelta dell'utente. La causa non era la palette: il primo tasto dopo un resize visto da
-  inattivo. ICH-583 ha un'altra causa e resta aperta.
 - ICH-632 (dal verify di ICH-629, low): dopo l'inizio di un report del mouse senza la fine
   (`\e[<0;`) l'app ignora ctrl+c e `q` inviati subito dopo. La causa non è ancora controllata:
   parser di crossterm oppure `Backend`.
@@ -155,6 +145,13 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   (con MultiSelectList e Filepicker), Table, Tree, Tabs, Calendar, BarChart, Chart, Canvas,
   Breadcrumbs e Paginator scelgono o cambiano valore anche con il click destro o centrale.
   TextInput, TextArea, Toast, HelpOverlay e Modal restano a ogni tasto per scelta dell'utente.
+- ICH-767 (low, aperta il 2026-12-17): un Toast chiuso che lascia subito il posto a un'altra
+  notifica sullo stesso slot tiene il focus (limite di RC-OVL-2, ICH-371).
+- ICH-768 (low, aperta il 2026-12-17): con `NO_COLOR`, l'`Image` di Charming in `Embed` mostra
+  celle vuote (limite di RC-CORE-5, ICH-372).
+- ICH-770 (low, aperta il 2026-12-18): dopo un `init_terminal` fallito nello stesso processo
+  crossterm crede ancora attivo il raw mode e un nuovo `init_terminal` non lo riaccende
+  (limite di RC-ENV-2, ICH-373).
 - ICH-534 e ICH-535 (da ICH-314): segnalazioni upstream. ICH-534 è il loop di `read()` di
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
@@ -168,7 +165,7 @@ Una modifica nel punto comune chiude più issue della classe.
 |---|---|---|---|
 | Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
 | `run_app` diverso dal percorso reale | Backend e Runtime di test in `lib/ratacharm/test_helper.rb:86` | ICH-317, ICH-318, ICH-319, ICH-320 | ICH-322, ICH-323 (riuso di `Backend#key_event`); ICH-321 (spec) |
-| Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:96`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
+| Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:97`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:43`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |

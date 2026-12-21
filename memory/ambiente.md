@@ -9,27 +9,23 @@
 
 Il `Gemfile` usa il primo checkout che esiste tra `../../Vendor/charming` (Windows) e
 `../../Fork/20261023_charming` (Linux, dal 2026-11-17). Senza checkout usa la gem di rubygems.
-Il vecchio path assoluto `D:/...` rompeva `bundle install` su Linux.
-Su Linux `/Dati` è un link a `/mnt/data` (2026-11-17). Il 2026-11-17 `/Dati/Sviluppo/Vendor`
-non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming) e
-`/Dati/Sviluppo/Progetti/Vendor` (RatatuiRuby).
+Su Linux `/Dati` è un link a `/mnt/data` (2026-11-17).
 
 ## Dipendenze
 
 - Ruby 4.0.7 gestito da mise (`required_ruby_version >= 4.0`).
 - charming su Linux: `main` del fork `ichelema/charming`, uguale a `main` upstream
-  (`lbpdevcodes/charming`), versione 0.4.0, commit `08b97c8` (2026-08-20). Non contiene la PR #26 del fork `ichelema/charming`
-  (branch `fix/windows-support`). Su Windows il checkout dovrebbe essere su quel branch.
+  (`lbpdevcodes/charming`), versione 0.4.0, commit `08b97c8` (2026-08-20). Non contiene la
+  PR #26 di `lbpdevcodes/charming`, aperta dal branch `fix/windows-support` del fork e
+  ancora aperta il 2026-12-21. Su Windows il checkout dovrebbe essere su quel branch.
 - ratatui_ruby 1.5.2 da rubygems: esiste precompilata per `x86_64-linux` e
   `x64-mingw-ucrt`, quindi non serve Rust. Il checkout locale RatatuiRuby (`setdef/RatatuiRuby`) è il
   tag `v1.5.2` pulito: serve solo come riferimento (sorgenti Rust in `ext/ratatui_ruby/src`).
 - `Gemfile.lock` è ignorato da git (gem, non app).
 - Nei worktree in `.claude/worktrees/<nome>` il `Gemfile` cerca il fork di charming dalla
   root del checkout principale: toglie `/.claude/worktrees/<nome>` da `__dir__` (2026-12-07).
-  Prima `../../Fork/...` puntava dentro `.claude` e Bundler usava in silenzio charming 0.4.0
-  di rubygems. In un worktree senza `Gemfile.lock` esegui `bundle install --local`: nessun
-  hook lo fa (su questo clone Linux `.git/hooks/post-checkout` non esiste, 2026-12-07). Il
-  `Gemfile` esterno con `BUNDLE_GEMFILE` non serve più.
+  In un worktree senza `Gemfile.lock` esegui `bundle install --local`: nessun hook lo fa (su
+  questo clone Linux `.git/hooks/post-checkout` non esiste, 2026-12-07).
 
 ## Harness: worktree, reviewer e hook
 
@@ -46,12 +42,14 @@ non esisteva più: i checkout stanno in `/Dati/Sviluppo/Progetti/Fork` (charming
   `review+<base-name>` allo SHA di `origin/<branch>` e passa il path assoluto come ultimo
   argomento di `review.md` (`<issue> <path>`). Nel prompt non scrivere «sei in sola
   lettura» senza dire che vale solo per il worktree di implementazione (PR #33, 2026-12-03).
-- Sul clone Linux l'hook Blast Radius può mettere in coda un comando con un `rm -rf` fuori da
-  `~/.claude/tmp`: lo esegue l'utente con Yes, e la risposta arriva al prompt dopo. Un
-  `rm -rf "$d/.review-tmp"` in un ciclo va in coda (l'hook non risolve le variabili: «delete
-  nothing»); lo stesso `rm -rf` con i percorsi assoluti scritti per intero passa subito
-  (2026-12-06). Scrivi quindi i percorsi assoluti per intero e guarda l'esito del comando prima
-  di aspettare l'utente. `git worktree remove` da solo passa (2026-12-02).
+- Sul clone Linux il mod Blast Radius ferma per 9 secondi un comando con `rm -r` o `rm -f`.
+  Con Yes in quel tempo il comando gira e ne leggi l'output; senza risposta il comando è
+  rifiutato e resta in coda per l'utente, e l'esito arriva con una chiamata a un tool
+  successiva o con il prompt dopo (2026-12-21). Passano subito i percorsi in
+  `~/.claude/tmp`, in `CLAUDE_CODE_TMPDIR` e nella `.review-tmp/` di un worktree
+  `.claude/worktrees/review+…`. In un ciclo `for d in …` il mod non conosce il valore di
+  `$d`, quindi ferma `rm -rf "$d/.review-tmp"`: scrivi i percorsi assoluti per intero.
+  `git worktree remove` da solo passa (2026-12-02).
 - Un comando che un reviewer lascia in coda a Blast Radius resta in coda dopo la fine del
   reviewer. Se l'utente lo approva dopo la rimozione del worktree di review, il comando gira
   lo stesso: un `mkdir -p` al suo interno ricrea `.claude/worktrees/review+<base-name>` come
@@ -77,5 +75,6 @@ Windows + bundler: `bundle exec exe/app` fallisce ("not executable"), usa
 
 - Remote `origin`: https://github.com/ichelema/ratacharm, privato, creato il 2026-10-26.
   Branch di default `master`: il workflow `1_create-worktree` parte da `origin/master`.
-- `core.filemode=false`: i bit di esecuzione sul disco non contano. Il modo nell'indice
-  si cambia con `git update-index --chmod=+x <file>`.
+- `core.filemode=true` nel `.git/config` di questo clone (2026-12-19): i bit di esecuzione
+  sul disco contano. Con `core.filemode=false` il modo nell'indice si cambia con
+  `git update-index --chmod=+x <file>`.

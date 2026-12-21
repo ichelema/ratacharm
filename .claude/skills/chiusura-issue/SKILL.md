@@ -15,8 +15,11 @@ aspettare che l'utente la chieda. Prima di scrivere, controlla che il checkout p
 condizione manca, non scrivere e non committare: segnala all'utente che la chiusura resta da
 fare.
 
-1. Per ogni issue della PR, nella sua riga in `memory/bug.md` scrivi lo stato `corretto`, la
-   PR, il commit di merge e la correzione in breve.
+1. Per ogni issue della PR togli la sua riga da `memory/bug.md` e la sua voce dagli elenchi di
+   issue aperte di `memory/piano.md`, se ci sono. Se la correzione lascia un limite accettato che
+   non è già nel README, in Linear o in un altro file di `memory/`, scrivilo in «Limiti
+   accettati» di `memory/bug.md` con l'ID dell'issue. PR, merge, causa e correzione vanno nel
+   retain del passo 3.
 2. Controlla lo stato di ogni issue in Linear: dopo il merge deve essere Done. Nella stessa
    richiesta chiedi le issue aperte del progetto con la label `Improvement` o `Performance`:
    servono al passo 3.
@@ -41,5 +44,5 @@ nuova legge quel file. Tre sezioni:
   rimanda ai passi 1–4 di «Come riprendere il lavoro» in `CLAUDE.md`.
 - **Decisioni che servono all'utente**: le domande aperte, oppure «Nessuna».
 
-Non scrivere in `handoff.md` la storia del lavoro (è in git, in Linear e in `memory/bug.md`) né
+Non scrivere in `handoff.md` la storia del lavoro (è in git, in Linear e in Hindsight) né
 i fatti durevoli (vanno in `memory/`).

@@ -116,6 +116,7 @@ quel lavoro).
 | Componente | Equivalente Charming | Stato |
 |---|---|---|
 | `TextInput`, `TextArea`, `Form`, `Select`, `Modal`, `Image` | omonimi | esiste |
+| `Button` | Button | esiste |
 | `Tree` | Tree (`cursor_index:`, `keymap:`, `expanded:`, chiave `id:`) | fatto (nav) |
 | `Viewport` | Viewport (`wrap:`, `follow:`, `offset:`, `column:`, `keymap:`, `at_bottom?`, scroll orizzontale) | fatto (nav) |
 | `Palette` | CommandPalette | esiste |

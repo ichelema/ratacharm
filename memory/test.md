@@ -14,6 +14,8 @@ suite è in [handoff.md](../handoff.md). Struttura:
 - `spec/integration/runtime_spec.rb`: mini app end-to-end sul runtime reale.
   `spec/integration/examples_spec.rb`: avvia ogni esempio di `examples/`.
   `spec/integration/gallery_spec.rb`: la galleria con tutti i componenti.
+  `spec/integration/terminal_start_spec.rb`: l'avvio del terminale su un PTY vero, con
+  stdout non scrivibile e SIGCONT (ICH-373); `spec/support/tty_modes.rb` legge i modi del tty.
 - Ogni fix ha una spec che fallisce sul codice vecchio; le review hanno controllato le spec
   con mutazioni (togliere il fix deve far fallire almeno un esempio).
 - `bin/mutate <file>.yml` esegue i mutanti (formato nel commento in testa allo script): per
@@ -30,8 +32,7 @@ suite è in [handoff.md](../handoff.md). Struttura:
   esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete). Le app
   `--database` non si installano in suite (activerecord non è nel bundle né installato):
   le spec di GEN-10 definiscono per un esempio un metodo su `Object`, come fa
-  ActiveSupport, e lo tolgono in `ensure`. Prova a mano di un'app `--database`:
-  `db_app_check.sh` nello scratchpad della sessione `d953ac91`.
+  ActiveSupport, e lo tolgono in `ensure`.
 - `COVERAGE=1 bundle exec rspec`: copertura di righe e branch di `lib/` con SimpleCov
   (`spec/support/coverage.rb`). Esce con 2 sotto il 98 % delle righe o sotto il 90 % in un
   file. Dopo la suite elenca i file sotto il 100 % con le righe scoperte; un file di `lib/`

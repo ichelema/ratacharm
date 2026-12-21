@@ -22,12 +22,12 @@ nel progetto Linear Ratacharm.
 5. **Nomi di tasto sconosciuti** (low). Review di ICH-322: un nome che `keystroke` non conosce
    (`"pageup"` per `"page_up"`) costruisce ancora un tasto con quel nome, che il terminale non
    manda mai. Il README lo dichiara; un errore sui nomi sconosciuti chiuderebbe il caso.
-6. **Flake di `spec/integration/hangup_spec.rb:199`** (stdin non terminale, lettura da
+6. **Flake di `spec/integration/hangup_spec.rb:228`** (stdin non terminale, lettura da
    `/dev/tty`, low). Il 2026-11-20 è fallita 1 volta su 4 suite con `NO_COLOR=1` nella review
    della PR #10, poi 0 su 10 da sola. Il 2026-11-23, nel worktree di ICH-209, è fallita 1 volta
    (seed 40595, `JSON::ParserError` sul file di sessione vuoto), poi 0 con lo stesso seed e 0 su
    5 da sola. Stessa famiglia del punto 7.
-7. **Flake di `spec/integration/hangup_spec.rb:209`** (stdin su un altro terminale, low). Il
+7. **Flake di `spec/integration/hangup_spec.rb:238`** (stdin su un altro terminale, low). Il
    2026-11-18 è fallita una volta sulla suite completa con il seed 42241 (`gone_within?(2)` è
    false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
    fallimento singolo con `LANG=C` non ha l'esempio registrato. Il 2026-11-20, nel worktree di
@@ -62,4 +62,11 @@ nel progetto Linear Ratacharm.
 15. **App generate con `--database`**. La suite controlla solo i file generati. Provata a mano
     il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
     funzionano. Corretti gli assign con il nome di un metodo che una libreria aggiunge a
-    `Object` (`presence`, vedi [bug.md](bug.md), GEN-10).
+    `Object` (`presence`, vedi la voce 25 di
+    [integrazione-charming.md](integrazione-charming.md)).
+16. **Possibile flake di `spec/generators_spec.rb:67`** (nomi d'app rifiutati, low). Il
+    2026-12-21, su `master` (`56df0a3`), è fallita 1 volta con `COVERAGE=1`: un nome non
+    ha dato il rifiuto atteso. Poi 0 su 13 suite complete (11 con `COVERAGE=1`) e
+    0 su 1 da sola. Seed e nome dell'app non registrati, causa ignota. Alla prossima
+    occorrenza salva il log intero: la spec suppone che `Socket`, `Json` e `Yaml` non siano
+    costanti già caricate.

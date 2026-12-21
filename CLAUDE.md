@@ -163,10 +163,10 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   recall sul sintomo (nome della spec, messaggio d'errore, configurazione). Se il fallimento è
   già noto, segui quello che dice la memoria.
 - **PR**: nel corpo scrivi anche i conteggi delle tre suite.
-- **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
-  nella riga di ogni issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
-  completa ha la sua riga RC-, e `<ID>` è l'ID RC-. Per un'altra issue aggiungi una riga
-  `ICH-<n>` con le stesse colonne nella sezione «Altre issue» in fondo al file.
+- **Riga in `memory/bug.md`**: il file tiene solo i bug aperti e i limiti accettati. Dopo
+  l'apertura della PR scrivi nel branch il numero della PR nella riga RC- di ogni issue che ne ha
+  una (commit `docs: record PR #<pr> for <ID>`, dove `<ID>` è l'ID RC-). Per le altre issue non
+  aggiungere righe. La riga esce dal file con la chiusura dell'issue.
 - **Lingua**: commit, titolo e descrizione della PR in inglese (il progetto Linear ha la label
   `git:en`), come il README e i commenti nel codice. Il testo delle issue (label `lang:it`),
   `handoff.md`, `memory/` e questo file sono in italiano.

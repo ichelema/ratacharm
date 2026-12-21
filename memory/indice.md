@@ -12,7 +12,7 @@ un solo tema. Leggi questo indice, poi apri solo i file che servono. Le regole d
 | [decisioni.md](decisioni.md) | Decisioni prese con l'utente, con la motivazione |
 | [integrazione-charming.md](integrazione-charming.md) | Contratto tra runtime Charming e ratacharm, insidie note |
 | [ratatui-ruby.md](ratatui-ruby.md) | Panic, limiti e stranezze di RatatuiRuby, con le protezioni di ratacharm |
-| [bug.md](bug.md) | Bug trovati: causa, stato, correzione e limiti accettati; righe RC- della revisione completa |
+| [bug.md](bug.md) | Bug aperti della revisione completa (righe RC-) e limiti accettati |
 | [componenti.md](componenti.md) | Catalogo dei componenti e convenzioni comuni |
 | [test.md](test.md) | Struttura della suite, harness headless, spec per un panic o un draw senza fine |
 | [metriche.jsonl](metriche.jsonl) | Metriche delle PR dalla #25, una riga JSON per PR: sessioni, token per modello, review e finding |
