@@ -23,7 +23,7 @@ module Ratacharm
     # Button-event tracking without any-event tracking: moves are reported only
     # while a button is held. ?1003l alone would stop clicks too: terminals keep
     # one mouse tracking mode, which ?1003l turns off.
-    BUTTON_EVENT_TRACKING = Charming::Escape::Sequence.new(payload: "\e[?1003l\e[?1002h")
+    BUTTON_EVENT_TRACKING = "\e[?1003l\e[?1002h"
 
     def initialize
       @mouse_motion = :drag
