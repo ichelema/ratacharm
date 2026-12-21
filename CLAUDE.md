@@ -162,9 +162,7 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   panic o un errore di RatatuiRuby, [memory/ratatui-ruby.md](memory/ratatui-ruby.md). Poi fai un
   recall sul sintomo (nome della spec, messaggio d'errore, configurazione). Se il fallimento è
   già noto, segui quello che dice la memoria.
-- **PR** verso `master`, con un `Fixes ICH-<n>` per ogni issue, ognuno sulla sua riga, e i
-  conteggi delle tre suite. Non citare issue fuori dal branch con `Refs` o altre parole magiche di
-  Linear: l'automazione GitHub → Linear le sposta a In Progress. Il merge lo fa l'utente.
+- **PR**: nel corpo scrivi anche i conteggi delle tre suite.
 - **Riga in `memory/bug.md`**: dopo l'apertura della PR scrivi nel branch il numero della PR
   nella riga di ogni issue (commit `docs: record PR #<pr> for <ID>`). Un'issue della revisione
   completa ha la sua riga RC-, e `<ID>` è l'ID RC-. Per un'altra issue aggiungi una riga
