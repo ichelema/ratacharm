@@ -20,7 +20,7 @@ progetto sono in [memory/indice.md](memory/indice.md).
 | `REPORT_REVIEW.md` | Revisione completa del 2026-11-06: scenario, prova e correzione di ogni finding |
 | `CHANGELOG.md` | Cambi visibili per chi usa la gem: le voci stanno in `[Unreleased]` fino al rilascio (sezione «Rilascio») |
 | `hindsight.config.json` | Missioni e pagine del bank Hindsight del progetto |
-| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (terminale headless `rcvt` su `libghostty-vt`), `chiusura-issue` (chiusura dopo il merge e `handoff.md`), `hindsight-ratacharm` (retain e reflect), `context7-mcp` |
+| `.claude/skills/` | Skill del progetto: `ratatuiRuby` (API della gem installata), `verify` (terminale headless `rcvt` su `libghostty-vt`), `chiusura-issue` (chiusura dopo il merge e `handoff.md`), `rilascio` (regole del progetto per `trinity:github-pr-release`), `hindsight-ratacharm` (retain e reflect), `context7-mcp` |
 | `.claude/rules/context7.md` | Quando usare Context7 |
 | `.claude/worktrees/` | Worktree delle issue e delle review (`review+…`), ignorati da git |
 
@@ -181,24 +181,9 @@ quando l'utente chiude la sessione.
 ## Rilascio
 
 Un rilascio non fa parte del workflow di un'issue: parte solo quando l'utente lo chiede, da
-`master`, senza worktree di issue aperti. Lo guida la skill `trinity:github-pr-release`, con lo
-script `git bumpversion` (`scripts/bin/git-bumpversion.mjs` di Trinity, collegato nel PATH come
-`git-bumpversion`).
-
-- **Voci**: una modifica con un effetto visibile per chi usa la gem aggiunge la sua voce in
-  `[Unreleased]` di [CHANGELOG.md](CHANGELOG.md), dentro la PR: in inglese, sotto `Added`,
-  `Changed`, `Deprecated`, `Removed`, `Fixed` o `Security`, con l'ID dell'issue nudo (`ICH-202`).
-  Refactor, spec e documenti interni non hanno una voce.
-- **Prima release**: il changelog è nato vuoto il 2026-12-13. I cambi precedenti non hanno una
-  voce: prima del primo bump la skill li ricava dalla storia di git, e l'utente li approva.
-- **Numero**: `git bumpversion --dry-run` lo propone dai tipi dei commit dopo l'ultimo tag: un
-  `feat` porta al MINOR, il resto al PATCH, e in `0.x` anche un cambio incompatibile porta al
-  MINOR. Lo conferma l'utente. La versione sta solo in `lib/ratacharm/version.rb`.
-- **Bump**: prima la verifica della regola «Verifica prima della PR», poi
-  `git bumpversion <X.Y.Z>`: aggiorna versione e changelog, crea il commit
-  `chore(release): X.Y.Z` e il tag `vX.Y.Z`, tutto in locale.
-- **Pubblicazione**: `git bumpversion --publish` fa il push di `master` e del tag e crea la GitHub
-  Release. Serve una conferma esplicita dell'utente, a parte da quella sul numero.
+`master`, senza worktree di issue aperti. Lo guida la skill `trinity:github-pr-release`. Prima di
+cominciare leggi per intero `.claude/skills/rilascio/SKILL.md`: contiene le regole del progetto
+per i passi della skill.
 
 ## Memoria del progetto
 
