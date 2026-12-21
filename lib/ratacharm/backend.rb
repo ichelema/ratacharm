@@ -41,6 +41,8 @@ module Ratacharm
 
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
+
+      track_buttons_only
       return size_event if @resized
 
       event, @peeked = @peeked, nil
@@ -72,9 +74,10 @@ module Ratacharm
     # Runtime#process rescues it, the app would go on with no terminal, so every
     # later read raises it again, and so does leave_alt_screen, where every
     # runtime ends: an app that rescues it and quits still fails with it.
+    # The next read_event turns hover reports off: a write to $stdout in the trap
+    # raises ThreadError when the main thread is already inside one.
     def resume
       enter_alt_screen
-      track_buttons_only
     rescue => error
       @resume_error = error
       raise
