@@ -215,20 +215,16 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
 
 - Il bank è `ratacharm`: lo shim MCP lo ricava dal remote `origin`. Usa i tool
   `mcp__hindsight__*`, non comandi shell. Le eccezioni sono due: la lettura completa di un periodo
-  con `curl` in GET, descritta nella skill, e la configurazione del bank (punto «Configurazione»).
-- Recall e retain automatici sono spenti: li chiami tu. All'avvio un hook mostra solo il mental
-  model «Apprendimenti ricorrenti e criticità»: è un consiglio, come il recall.
-- **Recall** (`mcp__hindsight__recall`) all'avvio di `2_work-issue`, con una query sul componente e
-  sulla classe dell'issue. Il piano di `2_work-issue` ne riporta l'esito (regola «Memoria nel
-  piano»):
+  con `curl` in GET, descritta nella skill, e la configurazione del bank.
+- All'avvio un hook mostra solo il mental model «Apprendimenti ricorrenti e criticità»: è un
+  consiglio, come il recall.
+- **Recall** (`mcp__hindsight__recall`) quando lo chiedono le regole «Inizio», «Prima di una
+  domanda all'utente» e «Fallimento inatteso». All'avvio di `2_work-issue` la query nomina il
+  componente e la classe dell'issue:
 
   ```json
   {"query": "<componente e classe dell'issue>", "budget": "high", "tags": ["claude-code", "repo:ratacharm"], "tags_match": "any"}
   ```
-
-  Fai un recall anche prima di una domanda all'utente e davanti a un fallimento inatteso (regole
-  «Prima di una domanda all'utente» e «Fallimento inatteso»), con una query sul tema della
-  domanda o sul sintomo.
 
 - **Pagine**: le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con
   `mcp__hindsight__get_page` e il loro id:
@@ -246,12 +242,7 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   e correggi questa tabella. È testo già sintetizzato, senza chiamate LLM: come il recall, è un
   consiglio da controllare sul codice.
 
-- **Retain e reflect**: il retain (`mcp__hindsight__retain`) al passo 3 della chiusura e alla
-  fine di ogni task significativo fuori dalle issue; il reflect (`mcp__hindsight__reflect`) solo al
-  passo 4 della chiusura. Prima di chiamarli leggi `.claude/skills/hindsight-ratacharm/SKILL.md`:
-  formato di `context`, `content` e `tags`, cosa non salvare e quando il reflect serve.
-- **Configurazione**: `hindsight.config.json` non arriva da solo nel bank. Dopo ogni modifica del
-  file applicala al bank come dice «Configurazione del bank» di
-  `.claude/skills/hindsight-ratacharm/SKILL.md`.
-- La memoria richiamata è un consiglio: controlla i fatti sul repository. Se il server non
-  risponde, prosegui e dillo in una riga.
+- **Retain, reflect e configurazione**: il retain (`mcp__hindsight__retain`) al passo 3 della
+  chiusura e alla fine di ogni task significativo fuori dalle issue; il reflect
+  (`mcp__hindsight__reflect`) solo al passo 4 della chiusura. Prima di chiamarli, e dopo ogni
+  modifica di `hindsight.config.json`, leggi `.claude/skills/hindsight-ratacharm/SKILL.md`.
