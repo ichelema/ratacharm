@@ -22,6 +22,15 @@ RSpec.describe Ratacharm do
     RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active?
     RatatuiRuby.clear_events
     allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+    # Not the tty of whoever runs the specs: on one left raw the Backend would
+    # wait for its keys and set its mouse modes.
+    backend_on(nil)
+  end
+
+  def backend_on(tty)
+    allow(Ratacharm::Backend).to receive(:new).and_wrap_original do |new|
+      new.call.tap { allow(it).to receive(:tty).and_return(tty) }
+    end
   end
 
   after { RatatuiRuby.restore_terminal if RatatuiRuby.terminal_active? }
@@ -35,7 +44,7 @@ RSpec.describe Ratacharm do
     end
     RatatuiRuby.inject_test_event("key", {code: "c", modifiers: ["ctrl"]})
 
-    Timeout.timeout(5) { described_class.run(RatacharmSpec::Application.new) }
+    expect { Timeout.timeout(5) { described_class.run(RatacharmSpec::Application.new) } }.not_to output.to_stdout
 
     expect(screens).to eq(["booted    \n          \n"])
     expect(RatatuiRuby.terminal_active?).to be false
@@ -56,9 +65,7 @@ RSpec.describe Ratacharm do
 
     master, slave = PTY.open
     modes = tty_modes(slave)
-    allow(Ratacharm::Backend).to receive(:new).and_wrap_original do |new|
-      new.call.tap { allow(it).to receive(:tty).and_return(slave) }
-    end
+    backend_on(slave)
     failure = RatatuiRuby::Error::Terminal.new("Broken pipe (os error 32)")
     allow(RatatuiRuby).to receive(:init_terminal) do
       RatatuiRuby.init_test_terminal(10, 2)
