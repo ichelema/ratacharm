@@ -122,8 +122,10 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(leaf.handle_mouse(pane_mouse(0))).to eq(result.handled)
     expect(screen_text(leaf, width: 14, height: 1)).to eq(">   empty_dir \n")
 
+    expect(leaf.handle_key(key(:right))).to be_nil
+    leaf.expand_all!
     leaf.nodes = [{label: "empty_dir", children: [{label: "new.rb"}]}]
-    expect(labels(leaf)).to eq(["empty_dir"]) # the click did not leave it expanded
+    expect(labels(leaf)).to eq(["empty_dir"]) # neither the click, the key nor expand_all! left it expanded
   end
 
   it "expand_all! opens every branch" do
