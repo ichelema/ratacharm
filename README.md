@@ -580,8 +580,8 @@ Charming already has the fix:
   KILL;
 - `content_focused?` exists on every controller (a `:content` entry in the focus
   ring raised `NoMethodError` on every key);
-- an error raised while a Ratacharm view draws shows Charming's error screen
-  instead of killing the app;
+- an error raised while a Ratacharm view draws, or a view or component without
+  `draw`, shows Charming's error screen instead of killing the app;
 - a resize while the error screen shows updates the screen size, so once a key
   dismisses the error the panes and the mouse use the new size (Charming dropped
   the resize and clicks hit the wrong component);

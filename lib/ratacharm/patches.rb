@@ -69,12 +69,13 @@ module Ratacharm
     # rescue, while Ratacharm views draw later, in Runtime#render. A draw error on
     # the first frame, or after a key dismissed the error screen, killed the app.
     # It now shows the error screen; an error screen that fails to draw still raises.
+    # NotImplementedError, from a view without draw, is not a StandardError.
     module SafeRender
       private
 
       def render(response)
         super
-      rescue => e
+      rescue StandardError, NotImplementedError => e
         raise if @error
 
         super(error_response(e))
