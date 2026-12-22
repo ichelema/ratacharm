@@ -197,3 +197,16 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
       #49, con una sola issue, hanno richiesto 147 e 99 minuti di review.
     - Le sole spec stanno insieme nel gruppo 1 perché non cambiano codice di produzione e
       proteggono le correzioni dei gruppi seguenti.
+26. **2026-12-22 — App generata: niente `root`, e controllo della radice nella CLI** (scelte
+    dell'utente, ICH-381 e ICH-385).
+    - La guida (README, README dell'app, commento di `config/routes.rb`) non chiede più
+      `root "home#show"`: senza `root` il runtime apre la prima route (`Runtime#resolve_route`),
+      e `navigate :root` porta lì. `root` accanto alla riga `screen` è una seconda voce nella
+      Sidebar. Caso accettato: chi lo aggiunge, anche seguendo la schermata di benvenuto di
+      Charming, vede ancora due «Home».
+    - Scartati: nascondere nella Sidebar le route uguali (cambia un componente pubblico) e far
+      sostituire a mano la riga `screen` e il comando della palette.
+    - `Ratacharm::CLI#require_app_root` controlla `config/routes.rb` e
+      `app/controllers/application_controller.rb` prima di ogni `generate` e di `db:install`. Sta
+      nella CLI perché `ModuleNameCheck` non copre `component`, `layout` e `migration`; le classi
+      dei generatori usate da Ruby restano senza controllo.
