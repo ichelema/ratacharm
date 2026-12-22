@@ -70,7 +70,6 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
   si riproducono, chiudile senza fermare la fase.
 - Una spec che copre codice già corretto viene subito prima della correzione che tocca quel
   codice.
-- ICH-364 e ICH-369 vengono prima di ICH-370; ICH-373 e ICH-375 prima di ICH-376.
 - Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
 
 ## Issue fuori dalla revisione, dentro l'ordine
