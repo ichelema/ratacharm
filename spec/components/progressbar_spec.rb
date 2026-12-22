@@ -91,6 +91,13 @@ RSpec.describe Ratacharm::Components::Progressbar do
       expect(foregrounds(bar, 1..8, width: 9)).to eq(sweep)
     end
 
+    it "paints no more cells than the gauge fills when the count falls between two cells" do
+      bar = described_class.new(total: 3, label: "", gradient: gradient).update(1) # 2.67 of 8 cells
+
+      expect(screen_text(bar, width: 9, height: 1)).to eq(" ==      \n")
+      expect(foregrounds(bar, 1..8, width: 9)).to eq(Charming::UI::Gradient.steps(*gradient, 8).first(2) + [:dark_gray] * 6)
+    end
+
     it "starts after the label, ratatui's default percentage included" do
       sweep = Charming::UI::Gradient.steps(*gradient, 8)
 
