@@ -91,14 +91,11 @@ RSpec.describe Ratacharm::Renderer do
 
     it "holds for the frame after when it comes while the blanks draw" do
       renderer.invalidate
-      calls = 0
-      allow(RatatuiRuby).to receive(:draw).and_wrap_original do |draw, *args, &block|
-        renderer.invalidate if (calls += 1) == 1
-        draw.call(*args, &block)
-      end
+      allow(RatatuiRuby).to receive(:draw).and_call_original
+      allow(RatatuiRuby).to receive(:draw).with(described_class::HIDDEN_BLANKS) { renderer.invalidate }
       renderer.render("now")
 
-      expect { renderer.render("next") }.to change { calls }.by(3)
+      expect(screens { renderer.render("next") }.size).to eq(3)
     end
   end
 end
