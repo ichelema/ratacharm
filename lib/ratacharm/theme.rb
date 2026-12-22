@@ -15,11 +15,9 @@ module Ratacharm
       styles = @cache[theme] ||= {}
       key = [token.to_sym, terminal_colors]
       styles.fetch(key) do
-        styles[key] = begin
-          Ansi.style(theme.style(token))
-        rescue ArgumentError
-          nil
-        end
+        styles[key] = Ansi.style(theme.style(token))
+      rescue ArgumentError
+        styles[key] = nil
       end
     end
 
