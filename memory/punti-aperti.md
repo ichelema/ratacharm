@@ -79,3 +79,8 @@ nel progetto Linear Ratacharm.
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
     controllato con una spec; il README non nomina questo caso.
+19. **ErrorScreen vuota dopo SIGTSTP e SIGCONT** (low). Verify di ICH-377 (2026-12-22, `rcvt`),
+    anche su `master` con un `RuntimeError`: al ritorno lo schermo resta vuoto fino al tasto
+    successivo. Causa probabile: in modalità errore Charming scarta il `ResizeEvent` di
+    `notify_resize`, e `Patches::ErrorModeResize` aggiorna le misure senza ridisegnare. Non
+    controllato con una spec; il README non nomina questo caso.
