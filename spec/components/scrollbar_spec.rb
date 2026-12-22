@@ -98,14 +98,13 @@ RSpec.describe Ratacharm::Components::Scrollbar do
 
   describe "keys" do
     it "steps with down/j and up/k, pages by the viewport, jumps with home/end → changed(position)" do
-      bar = described_class.new(content_length: 50, viewport_length: 10)
+      bar = described_class.new(content_length: 50, viewport_length: 5)
 
       expect(%w[down j up j].map { |key| bar.handle_key(key_event(key)) }).to eq([1, 2, 1, 2].map { |at| result.changed(at) })
       expect(bar.handle_key(key_event("k"))).to eq(result.changed(1))
-      expect(bar.handle_key(key_event("page_down"))).to eq(result.changed(11))
-      expect(bar.handle_key(key_event("page_up"))).to eq(result.changed(1))
-      expect(bar.handle_key(key_event("end"))).to eq(result.changed(40))
+      expect(bar.handle_key(key_event("end"))).to eq(result.changed(45))
       expect(bar.handle_key(key_event("home"))).to eq(result.changed(0))
+      expect(%w[page_down page_down page_up].map { |key| bar.handle_key(key_event(key)) }).to eq([5, 10, 5].map { |at| result.changed(at) })
     end
 
     it "is handled at the edges, like List, and pages by 10 without a viewport" do
@@ -192,7 +191,9 @@ RSpec.describe Ratacharm::Components::Scrollbar do
     [
       {content_length: 40, viewport_length: 6, orientation: :vertical_right, length: 12},
       {content_length: 7, viewport_length: nil, orientation: :horizontal_top, length: 9},
-      {content_length: 300, viewport_length: 24, orientation: :vertical_left, length: 10}
+      {content_length: 300, viewport_length: 24, orientation: :vertical_left, length: 10},
+      # the proportional position alone would draw the thumb off the first cell
+      {content_length: 6, viewport_length: 3, orientation: :vertical_right, length: 5}
     ].each do |config|
       length = config[:length]
       options = config.except(:length)
@@ -227,6 +228,19 @@ RSpec.describe Ratacharm::Components::Scrollbar do
       expect(bar.handle_mouse(mouse_at(0, 4))).to eq(result.changed(2))
       expect(bar.handle_mouse(mouse_at(0, 4))).to eq(result.handled)
       expect(bar.handle_mouse(mouse_at(0, 0))).to eq(result.changed(1))
+    end
+
+    it "answers clicks on the edge its orientation draws, not on the opposite one, in a pane 3 cells thick" do
+      edges = {vertical_left: 0, vertical_right: 2, horizontal_top: 0, horizontal: 2, horizontal_bottom: 2}
+      edges.each do |orientation, edge|
+        [edge, 2 - edge].zip([result.changed(1), nil]).each do |line, outcome|
+          bar = described_class.new(content_length: 3, orientation: orientation)
+          across = horizontal?(bar)
+          screen_text(bar, width: across ? 5 : 3, height: across ? 3 : 5)
+
+          expect(bar.handle_mouse(across ? mouse_at(4, line) : mouse_at(line, 4))).to eq(outcome), "#{orientation}, line #{line}"
+        end
+      end
     end
 
     it "follows a drag, onto the arrows all the way to the ends" do
