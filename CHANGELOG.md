@@ -22,3 +22,6 @@ All notable changes to ratacharm are listed here. The format follows
 - A `Timer` ticked by fractions of a second (0.1, 1/3, 1/60) expires on the tick that reaches its duration, not one tick later (ICH-211).
 - An `ActivityIndicator` with wide glyphs in `chars:` (CJK, emoji) keeps its width: the label and its ellipsis are no longer cut (ICH-211).
 - A `Stopwatch` ticked by fractions of a second (0.1, 1/3, 1/60) shows each second on the tick that reaches it, not one tick later (ICH-813).
+- Components, `Markdown` included, follow the terminal's background and color level when they change after the first draw: after `Charming::UI::Background.assume = :light` an `AdaptiveColor` takes its light variant, as in Charming. A view that builds its theme at every draw no longer keeps every theme in memory (ICH-379).
+- A `Progressbar` with a `gradient:` paints the colors of Charming's color level (256 colors, 16 colors or none) instead of always 24-bit ones, which came out wrong on terminals without them (ICH-403).
+- With `NO_COLOR` set, a Charming `Image` inside an `Embed` shows its `fallback:` text instead of empty cells on Kitty and Ghostty (ICH-768).

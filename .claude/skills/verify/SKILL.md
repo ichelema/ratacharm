@@ -171,7 +171,7 @@ KITTY_REPLAY_DIR="$O/out" kitty +runpy \
 |---|---|
 | new | `1-first-frame transmits=1`, no transmission in the later steps; kitty resolves 10 of 10 rows after the first frame, the resize and SIGCONT. |
 | old | `transmits=0` in every step, `image_rows_drawn=0`. |
-| new, `NO_COLOR=1` | `transmits=1` but `truecolor_fg=0`: the placeholders lose the image id and kitty resolves 0 rows (Known limits, ICH-768). |
+| new, `NO_COLOR=1` | `transmits=0` and `placeholder_cells=0`: the `Image` shows its fallback (ICH-768). Before ICH-768: `transmits=1`, 200 placeholder cells with `truecolor_fg=0`, and kitty resolves 0 rows. |
 
 - Without `bundle exec`, ruby loads charming from RubyGems instead of the Gemfile's fork: the
   capture script always goes through Bundler.

@@ -101,7 +101,10 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   falso). Senza tty (`ENXIO` su `/dev/tty`) o con un tty con echo, cioè sul terminale di
   test di RatatuiRuby, `Backend#poll` chiama `poll_event(timeout:)` come prima.
 - crossterm 0.29 non scrive nessun colore se `NO_COLOR` non è vuoto. L'`Image` di Kitty
-  codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`.
+  codifica l'id nel colore, quindi con `NO_COLOR` mostra il testo di `fallback:`: quella di
+  ratacharm lo fa da sola, quella di Charming con `Patches::NoColorImage` (ICH-768). crossterm
+  legge `NO_COLOR` una volta sola, al primo colore. `RatatuiRuby::Terminal.force_color_output(false)`
+  toglie i colori senza `NO_COLOR`: lì le due `Image` lasciano ancora celle vuote.
 - Uno span che comincia con un grafema a larghezza zero (U+0301, U+FE0F, U+FF9E) lo perde: il
   grafema non ha una cella. `Ansi.line` rimette quindi intero, nello span dove comincia, ogni
   grafema che un SGR taglia, e usa i grafemi di Ruby (`each_grapheme_cluster`). Ruby 4.0.7
@@ -118,4 +121,10 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
 
 I colori del tema arrivano dal rendering ANSI di Charming (`Ratacharm::Theme`), quindi seguono
 `Charming::UI::ColorSupport.level`: truecolor (`"#rrggbb"`), 256 colori indicizzati, 16 colori
-o nessuno (`NO_COLOR`). La suite fissa `level = :truecolor` in `spec/spec_helper.rb`.
+o nessuno (`NO_COLOR`). La suite fissa `level = :truecolor` in `spec/spec_helper.rb`: una spec che
+lo cambia lo rimette a `:truecolor`, non a nil, che con `NO_COLOR=1` vale `:none`.
+
+I colori convertiti dipendono anche dallo sfondo (`UI::Background.dark?`): chi li tiene in cache
+mette `Theme.terminal_colors` nella chiave, come `Theme` e `Markdown` (ICH-379). A `:none` un token
+con il solo colore dà nil, e `theme_style(token, fallback)` usa il ripiego. È voluto: nei temi
+integrati `:footer` ha solo colori, e il ripiego in negativo tiene visibile la StatusBar.

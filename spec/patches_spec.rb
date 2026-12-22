@@ -293,10 +293,13 @@ RSpec.describe Ratacharm::Patches do
     end
 
     it "does not resend the image transmit of a draw that raised, after a key dismisses the error screen" do
+      no_color = ENV.delete("NO_COLOR") # with it the image shows its fallback and sends nothing
       frames = run_app(PatchesSpec::DrawFailure::Application.new, keystroke("x"), width: 60, height: 16)
 
       expect(frames.escapes.length).to eq(1)
       expect(frames.escapes.first.payload).to start_with("\e_Ga=t").and include("a=p,U=1")
+    ensure
+      ENV["NO_COLOR"] = no_color
     end
 
     it "suspends after writing the escapes the draw registered" do

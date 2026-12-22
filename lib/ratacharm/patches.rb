@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Compensations for charming bugs (and three for how Ratacharm draws),
+  # Compensations for charming bugs (and four for how Ratacharm draws),
   # applied on require. Each bug fix must stay a no-op where charming already
   # carries it (the Windows checkout on PR #26's branch).
   module Patches
@@ -292,5 +292,15 @@ module Ratacharm
     end
 
     Charming::Components::ErrorScreen.prepend(Utf8ErrorScreen)
+
+    # Not a charming bug: crossterm writes no color at all when NO_COLOR is set,
+    # and the color of the Image's placeholders carries the image id, so Kitty
+    # showed empty cells. The Image shows its fallback and sends nothing, as
+    # Components::Image does.
+    module NoColorImage
+      def render = ENV.fetch("NO_COLOR", "").empty? ? super : @fallback.to_s
+    end
+
+    Charming::Components::Image.prepend(NoColorImage)
   end
 end

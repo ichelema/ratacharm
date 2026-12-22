@@ -65,6 +65,11 @@ module EmbedSpec
   # Charming's Image embedded in a Ratacharm view: its transmit is registered
   # while the Embed draws, not during the dispatch.
   module Image
+    # A Charming view around the Image, as an app ported from Charming has.
+    class PhotoView < Charming::View
+      def render = "photo:\n#{render_component(image)}"
+    end
+
     class ShowView < Ratacharm::View
       def draw(frame, area) = image.draw(frame, area)
     end
@@ -76,7 +81,7 @@ module EmbedSpec
 
       slot(:image) do
         source = Charming::Image::Source.new(data: "fake-png-bytes", terminal: Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}))
-        Ratacharm::Components::Embed.new(Charming::Components::Image.new(source: source, rows: 2, cols: 2))
+        Ratacharm::Components::Embed.new(Charming::Components::Image.new(source: source, rows: 2, cols: 2, fallback: "a cat"))
       end
 
       def show = draw(ShowView.new(image: image))
@@ -264,12 +269,48 @@ RSpec.describe Ratacharm::Components::Embed do
       expect(frames.map(&:strip)).to eq(["- load", "\\ load", "| load", "/ load"])
     end
 
-    it "sends an embedded Charming Image's transmit once, when the Embed draws it" do
-      frames = run_app(EmbedSpec::Image::Application.new, keystroke("r"), keystroke("r"), width: 10, height: 3)
+    # crossterm writes no color with NO_COLOR, and the placeholders' color
+    # carries the image id: Kitty showed empty cells.
+    context "with a Charming Image on a terminal with graphics" do
+      let(:placeholder) { Charming::Image::Protocol::Kitty::PLACEHOLDER }
 
-      transmits = frames.escapes.map(&:payload)
-      expect(transmits.length).to eq(1)
-      expect(transmits.first).to start_with("\e_Ga=t").and include("a=p,U=1")
+      around do |example|
+        previous = ENV.delete("NO_COLOR")
+        example.run
+      ensure
+        ENV["NO_COLOR"] = previous
+      end
+
+      it "sends the image's transmit once, when the Embed draws it, without NO_COLOR or with an empty one" do
+        [nil, ""].each do |value|
+          ENV["NO_COLOR"] = value
+          frames = run_app(EmbedSpec::Image::Application.new, keystroke("r"), keystroke("r"), width: 10, height: 3)
+
+          transmits = frames.escapes.map(&:payload)
+          expect(transmits.length).to eq(1)
+          expect(transmits.first).to start_with("\e_Ga=t").and include("a=p,U=1")
+          expect(frames.last.count(placeholder)).to eq(4)
+          expect(frames.last).not_to include("a cat")
+        end
+      end
+
+      it "shows the image's fallback and sends nothing with NO_COLOR set" do
+        ENV["NO_COLOR"] = "1"
+        frames = run_app(EmbedSpec::Image::Application.new, keystroke("r"), width: 10, height: 3)
+
+        expect(rows(frames.last)).to eq(["a cat     ", " " * 10, " " * 10])
+        expect(frames.escapes).to be_empty
+      end
+
+      it "shows the fallback of an image inside another Charming view with NO_COLOR set" do
+        source = Charming::Image::Source.new(data: "fake-png-bytes", terminal: Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}))
+        image = Charming::Components::Image.new(source: source, rows: 1, cols: 2, fallback: "a cat")
+        embed = described_class.new(EmbedSpec::Image::PhotoView.new(image: image))
+
+        ENV["NO_COLOR"] = "1"
+        expect(screen_text(embed, width: 6, height: 2)).to eq("photo:\na cat \n")
+        expect(source.transmitted?).to be(false)
+      end
     end
   end
 end
