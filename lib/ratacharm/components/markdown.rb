@@ -8,9 +8,10 @@ module Ratacharm
     # syntax-highlighted code) rendered by Charming's Markdown renderer with
     # the component's Charming theme, its ANSI styling turned into ratatui
     # spans. It wraps at `width:` columns, or at the pane width when nil;
-    # the rendered lines are cached until the content, the width or the theme
-    # change. The content may be any object (via to_s), read as UTF-8 text;
-    # tabs expand to CommonMark's 4-column stops (ratatui cells drop them).
+    # the rendered lines are cached until the content, the width, the theme or
+    # Theme.terminal_colors change. The content may be any object (via to_s),
+    # read as UTF-8 text; tabs expand to CommonMark's 4-column stops (ratatui
+    # cells drop them).
     #
     # Scrolls like Viewport: up/k / down/j by a line, page up/down by the pane
     # height less one line, home/end, the wheel by Viewport::WHEEL lines —
@@ -83,7 +84,7 @@ module Ratacharm
 
       # The key holds a copy of the content: a String edited in place must not hit the cache.
       def lines(width)
-        key = [content.dup, width, theme]
+        key = [content.dup, width, theme, Theme.terminal_colors]
         return @lines if key == @key
 
         @key = key
