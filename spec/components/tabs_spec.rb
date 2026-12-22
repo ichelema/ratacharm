@@ -179,17 +179,11 @@ RSpec.describe Ratacharm::Components::Tabs do
   end
 
   it "scrolls back to the first title in a pane exactly as wide as all of them, not one column earlier" do
-    at_the_end = lambda do
-      described_class.new(titles: %w[aa bb cc dd]).tap do |bar|
-        bar.handle_key(key(:end))
-        screen_text(bar, width: 10, height: 1) # " cc | dd "
-      end
-    end
-    expect(screen_text(at_the_end.call, width: 19, height: 1)).to eq(" aa | bb | cc | dd \n")
+    bar = described_class.new(titles: %w[aa bb cc dd])
+    bar.handle_key(key(:end))
+    expect([10, 19, 10].map { |width| screen_text(bar, width: width, height: 1).rstrip }).to eq([" cc | dd", " aa | bb | cc | dd", " cc | dd"])
 
-    # Off the last title: there the selection alone would keep "aa" out.
-    bar = at_the_end.call
-    bar.handle_key(key(:left))
+    bar.handle_key(key(:left)) # on the last title, the selection alone would keep "aa" out
     expect(screen_text(bar, width: 18, height: 1)).to eq(" bb | cc | dd     \n")
   end
 
