@@ -101,6 +101,9 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   confrontano `NOMEState` e `NOMEController` con i file dell'app.
 - ICH-583 (dal verify di ICH-335, low): un resize subito dopo il primo frame non ridisegna fino
   al primo input, e quel click usa la geometria vecchia. La causa non è quella di ICH-589.
+- ICH-799 (dal piano di ICH-376, low): un resize che torna alla dimensione di prima durante
+  un'azione lenta di un timer o di un task non arriva all'app, che non ridisegna tutto lo
+  schermo. Stesso punto di ICH-583, `Backend#poll`.
 - ICH-584 (dal verify di ICH-335, medium, classe "Numeri fuori dal dominio di ratatui"): un
   `Widgets::Canvas` grezzo con limiti enormi blocca ancora l'app. Il punto è
   `ClippedFrame#safe`, lo stesso del BarChart grezzo (punto 11 di
