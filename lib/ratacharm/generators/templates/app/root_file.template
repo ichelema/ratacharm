@@ -12,8 +12,11 @@ loader.tag = "__APP_SNAKE__"
 loader.inflector.inflect("version" => "VERSION")
 loader.push_dir(File.expand_path("__APP_SNAKE__", __dir__), namespace: __APP_CLASS__)
 __MODEL_LOADER__loader.push_dir(File.expand_path("../app/state", __dir__), namespace: __APP_CLASS__)
-loader.push_dir(File.expand_path("../app/components", __dir__), namespace: __APP_CLASS__)
-loader.push_dir(File.expand_path("../app/views", __dir__), namespace: __APP_CLASS__)
+# Empty until the first component and view: a gem package leaves them out.
+%w[components views].each do |name|
+  dir = File.expand_path("../app/#{name}", __dir__)
+  loader.push_dir(dir, namespace: __APP_CLASS__) if Dir.exist?(dir)
+end
 loader.push_dir(File.expand_path("../app/controllers", __dir__), namespace: __APP_CLASS__)
 loader.setup
 
