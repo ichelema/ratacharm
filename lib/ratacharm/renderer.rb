@@ -38,8 +38,9 @@ module Ratacharm
     # flag drops first: a SIGCONT in here holds for the next render.
     #
     # A resize to a new size needs both frames too, though ratatui clears the
-    # screen itself then: that clear paints with the background color another
-    # program left on, and the blanks don't.
+    # screen itself then: that clear and the hidden blanks paint with the
+    # background color another program left on. ratatui resets it at the end of
+    # the first frame, so the second one writes its blanks with no color.
     def wipe
       @invalidated = false
       RatatuiRuby.draw(HIDDEN_BLANKS)
