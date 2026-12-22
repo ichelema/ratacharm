@@ -74,7 +74,14 @@ privato `tty` (vedi `spec/backend_spec.rb`).
 
 `spec/integration/hangup_spec.rb` avvia app vere su un PTY (`PTY.spawn`, `stty rows 24 cols
 80`) e chiude il master o manda segnali. Sul codice vecchio la spec uccide il gruppo di
-processi con SIGKILL nell'`ensure`.
+processi con SIGKILL nell'`ensure`. Le app caricano la `lib` che rspec ha caricato (costante
+`LIB`), quindi `bin/mutate` ferma mutanti anche con queste spec.
+
+Un comportamento che dipende dalla dimensione letta dentro il draw si prova solo su PTY: sul
+terminale di test `resize_terminal` ridimensiona il buffer prima del draw, e la spec headless
+passa anche con il mutante (ICH-376). Per provare in tmux un ridisegno completo usa un'azione
+lenta partita da un tasto, oppure SIGSTOP e SIGCONT: un resize andata e ritorno lento da
+inattivo esce pulito anche sul codice vecchio.
 
 La verifica a mano su un terminale vero (`/trinity:workflow:2_work-verify`) usa la skill
 `.claude/skills/verify/`: `rcvt` avvia l'app su un PTY con libghostty-vt 1.0.1 come

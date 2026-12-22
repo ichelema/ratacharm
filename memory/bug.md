@@ -13,7 +13,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
 
 | ID | Gravità | Bug | File | Stato |
 |---|---|---|---|---|
-| RC-ENV-5 | medium | Renderer#invalidate e Backend#clear non fanno nulla: dopo un resize che torna alla stessa dimensione, o un SIGCONT, lo schermo non viene ridisegnato; Charming invece lo pulisce e lo ridipinge | `renderer.rb:23` | aperto (ICH-376, PR #56) |
 | RC-CORE-7 | low | Una view senza draw fa uscire l'app invece di mostrare l'ErrorScreen | `patches.rb:77` | aperto (ICH-377) |
 | RC-CORE-9 | low | La cache di Theme cresce senza limiti e non si invalida mai | `theme.rb:15` | aperto (ICH-379) |
 | RC-CORE-13 | low | Backend::Size: i rami Hash e passthrough sono codice morto | `backend.rb:180` | aperto (ICH-378) |

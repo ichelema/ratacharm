@@ -74,3 +74,8 @@ nel progetto Linear Ratacharm.
     2026-12-22, nel worktree di ICH-375, è fallita 1 volta sulla suite completa con
     `COVERAGE=1` (seed 60441, `gone_within?(2)` è false), poi 0 con lo stesso seed e 0 su 60 da
     sola, anche con la `lib` di `master`. Stessa famiglia del punto 7.
+18. **Tasto dopo SIGSTOP, resize andata e ritorno e SIGCONT** (low). Il 2026-12-22, in tmux, il
+    primo tasto dopo questa sequenza non è stato letto subito, anche con la `lib` di prima della
+    PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
+    che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
+    controllato con una spec; il README non nomina questo caso.

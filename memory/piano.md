@@ -66,8 +66,8 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 
 - ICH-325 limita il gemspec a charming 0.4.x. Il vincolo si alza solo dopo la suite sulla
   nuova minor e dopo ICH-417. Il checkout Windows della PR #26 di Charming resta 0.4.x.
-- ICH-376 e ICH-387 hanno solo la prova dell'agente: riproducile prima di correggerle. Se non
-  si riproducono, chiudile senza fermare la fase.
+- ICH-387 ha solo la prova dell'agente: riproducila prima di correggerla. Se non si riproduce,
+  chiudila senza fermare la fase.
 - Una spec che copre codice già corretto viene subito prima della correzione che tocca quel
   codice.
 - Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
@@ -186,6 +186,15 @@ Le issue della revisione di «Nomi che collidono con i metodi» sono chiuse dall
 (2026-12-06); resta ICH-667, nata dalla sua review. La spec di contratto è
 stata valutata e non aggiunta: la regola è una sola, `View.reads_over_object?`, e le spec
 puntuali su View, layout di prova e layout finale fermano tutti i 23 mutanti provati.
+
+Le cinque issue della revisione sul terminale reale (ICH-314, ICH-324, ICH-373, ICH-375,
+ICH-376) sono chiuse dalla PR #56 (2026-12-22). La spec di contratto contro il TTYBackend di
+Charming è stata valutata e non aggiunta. I metodi che `Charming::Runtime` chiama e
+`Ratacharm::Backend` non ha sono coperti da `init_terminal` (paste, focus, raw mode) oppure
+sono limiti già seguiti: `install_resize_handler` (ICH-583, ICH-799) e la query OSC 11 (voce 27
+di [integrazione-charming.md](integrazione-charming.md)). Gli altri invarianti hanno già una spec
+in `hangup_spec`, `terminal_start_spec`, `backend_spec` o `renderer_spec`. Il reflect del
+2026-12-22 consigliava invece una spec parametrica su PTY per i due backend.
 
 ## Perché 104 finding (sintesi)
 
