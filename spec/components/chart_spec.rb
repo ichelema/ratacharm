@@ -161,7 +161,7 @@ RSpec.describe Ratacharm::Components::Chart do
       [[bars, line], [line, bars]].each do |datasets|
         drawn = rows(screen_text(described_class.new(datasets: datasets), width: 12, height: 6))
 
-        expect([drawn[1], drawn[3]]).to match([start_with("4│"), start_with("0│")])
+        expect(drawn.values_at(1, 3).map { |row| row[0, 2] }).to eq(["4│", "0│"])
         expect(drawn.last).to eq(" 2         3")
       end
     end
@@ -205,7 +205,7 @@ RSpec.describe Ratacharm::Components::Chart do
       drawn = rows(screen_text(described_class.new(series: [2.0, 3.0]), width: 12, height: 6))
 
       expect(drawn.first).to eq("        0, 2")
-      expect([drawn[1], drawn[3]]).to match([start_with("3│"), start_with("2│")])
+      expect(drawn.values_at(1, 3).map { |row| row[0, 2] }).to eq(["3│", "2│"])
     end
 
     # The cursor cell divided by the width of the range: FloatDomainError.
