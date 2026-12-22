@@ -29,7 +29,8 @@ suite è in [handoff.md](../handoff.md). Struttura:
   figlio stampa avvisi su stderr, e una spec che li confronta fallisce sempre. Con un file
   `.rb` lo stesso `ERROR` può voler dire che il kernel ha ucciso rspec per memoria: un mutante
   che non esce da un ciclo vuole `Timeout` in ogni spec che lo percorre. Gira un mutante per
-  volta: in parallelo `spec/integration/hangup_spec.rb` può fallire da sola. Esclude l'esempio `:e2e` di `spec/generators_spec.rb`, che fa
+  volta: in parallelo `spec/integration/hangup_spec.rb` può fallire da sola. Esclude l'esempio
+  `:e2e` di `spec/generators_spec.rb`, che fa
   `bundle install --local` di un'app generata con la gem presa dalla copia, senza gemspec, e
   fallisce sempre. A mano: `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
   senza virgolette diventa una cartella con nome).
