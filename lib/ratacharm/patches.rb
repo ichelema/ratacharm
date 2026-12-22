@@ -182,30 +182,36 @@ module Ratacharm
     Charming::Components::Timer.prepend(WholeSeconds)
 
     # charming's ActivityIndicator draws one glyph per column: wide glyphs (CJK,
-    # emoji) made the bar up to twice its width, and the label left the pane. A
-    # bar too wide keeps the glyphs that fit, then spaces. ratatui draws it, so
-    # ratatui measures it: Charming's own width differs on some emoji.
+    # emoji) made the bar up to twice its width, and the label left the pane.
+    # Any other width keeps the glyphs that fit, then spaces. ratatui draws the
+    # bar, so its graphemes count, as wide as ratatui has them: entries of chars:
+    # can join into one ("👍" and a skin tone), and Charming's own width differs
+    # on some emoji.
     module DisplayWidthBar
       private
 
       def indicator
         bar = super
-        return bar if columns(bar) <= indicator_width
+        return bar if columns(bar) == indicator_width
 
         bar = +""
         used = 0
         indicator_width.times do |position|
-          glyph = char_at(position)
-          size = columns(glyph)
-          break if used + size > indicator_width
+          break if used == indicator_width
 
-          bar << style.foreground(color_at(used)).render(glyph)
-          used += size
+          longer = bar + style.foreground(color_at(used)).render(char_at(position))
+          size = columns(longer)
+          break if size > indicator_width
+
+          bar = longer
+          used = size
         end
         bar << (" " * (indicator_width - used))
       end
 
-      def columns(text) = RatatuiRuby::Text.width(Ansi.strip(text))
+      def columns(text)
+        Ansi.strip(text).each_grapheme_cluster.tally.sum { |cluster, count| RatatuiRuby::Text.width(cluster) * count }
+      end
     end
 
     Charming::Components::ActivityIndicator.prepend(DisplayWidthBar)
