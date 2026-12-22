@@ -259,9 +259,10 @@ RSpec.describe Ratacharm::Components::Table do
     end
 
     it "sorts decimals and negatives by value" do
-      prices = described_class.new(rows: %w[1.9 1.5 1.2 10.5 9.25 -0.5].zip)
-
-      expect(prices.sort_by!(0).rows.flatten).to eq(%w[-0.5 1.2 1.5 1.9 9.25 10.5])
+      # Two orders of 1.x: cut to integers they tie, and a sort may leave ties in any order.
+      [%w[1.9 1.5 1.2 10.5 9.25 -0.5], %w[1.5 1.9 1.2 10.5 9.25 -0.5]].each do |prices|
+        expect(described_class.new(rows: prices.zip).sort_by!(0).rows.flatten).to eq(%w[-0.5 1.2 1.5 1.9 9.25 10.5])
+      end
     end
 
     it "keeps the active sort when the rows are replaced" do
