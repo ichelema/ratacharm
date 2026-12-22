@@ -58,6 +58,21 @@ RSpec.describe Ratacharm::Components::ActivityIndicator do
     expect(row(described_class.new(width: 4, chars: %w[👍🏽]), 6)).to eq("👍🏽👍🏽  ")
   end
 
+  it "stops at the first glyph that does not fit, even when a narrower one follows" do
+    expect(row(described_class.new(width: 5, chars: %w[a b]), 5)).to eq("babab")
+    expect(row(described_class.new(width: 5, chars: %w[漢 a]), 7)).to eq("a漢a   ")
+  end
+
+  # ratatui draws graphemes: a skin tone or a variation selector joins the glyph
+  # before it, and "لا" is two cells though its string measures one.
+  it "keeps its width in every frame when glyphs join, or take no column" do
+    ["⚔️👍🏽".chars, %w[👍 🏽], ["", "漢"], %w[ل ا 漢], [""]].each do |chars|
+      labels = Array.new(10) { |index| cell_at(described_class.new(width: 5, chars: chars, index: index, label: "Q"), 6, width: 12).symbol }
+
+      expect(labels).to all(eq("Q")), "#{chars.inspect}: #{labels.inspect}"
+    end
+  end
+
   it "counts no column for the style of a glyph" do
     expect(row(described_class.new(width: 4, chars: ["\e[1m漢\e[0m"]), 6)).to eq("漢漢  ")
   end
