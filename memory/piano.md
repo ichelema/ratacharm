@@ -158,6 +158,8 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   crossterm 0.29 su un tty chiuso; ICH-535 è la funzione di sblocco mancante in `poll_event` di
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
   arriva input.
+- ICH-804 (dalla review di ICH-376, low): segnalazione upstream, il binding di
+  `Terminal::clear` in ratatui_ruby. Finché manca, `Renderer#wipe` disegna due frame di spazi.
 
 ## Classi con un punto comune
 

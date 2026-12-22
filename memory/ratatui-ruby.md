@@ -89,7 +89,8 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   parte come al primo frame. I due frame servono anche quando la dimensione cambia, dove ratatui
   pulisce già da solo: il suo `\e[2J` prende lo sfondo che un altro programma ha lasciato
   acceso, e gli spazi restano colorati fino al resize seguente (tmux, 2026-12-22). Il costo
-  accettato è di circa due schermate di byte per resize: 25 KB a 201x60.
+  accettato è di circa due schermate di byte per resize: 25 KB a 201x60. ICH-804 segue la
+  richiesta del binding a ratatui_ruby.
 - crossterm legge al massimo 1 KB per `read()` e il resto solo quando arrivano byte nuovi
   (epoll edge-triggered): oltre 1 KB arretrato, `poll_event` dà `None` con il tty ancora
   leggibile. `Backend#poll_now` allora aspetta il timeout invece di girare al 100% (review
