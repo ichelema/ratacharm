@@ -404,15 +404,12 @@ RSpec.describe "ratacharm generators" do
           end
 
           it "lists each screen once in the layout's sidebar, and marks the one a click or the palette opens" do
-            frames = run_app(described_class.new, click(4, 3))
-            expect(frames.first).to include("Menu")
-            expect(screens(frames.first)).to eq(["> ● Home", "Session", "Test"])
-            expect(content(frames.last)).to eq("Session")
-            expect(screens(frames.last)).to eq(["Home", "> ● Session", "Test"])
-
             frames = run_app(described_class.new, click(4, 3), keystroke("ctrl+p"), *type("Home"), keystroke("enter"))
-            expect(content(frames.last)).to eq("Home")
-            expect(screens(frames.last)).to eq(["> ● Home", "Session", "Test"])
+
+            expect(frames.first).to include("Menu")
+            expect(frames.values_at(0, 1, -1).map { |frame| [content(frame), screens(frame)] }).to eq([
+              ["Home", ["> ● Home", "Session", "Test"]], ["Session", ["Home", "> ● Session", "Test"]], ["Home", ["> ● Home", "Session", "Test"]]
+            ])
           end
 
           it "keeps the screen's panes beside the sidebar, so clicks reach them" do
