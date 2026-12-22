@@ -287,21 +287,23 @@ RSpec.describe Ratacharm::Components::Table do
     # (▲) and the order: a new table for each x.
     it "sorts the column drawn under the click, on every cell of the header" do
       rows = [%w[2 1 3], %w[3 2 1], %w[1 3 2]]
-      clicked = lambda do |rows, width, x|
-        grid = described_class.new(rows: rows, header: %w[AAAAA BBBBB CCCCC])
-        letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
-        [letter, grid.handle_mouse(click_at(0, x: x)), grid.rows]
-      end
-
       [8, 10, 13].each do |width|
         (0...width).each do |x|
-          letter, outcome, sorted = clicked.call(rows, width, x)
+          grid = described_class.new(rows: rows, header: %w[AAAAA BBBBB CCCCC])
+          letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
           column = "ABC".index(letter)
+          expected = column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]
 
-          expect([outcome, sorted]).to eq(column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]), "x #{x} of #{width}, on #{letter.inspect}"
+          expect([grid.handle_mouse(click_at(0, x: x)), grid.rows]).to eq(expected), "x #{x} of #{width}, on #{letter.inspect}"
         end
       end
-      expect(clicked.call([], 8, 0)).to eq(["A", result.handled, []]) # no row, no "> " column
+    end
+
+    it "sorts from the first cell of a header without rows, which has no \"> \" column" do
+      empty = described_class.new(header: ["name"])
+
+      expect(lines(empty, width: 8, height: 2).first).to eq("name")
+      expect(empty.handle_mouse(click_at(0))).to eq(result.handled)
     end
 
     it "sorts on the header's label line, not on its blank margins" do
