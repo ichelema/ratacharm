@@ -67,6 +67,21 @@ RSpec.describe Ratacharm::Components::Timer do
     expect(described_class.new(duration: 5).tick(1e-7).remaining).to be < 5
   end
 
+  # Charming left 1.9999999999999991 and 5.9999999999999964: the clock showed a second less.
+  it "reaches a whole second from below too, counting down or up" do
+    down = described_class.new(duration: 3)
+    up = described_class.new(duration: 5)
+    10.times { down.tick(0.1) && up.tick(-0.1) }
+
+    expect([down.remaining, up.remaining]).to match([eql(2.0), eql(6.0)])
+    expect([row(down, 5), row(up, 5)]).to eq(["00:02", "00:06"])
+  end
+
+  it "takes what is left for a whole second only within a thousandth of the tick" do
+    expect(described_class.new(duration: 5).tick(0.9995).remaining).to eql(4.0)
+    expect(described_class.new(duration: 5).tick(0.995).remaining).to be_within(1e-9).of(4.005)
+  end
+
   it "takes a whole, an infinite and a negative tick as Charming does" do
     expect(described_class.new(duration: 5).tick(2).remaining).to be(3)
     expect(described_class.new(duration: 5).tick(Float::INFINITY)).to be_expired
