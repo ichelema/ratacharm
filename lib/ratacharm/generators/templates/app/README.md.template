@@ -9,7 +9,8 @@ Run it with:
 bundle exec __APP_SNAKE__
 ```
 
-Generate your first screen (and make it home with `root` in `config/routes.rb`):
+Generate your first screen (the app opens on the first screen in
+`config/routes.rb`: to open on another one, move its line to the top):
 
 ```sh
 bundle exec ratacharm generate screen home
