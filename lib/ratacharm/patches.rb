@@ -169,17 +169,34 @@ module Ratacharm
     # left 1.4e-16 of a second, so it expired one tick late. A remainder within
     # a thousandth of a tick of a whole second, zero included, is that second.
     module WholeSeconds
+      def self.snap(value, step)
+        return value unless value.is_a?(Float) && value.finite?
+
+        whole = value.round
+        ((value - whole).abs < step.abs / 1000.0) ? whole.to_f : value
+      end
+
       def tick(seconds = 1)
         super
-        return self unless @remaining.is_a?(Float) && @remaining.finite?
-
-        whole = @remaining.round
-        @remaining = whole.to_f if (@remaining - whole).abs < seconds.abs / 1000.0
+        @remaining = WholeSeconds.snap(@remaining, seconds)
         self
       end
     end
 
     Charming::Components::Timer.prepend(WholeSeconds)
+
+    # charming's Stopwatch keeps the same float error: ten ticks of 0.1 made
+    # 0.9999999999999999, so each second showed one tick late. A stopped one
+    # ignores its ticks, so it must not round either.
+    module WholeElapsed
+      def tick(seconds = 1)
+        super
+        @elapsed = WholeSeconds.snap(@elapsed, seconds) if running?
+        self
+      end
+    end
+
+    Charming::Components::Stopwatch.prepend(WholeElapsed)
 
     # charming's ActivityIndicator draws one glyph per column: wide glyphs (CJK,
     # emoji) made the bar up to twice its width, and the label left the pane.

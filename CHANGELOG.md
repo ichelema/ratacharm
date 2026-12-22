@@ -21,3 +21,4 @@ All notable changes to ratacharm are listed here. The format follows
 - The last progress a task reports shows before its `on_task` action runs, even when the result arrives right behind it and the action quits or takes long (ICH-211).
 - A `Timer` ticked by fractions of a second (0.1, 1/3, 1/60) expires on the tick that reaches its duration, not one tick later (ICH-211).
 - An `ActivityIndicator` with wide glyphs in `chars:` (CJK, emoji) keeps its width: the label and its ellipsis are no longer cut (ICH-211).
+- A `Stopwatch` ticked by fractions of a second (0.1, 1/3, 1/60) shows each second on the tick that reaches it, not one tick later (ICH-813).

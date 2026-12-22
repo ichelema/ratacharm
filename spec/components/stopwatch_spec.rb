@@ -43,6 +43,54 @@ RSpec.describe Ratacharm::Components::Stopwatch do
     expect([stopwatch.elapsed, row(stopwatch, 5)]).to eq([3.0, "00:03"])
   end
 
+  # Charming kept the float error of each tick: ten ticks of 0.1 made 0.9999999999999999 s.
+  it "shows a second on the tick that reaches it, not one tick later" do
+    stopwatch = described_class.new.start
+
+    9.times { stopwatch.tick(0.1) }
+    expect(row(stopwatch, 5)).to eq("00:00")
+    stopwatch.tick(0.1)
+    expect([stopwatch.elapsed, row(stopwatch, 5)]).to match([eql(1.0), "00:01"])
+  end
+
+  it "reaches every whole second of an hour on its tick, whatever the fraction" do
+    {0.1 => 10, 0.2 => 5, 1.0 / 3 => 3, 1.0 / 30 => 30, 1.0 / 60 => 60}.each do |step, ticks|
+      stopwatch = described_class.new.start
+      wrong = (1..3600).reject do |second|
+        (ticks - 1).times { stopwatch.tick(step) }
+        [stopwatch.elapsed.floor, stopwatch.tick(step).elapsed] == [second - 1, second]
+      end
+
+      expect(wrong).to be_empty, "ticks of #{step}: wrong at #{wrong.first(5)} s"
+    end
+  end
+
+  it "keeps the fraction between two seconds, through a pause too" do
+    expect(described_class.new.start.tick(0.25).tick(0.25).tick(0.25).elapsed).to eql(0.75)
+
+    paused = described_class.new.start
+    5.times { paused.tick(0.1) }
+    paused.stop.tick(0.1).start
+    5.times { paused.tick(0.1) }
+    expect(paused.elapsed).to eql(1.0)
+  end
+
+  it "does not round while stopped, however long the tick" do
+    expect(described_class.new.start.tick(0.995).stop.tick(10).elapsed).to eql(0.995)
+  end
+
+  it "takes the time for a whole second only within a thousandth of the tick" do
+    expect(described_class.new.start.tick(0.9995).elapsed).to eql(1.0)
+    expect(described_class.new.start.tick(0.995).elapsed).to eql(0.995)
+    expect(described_class.new.start.tick(0.0001).elapsed).to eql(0.0001)
+    expect(described_class.new.start.tick(0.125).tick(125).elapsed).to eql(125.125) # exactly a thousandth
+  end
+
+  it "adds a whole and an infinite tick as Charming does" do
+    expect(described_class.new.start.tick(2).tick(3).elapsed).to be(5)
+    expect(described_class.new.start.tick(Float::INFINITY).elapsed).to eq(Float::INFINITY)
+  end
+
   it "toggles between running and stopped" do
     stopwatch = described_class.new
 

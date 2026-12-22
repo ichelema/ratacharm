@@ -604,6 +604,8 @@ Charming already has the fix:
 - a `Timer` ticked by fractions of a second expires on the tick that reaches its
   duration (Charming kept the float error: one second in ticks of 0.1 took
   eleven);
+- a `Stopwatch` ticked by fractions of a second shows each second on the tick that
+  reaches it (same float error: ten ticks of 0.1 still showed `00:00`);
 - an `ActivityIndicator` whose `chars:` are wide (CJK, emoji) keeps its width, so
   the label stays in the pane; a space fills a column no glyph fits in.
 
