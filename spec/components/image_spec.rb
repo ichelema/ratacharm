@@ -40,6 +40,19 @@ RSpec.describe Ratacharm::Components::Image do
     expect { screen_text(described_class.new(source: source, rows: 200, cols: 200), width: 4, height: 2) }.not_to raise_error
   end
 
+  # Rows past a shorter pane were drawn over the widgets below it.
+  it "draws only the rows that both the pane and the image have" do
+    counts = lambda do |rows:, pane_height:|
+      tall = described_class.new(source: source, rows: rows, cols: 3)
+      pane = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 6, height: pane_height)
+      draw_text(width: 6, height: 5) { |frame, _| tall.draw(frame, pane) }
+        .lines.map { |line| line.scan(Charming::Image::Protocol::Kitty::PLACEHOLDER).length }
+    end
+
+    expect(counts.call(rows: 4, pane_height: 2)).to eq([3, 3, 0, 0, 0])
+    expect(counts.call(rows: 2, pane_height: 4)).to eq([3, 3, 0, 0, 0])
+  end
+
   it "refuses sizes the Kitty diacritics cannot encode, when built" do
     expect { described_class.new(source: source, rows: 298, cols: 2) }.to raise_error(ArgumentError, /at most 297 cells/)
   end
