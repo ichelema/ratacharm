@@ -206,17 +206,11 @@ module RuntimeSpecApps
     end
   end
 
-  # A view whose draw raises: Charming rescues string views inside the action,
-  # Ratacharm views fail later, at draw time.
+  # The given view, whose draw raises: Charming rescues string views inside the
+  # action, Ratacharm views fail later, at draw time.
   module DrawErrors
-    class HomeController < Charming::Controller
-      include Ratacharm::ControllerHelpers
-
-      def show = draw(Ratacharm::View.new.tap { |v| v.define_singleton_method(:draw) { |_f, _a| raise "draw failed" } })
-    end
-
-    class Application < Charming::Application
-      routes { root "home#show" }
+    class RaisingView < Ratacharm::View
+      def draw(_frame, _area) = raise(error)
     end
 
     # draw misspelled, in a view and in a component.
@@ -228,29 +222,19 @@ module RuntimeSpecApps
       def drow(frame, area) = nil
     end
 
-    class HostView < Ratacharm::View
-      def draw(frame, area) = widget.draw(frame, area)
-    end
-
-    class TypoViewController < Charming::Controller
+    class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
 
-      def show = draw(TypoView.new)
+      def show = draw(application.view)
     end
 
-    class TypoComponentController < Charming::Controller
-      include Ratacharm::ControllerHelpers
+    class Application < Charming::Application
+      attr_accessor :view
 
-      def show = draw(HostView.new(widget: TypoComponent.new))
+      routes { root "home#show" }
     end
 
-    class TypoViewApplication < Charming::Application
-      routes { root "typo_view#show" }
-    end
-
-    class TypoComponentApplication < Charming::Application
-      routes { root "typo_component#show" }
-    end
+    def self.app(view) = Application.new.tap { |app| app.view = view }
   end
 
   # coalesce_input: a held key's auto-repeat burst reaches the app once.
@@ -405,28 +389,28 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
     end
 
     it "shows draw errors on the first frame and after a dismissal instead of crashing" do
-      frames = run_app(RuntimeSpecApps::DrawErrors::Application.new, keystroke("z"), keystroke("q"), quit: false, width: 50, height: 14)
+      frames = run_app(RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: "draw failed")), keystroke("z"), keystroke("q"), quit: false, width: 50, height: 14)
 
       expect(frames.size).to eq(2)
       expect(frames).to all(include("draw failed"))
     end
 
     # ICH-377: NotImplementedError is a ScriptError, which a bare rescue lets through.
-    {"view" => RuntimeSpecApps::DrawErrors::TypoViewApplication, "component" => RuntimeSpecApps::DrawErrors::TypoComponentApplication}.each do |kind, app_class|
+    {"view" => RuntimeSpecApps::DrawErrors::TypoView, "component" => RuntimeSpecApps::DrawErrors::TypoComponent}.each do |kind, view_class|
       it "shows a #{kind} without draw, on the first frame and after a dismissal, until q" do
-        frames = run_app(app_class.new, keystroke("z"), keystroke("q"), quit: false)
+        frames = run_app(RuntimeSpecApps::DrawErrors.app(view_class.new), keystroke("z"), keystroke("q"), quit: false)
 
         expect(frames.size).to eq(2)
         # The panel wraps the message.
-        expect(frames).to all(include("NotImplementedError").and(include("Typo#{kind.capitalize}#draw(frame,")).and(include("not implemented")))
+        expect(frames).to all(include("NotImplementedError", "#{view_class}#draw(frame,", "not implemented"))
       end
     end
 
     it "lets exit and a LoadError out of a draw" do
       [SystemExit, LoadError].each do |error|
-        allow_any_instance_of(RuntimeSpecApps::DrawErrors::TypoView).to receive(:draw).and_raise(error)
+        app = RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: error))
 
-        expect { run_app(RuntimeSpecApps::DrawErrors::TypoViewApplication.new, keystroke("q"), quit: false) }.to raise_error(error)
+        expect { run_app(app, keystroke("q"), quit: false) }.to raise_error(error)
       end
     end
 
