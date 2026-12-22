@@ -19,6 +19,7 @@ module HangupSpec
       include Ratacharm::ControllerHelpers
 
       key "space", :count
+      key "s", :nap
 
       def show
         text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
@@ -27,6 +28,11 @@ module HangupSpec
 
       def count
         session[:presses] = session[:presses].to_i + 1
+        show
+      end
+
+      def nap
+        sleep(0.6)
         show
       end
     end
@@ -212,6 +218,33 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
 
         expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
       end
+    end
+  end
+
+  # ICH-376: ratatui found no cell changed and wrote nothing, so what another
+  # program had written on the screen stayed. The text does not change here: it
+  # comes again only with a frame that writes every cell.
+  it "writes the whole screen again after a resize there and back while an action runs" do
+    with_persist_app do |app|
+      app.write("s")
+      sleep(0.2) # inside the action
+      app.resize(20, 60)
+      sleep(0.1)
+      app.resize(24, 80)
+      app.output.clear
+
+      expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+    end
+  end
+
+  it "writes the whole screen again after SIGSTOP and SIGCONT" do
+    with_persist_app do |app|
+      app.signal("STOP")
+      sleep(0.1)
+      app.output.clear
+      app.signal("CONT")
+
+      expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
     end
   end
 

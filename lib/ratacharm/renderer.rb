@@ -9,7 +9,11 @@ module Ratacharm
   #   converted to ratatui spans, so it shows colors instead of escape codes
   # Views draw on a ClippedFrame, never on the raw RatatuiRuby frame.
   class Renderer
+    # Blank cells that differ from plain blanks in the buffer, not on the screen.
+    HIDDEN_BLANKS = RatatuiRuby::Widgets::Block.new(borders: [], style: RatatuiRuby::Style::Style.new(modifiers: [:hidden]))
+
     def render(body)
+      wipe if @invalidated
       if body.respond_to?(:call)
         RatatuiRuby.draw { |frame| body.call(ClippedFrame.new(frame)) }
       elsif body.respond_to?(:draw)
@@ -19,8 +23,24 @@ module Ratacharm
       end
     end
 
-    # Repaints are unconditional in ratatui's buffers; nothing to invalidate.
-    def invalidate = nil
+    # ratatui diffs each frame with the previous buffer and writes only the cells
+    # that changed: after a resize back to the same size, or a SIGCONT, what
+    # something else wrote on the screen stayed there. The next render wipes the
+    # screen first. Only a flag: Runtime#resume calls this in SIGCONT's trap.
+    def invalidate = @invalidated = true
+
+    private
+
+    # Terminal#clear, which RatatuiRuby doesn't expose: every cell differs between
+    # the two frames, so the second one writes them all. It is plain blanks, like
+    # the screen under the first frame: over the hidden ones ratatui also writes
+    # the trailing cell of an emoji like ❤️, which shifts the row by a column. The
+    # flag drops first: a SIGCONT in here holds for the next render.
+    def wipe
+      @invalidated = false
+      RatatuiRuby.draw(HIDDEN_BLANKS)
+      RatatuiRuby.draw(RatatuiRuby::Widgets::Clear.new)
+    end
   end
 
   # RatatuiRuby's Frame with every widget area clipped to the buffer. ratatui's
