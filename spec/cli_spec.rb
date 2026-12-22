@@ -19,7 +19,7 @@ RSpec.describe Ratacharm::CLI do
 
   def read(path) = File.read(File.join(app, path))
 
-  def files(dir) = Dir.glob("**/*", base: dir).select { |path| File.file?(File.join(dir, path)) }.to_h { |path| [path, File.read(File.join(dir, path))] }
+  def files(dir) = Dir.glob("#{dir}/**/*").select { |path| File.file?(path) }.to_h { |path| [path, File.read(path)] }
 
   it "creates a Ratacharm app with new" do
     expect(cli("new", "demo")).to eq(0)
@@ -174,20 +174,19 @@ RSpec.describe Ratacharm::CLI do
     commands = generators.to_h { |args| [["generate", *args], "Run this generator from a Ratacharm app root\n"] }
     commands[%w[db:install sqlite3]] = "Run this command from a Ratacharm app root\n"
 
-    [{}, {"config/routes.rb" => "Demo::Application.routes do\nend\n"},
-      {"app/controllers/application_controller.rb" => "module Demo\n  class ApplicationController\n  end\nend\n"}].each_with_index do |present, index|
+    [[], ["config/routes.rb"], ["app/controllers/application_controller.rb"]].each_with_index do |present, index|
       dir = File.join(@tmp, "outside#{index}")
-      present.merge("demo.gemspec" => "").each do |path, content|
+      ["demo.gemspec", *present].each do |path|
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
-        File.write(File.join(dir, path), content)
+        FileUtils.touch(File.join(dir, path))
       end
+      before = files(dir)
 
       commands.each do |argv, message|
-        err.truncate(0)
-        err.rewind
+        err.reopen(+"")
         expect([argv, cli(*argv, pwd: dir), err.string]).to eq([argv, 1, message])
       end
-      expect(files(dir)).to eq(present.merge("demo.gemspec" => ""))
+      expect(files(dir)).to eq(before)
     end
   end
 
