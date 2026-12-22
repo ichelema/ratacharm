@@ -11,8 +11,8 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 - F6 in corso: ICH-372…ICH-377 chiuse, restano ICH-211, ICH-378 e ICH-379.
 - ICH-722, ICH-712, ICH-672, ICH-667, ICH-632, ICH-641, ICH-714, ICH-715, ICH-716, ICH-718,
   ICH-721, ICH-767, ICH-768, ICH-770, ICH-799 (resize andata e ritorno durante un'azione lenta di
-  un timer o di un task) e ICH-804 (chiedere a ratatui_ruby il binding di `Terminal::clear`) sono
-  in Backlog, fuori dall'ordine.
+  un timer o di un task), ICH-804 (chiedere a ratatui_ruby il binding di `Terminal::clear`) e
+  ICH-807 (ErrorScreen vuota dopo SIGTSTP e SIGCONT) sono in Backlog, fuori dall'ordine.
 - Ultima suite, sul branch della PR #57 (`369dba2`, uguale a `master` dopo il merge salvo i
   documenti): 1468 esempi, 0 fallimenti nelle tre configurazioni; coverage delle righe 99,89 %;
   `rubocop` pulito (150 file).

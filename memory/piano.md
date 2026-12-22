@@ -161,6 +161,9 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
 - ICH-804 (dalla review di ICH-376, low): segnalazione upstream, il binding di
   `Terminal::clear` in ratatui_ruby. Da solo non sostituisce i due frame di `Renderer#wipe`: vedi
   [ratatui-ruby.md](ratatui-ruby.md).
+- ICH-807 (dal verify di ICH-377, low, classe "Modalità errore di Charming"): dopo SIGTSTP e
+  SIGCONT l'ErrorScreen resta vuota fino al tasto successivo. `ErrorModeResize` aggiorna le
+  misure sul `ResizeEvent` di `notify_resize`, ma nessuno ridisegna.
 
 ## Classi con un punto comune
 
@@ -173,7 +176,7 @@ Una modifica nel punto comune chiude più issue della classe.
 | Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:97`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:43`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
-| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
+| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641, ICH-807; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#ratacharm_mouse_target` e da `Layout` (PR #26), e da `Toast#rect` con lo schermo dato dal controller (PR #27) | ICH-341, ICH-342, ICH-343, ICH-629 | ICH-369 (chiusa, PR #47: protocollo `open?`), ICH-370 (chiusa, PR #49: `Select#rect` e `Autocomplete#rect` da `Component.dropdown`), ICH-712 (lista dentro un Form o un Block), ICH-687 (chiusa, PR #48: `ControllerHelpers#mouse_response`) |
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364, ICH-672 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
