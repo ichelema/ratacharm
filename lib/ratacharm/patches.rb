@@ -192,25 +192,25 @@ module Ratacharm
 
       def indicator
         bar = super
-        return bar if columns(bar) == indicator_width
+        return bar if columns(Ansi.strip(bar)) == indicator_width
 
         bar = +""
         used = 0
+        last = "" # the bar's last grapheme, the only one an entry can join
         indicator_width.times do |position|
-          break if used == indicator_width
-
-          longer = bar + style.foreground(color_at(used)).render(char_at(position))
-          size = columns(longer)
+          tail = last + Ansi.strip(char_at(position))
+          size = used - columns(last) + columns(tail)
           break if size > indicator_width
 
-          bar = longer
+          bar << style.foreground(color_at([used, indicator_width - 1].min)).render(char_at(position))
           used = size
+          last = tail.grapheme_clusters.last.to_s
         end
         bar << (" " * (indicator_width - used))
       end
 
       def columns(text)
-        Ansi.strip(text).each_grapheme_cluster.tally.sum { |cluster, count| RatatuiRuby::Text.width(cluster) * count }
+        text.each_grapheme_cluster.tally.sum { |cluster, count| RatatuiRuby::Text.width(cluster) * count }
       end
     end
 
