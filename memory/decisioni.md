@@ -185,3 +185,15 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
       `NewCops`, una RuboCop più nuova porterebbe offense nuove.
     - Scartato `simplecov-cobertura`: in notcursesruby serve solo a Codecov nella CI, e
       ratacharm non ha CI.
+25. **2026-12-22 — Le issue si lavorano a gruppi** (scelta dell'utente, per ridurre i cicli). Le
+    72 issue aperte stanno nei 21 gruppi di «Gruppi di lavoro» in [piano.md](piano.md), uno per
+    PR, anche con label diverse. Sostituisce la regola della stessa label e l'ordine del titolo;
+    le eccezioni delle decisioni 11 e 22 diventano la norma.
+    - Motivo: in [metriche.jsonl](metriche.jsonl) (PR #25–#57), con stime 1 e 2, una issue in un
+      gruppo ha richiesto in media 26 minuti attivi e una issue singola 50. Il campione è
+      piccolo: 5 PR di gruppo, al massimo 4 issue ognuna. I gruppi 1 (12 issue) e 5 (8 issue)
+      superano questa misura.
+    - I gruppi seguono il punto del codice e la difficoltà, non il numero di issue: le PR #36 e
+      #49, con una sola issue, hanno richiesto 147 e 99 minuti di review.
+    - Le sole spec stanno insieme nel gruppo 1 perché non cambiano codice di produzione e
+      proteggono le correzioni dei gruppi seguenti.

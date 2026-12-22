@@ -38,13 +38,13 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 
 - La gravità è la priorità: critical = Urgent, high = High, medium = Medium, low = Low.
 - L'effort è la stima in taglie (XS…XL).
-- L'ordine è il numero nel titolo (`[001]`…`[104]`). La fase è la milestone (F1…F9).
+- L'ordine della revisione è il numero nel titolo (`[001]`…`[104]`), la fase è la milestone
+  (F1…F9). Dal 2026-12-22 l'ordine di lavoro è quello di «Gruppi di lavoro».
 - I numeri ICH seguono l'ordine: ICH-314 è la prima issue, ICH-417 l'ultima.
-- Le relazioni "blocks" di Linear indicano le dipendenze.
-- La sezione «Collegamenti» della descrizione ha la riga «Nella stessa PR» con le issue da fare
-  nello stesso branch (53 issue al 2026-11-22). In due gruppi il rimando non è
-  reciproco: ICH-341 cita ICH-342 e ICH-343, ma ICH-343 non ha la riga e ICH-342 cita solo
-  ICH-341; ICH-395 cita ICH-394, che cita solo ICH-393.
+- Le relazioni "blocks" di Linear indicano le dipendenze tra gruppi diversi. Dentro un gruppo non
+  se ne creano: `2_work-issue` si ferma se il bloccante non è chiuso.
+- La sezione «Collegamenti» della descrizione può avere la riga «Nella stessa PR». È superata da
+  «Gruppi di lavoro»: per esempio ICH-390 cita ICH-391, ma sta nel gruppo delle sole spec.
 - Ogni issue rimanda alla sua sezione di [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario,
   prova e correzione proposta. La riga RC- in [bug.md](bug.md) c'è solo finché l'issue è aperta.
 
@@ -68,13 +68,54 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
   nuova minor e dopo ICH-417. Il checkout Windows della PR #26 di Charming resta 0.4.x.
 - ICH-387 ha solo la prova dell'agente: riproducila prima di correggerla. Se non si riproduce,
   chiudila senza fermare la fase.
-- Una spec che copre codice già corretto viene subito prima della correzione che tocca quel
-  codice.
+- Una spec che copre codice già corretto viene prima della correzione che tocca quel codice: le
+  sole spec sono tutte nel gruppo 1.
 - Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
+
+## Gruppi di lavoro
+
+Un gruppo è un ciclo: un worktree, un branch, una PR (decisione 25 di
+[decisioni.md](decisioni.md)). I gruppi coprono le 72 issue aperte il 2026-12-22, esclusa ICH-813.
+Il prossimo gruppo è il primo della tabella con issue aperte. Le issue sono nell'ordine in cui
+lavorarle e in cui passarle ai comandi. Con la chiusura l'issue esce dalla tabella, e la riga esce
+quando il gruppo è vuoto.
+
+| # | Gruppo | Issue | Motivo e vincoli |
+|---|---|---|---|
+| 1 | Sole spec | ICH-390, ICH-398, ICH-400, ICH-402, ICH-404, ICH-410, ICH-411, ICH-412, ICH-413, ICH-414, ICH-415, ICH-416 | Nessun codice di produzione; ogni issue descrive già il suo mutante |
+| 2 | Livello di colore | ICH-378, ICH-379, ICH-403, ICH-768 | `ColorSupport.level` e `NO_COLOR`; ICH-378 è una piccola aggiunta e chiude F6 |
+| 3 | App generata e CLI | ICH-380, ICH-381, ICH-382, ICH-385 | Stesse `cli_spec` e `generators_spec`; i messaggi di ICH-382 sono coerenti con quello di ICH-381; ICH-385 chiede una scelta tra Sidebar e documentazione |
+| 4 | Esempi | ICH-386, ICH-387, ICH-210 | Stessa `examples_spec`; riproduci prima ICH-387 |
+| 5 | Form e campi | ICH-388, ICH-389, ICH-396, ICH-397, ICH-392, ICH-393, ICH-394, ICH-395 | Correzioni di poche righe; se la review va male, dividi dopo ICH-397 |
+| 6 | Tree | ICH-391, ICH-207 | Stesso `flatten` |
+| 7 | Viewport | ICH-399, ICH-401, ICH-208 | Stessa misura delle righe |
+| 8 | Numeri estremi | ICH-405, ICH-406, ICH-201, ICH-584 | `chart.rb`; ICH-584 usa la stessa soglia 1e300 in `ClippedFrame#safe` |
+| 9 | Tab nel testo | ICH-409, ICH-203 | `Ansi.expand_tabs`; dopo ICH-393 |
+| 10 | Codici ANSI | ICH-714, ICH-407, ICH-204 | `Ansi.text`; ICH-204 usa la scelta di ICH-407 e il Toast di ICH-409 |
+| 11 | Focus | ICH-408, ICH-205, ICH-767 | Block con una View e fermate di Tab |
+| 12 | Table | ICH-200, ICH-206 | Stessa `table.rb`; ICH-206 tocca anche il filtro di List |
+| 13 | Patch di Charming | ICH-641, ICH-807, ICH-417 | Stesso `patches.rb`; codice delicato |
+| 14 | Nomi nei generatori | ICH-574, ICH-575, ICH-563 | `ModuleNameCheck` e `ActionNameCheck` |
+| 15 | Nomi che collidono | ICH-667, ICH-721, ICH-718 | La scelta di ICH-667 decide se `theme` entra tra i nomi riservati di ICH-721 |
+| 16 | Palette e `render` | ICH-715, ICH-716 | Stesso ripiego `render("")` di Shell; riproduci prima ICH-715 |
+| 17 | Backend | ICH-553, ICH-583, ICH-799 | ICH-583 e ICH-799 stanno in `Backend#poll`; ICH-799 può restare senza soluzione |
+| 18 | Upstream | ICH-534, ICH-535, ICH-804, ICH-770, ICH-632 | Ricerca e segnalazioni, poco codice; una issue su un repository esterno si apre solo con l'ok dell'utente |
+| 19 | Tendina in Form e Block | ICH-712 | Da sola: cambia il pane del Form verso l'alto |
+| 20 | Solo tasto sinistro | ICH-722 | Da sola: tocca circa 12 componenti |
+| 21 | Offset delle liste | ICH-672 | Da sola: `ListState` non ha un setter dell'offset |
+
+- Un'issue che si blocca (non si riproduce, o chiede una scelta lunga) esce dal gruppo e le altre
+  proseguono.
+- Un'issue nuova entra nel gruppo aperto che tocca lo stesso punto del codice; se non c'è, è un
+  gruppo nuovo in fondo. Non mettere due issue delicate con cause diverse nello stesso gruppo.
+- Dipendenze tra gruppi, in Linear come "blocks": ICH-390 → ICH-391 e ICH-207; ICH-398 → ICH-399;
+  ICH-400 → ICH-401 e ICH-208; ICH-402 → ICH-403; ICH-404 → ICH-405, ICH-406 e ICH-201;
+  ICH-410 → ICH-200; ICH-411 → ICH-206; ICH-412 e ICH-393 → ICH-203; ICH-409 → ICH-204.
 
 ## Issue fuori dalla revisione, dentro l'ordine
 
-Issue aperte prima della revisione completa, con il punto dell'ordine in cui farle.
+Issue aperte prima della revisione completa, con le issue da fare prima e il motivo. Il gruppo di
+ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 
 - ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
   di ICH-338 e ICH-372.

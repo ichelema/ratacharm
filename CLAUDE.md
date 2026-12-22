@@ -63,9 +63,9 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
 ### Regole
 
-- **Scelta**: prendi la prima issue aperta nell'ordine del titolo (`[001]`…`[104]`), con le
-  eccezioni di [memory/piano.md](memory/piano.md). Le issue che la bloccano devono essere già in
-  `master`.
+- **Scelta**: prendi il primo gruppo con issue aperte nella tabella «Gruppi di lavoro» di
+  [memory/piano.md](memory/piano.md), con tutte le sue issue aperte. Le issue che lo bloccano
+  devono essere già in `master`.
 - **Inizio**: all'avvio di `2_work-issue`, leggi l'issue in Linear e, se viene dalla revisione
   completa, la sua sezione in `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e
   sulla classe dell'issue (non farlo nel turno che propone solo `1_create-worktree`).
@@ -93,13 +93,11 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   dell'issue: bug → `bug`, miglioramento o refactoring → `improvments`. Usa la label solo se il
   tipo manca. Chiede il prefisso quando né il tipo né la label lo indicano, per esempio con
   `Documentation` o `Performance`. Il nome esatto lo conferma lo step 1.
-- **Più issue in un branch** solo se hanno la stessa label. È una regola del progetto, più
-  stretta del comando, che chiede solo lo stesso prefisso. Eccezione: issue della stessa classe
-  di [memory/piano.md](memory/piano.md) che si citano a vicenda nella riga «Nella stessa PR»
-  vanno nello stesso branch anche con label diverse. Il prefisso segue la label della
-  maggioranza, `bug` a parità: allo step 1 usalo senza chiedere. Decidi il gruppo prima dello
-  step 1: parti dalla riga «Nella stessa PR» nella sezione «Collegamenti» di ogni issue. Passa lo
-  stesso elenco di issue nello stesso ordine al passo 1 (`master ICH-326 ICH-327` →
+- **Più issue in un branch**: un gruppo di «Gruppi di lavoro» va in un solo branch e in una sola
+  PR, anche con label diverse. La tabella prevale sulla riga «Nella stessa PR» delle issue. Se
+  cambi un gruppo, aggiorna la tabella prima dello step 1. Il prefisso è `bug` se almeno metà
+  delle issue ha la label `Bug`, altrimenti `improvments`: allo step 1 usalo senza chiedere.
+  Passa lo stesso elenco di issue nello stesso ordine al passo 1 (`master ICH-326 ICH-327` →
   `bug/ICH-326-327`) e ai passi di lavoro e review (`ICH-326 ICH-327`), che ricavano il branch da
   quell'elenco; `5_remove-worktree` usa invece il nome del worktree (`bug+ICH-326-327`).
 - **Prima la spec**: scrivi una spec che fallisce sul codice vecchio per il motivo giusto. In
@@ -107,9 +105,9 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
   un draw che non torna vedi [memory/test.md](memory/test.md).
 - **Correzione**: la più piccola che soddisfa i criteri di accettazione. Se l'issue sta in una
   classe con un punto comune ([memory/piano.md](memory/piano.md)), correggi in quel punto. Se
-  la stessa modifica corregge altre issue della classe con la stessa label, anche più avanti
-  nell'ordine, mettile nel gruppo prima dello step 1. Se lo scopri durante il lavoro, non
-  chiuderle in silenzio: chiedi all'utente.
+  la stessa modifica corregge altre issue della classe, anche in un gruppo più avanti, spostale
+  nel gruppo prima dello step 1. Se lo scopri durante il lavoro, non chiuderle in silenzio:
+  chiedi all'utente.
 - **Confine accanto al bug**: una mutazione realistica della correzione deve far fallire almeno
   una spec. Nella revisione completa 27 mutazioni realistiche passavano la suite: le spec dei
   fix fissavano il caso del bug, non il confine accanto.
