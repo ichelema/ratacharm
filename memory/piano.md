@@ -75,7 +75,7 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 ## Gruppi di lavoro
 
 Un gruppo è un ciclo: un worktree, un branch, una PR (decisione 25 di
-[decisioni.md](decisioni.md)). I gruppi coprono le 72 issue aperte il 2026-12-22, esclusa ICH-813.
+[decisioni.md](decisioni.md)). I gruppi coprono le 72 issue aperte il 2026-12-22.
 Il prossimo gruppo è il primo della tabella con issue aperte. Le issue sono nell'ordine in cui
 lavorarle e in cui passarle ai comandi. Con la chiusura l'issue esce dalla tabella, e la riga esce
 quando il gruppo è vuoto.

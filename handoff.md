@@ -6,35 +6,34 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 ## Stato
 
-- Ultimo merge su `master`: PR #57 (ICH-377, `31785b9`). Nessuna issue in corso, nessuna PR
-  aperta, nessun worktree aperto.
-- F6 in corso: ICH-372…ICH-377 chiuse, restano ICH-211, ICH-378 e ICH-379.
-- ICH-722, ICH-712, ICH-672, ICH-667, ICH-632, ICH-641, ICH-714, ICH-715, ICH-716, ICH-718,
-  ICH-721, ICH-767, ICH-768, ICH-770, ICH-799 (resize andata e ritorno durante un'azione lenta di
-  un timer o di un task), ICH-804 (chiedere a ratatui_ruby il binding di `Terminal::clear`) e
-  ICH-807 (ErrorScreen vuota dopo SIGTSTP e SIGCONT) sono in Backlog, fuori dall'ordine.
-- Ultima suite, sul branch della PR #57 (`369dba2`, uguale a `master` dopo il merge salvo i
-  documenti): 1468 esempi, 0 fallimenti nelle tre configurazioni; coverage delle righe 99,89 %;
+- Ultimo merge su `master`: PR #59 (ICH-813, `d68b0e4`). Prima, la PR #58 (ICH-211, `32bd9bb`).
+  Nessuna issue in corso, nessuna PR aperta.
+- La chiusura di ICH-211 è da fare: l'issue è Done in Linear, ma il worktree `bug+ICH-211` e il
+  branch locale esistono ancora, e mancano il retain e il record delle metriche della PR #58.
+- F6 in corso: restano ICH-378 e ICH-379, nel gruppo 2. Dal 2026-12-22 l'ordine di lavoro è la
+  tabella «Gruppi di lavoro» di [memory/piano.md](memory/piano.md).
+- Ultima suite, sul branch della PR #59 (`6b9a497`, uguale a `master` dopo il merge salvo i
+  documenti): 1493 esempi, 0 fallimenti nelle tre configurazioni; coverage delle righe 99,89 %;
   `rubocop` pulito (150 file).
 
 ## Prossimo passo
 
 1. Se non li hai già fatti, esegui i passi 1–4 di «Come riprendere il lavoro» in
    [CLAUDE.md](CLAUDE.md).
-2. La prossima issue è ICH-211 (compensare in ratacharm tre difetti di Charming:
-   ActivityIndicator, Timer e ultimo progresso dei task). Viene prima di ICH-378 per
-   [memory/piano.md](memory/piano.md), «Issue fuori dalla revisione, dentro l'ordine». Ha la label
-   `Bug`, quindi il branch è `bug/ICH-211`; non ha la riga «Nella stessa PR»: va da sola. Nessun
-   bloccante. Stima 3. Non viene dalla revisione completa: non ha una sezione in
-   `REPORT_REVIEW.md` né una riga in `memory/bug.md`. Le patch vanno in
-   `lib/ratacharm/patches.rb`, dopo i prepend su `Charming::Runtime`, e restano innocue quando
-   Charming ha già la correzione (decisione 3 di [memory/decisioni.md](memory/decisioni.md)). I
-   componenti `Timer` e `ActivityIndicator` di ratacharm usano quelli di Charming. Il terzo
-   difetto tocca il Runtime: codice delicato. Dopo ICH-211 viene ICH-378. Proponi il comando e
-   fermati.
+2. Se `git worktree list` mostra ancora `bug+ICH-211`, proponi questo comando e fermati:
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-211
+   /trinity:workflow:5_remove-worktree bug+ICH-211
+   ```
+
+3. Il prossimo lavoro è il gruppo 1, «Sole spec»: 12 issue in un solo branch e in una sola PR.
+   Hanno tutte la label `Improvement`, quindi il prefisso è `improvments`. Nessun bloccante. Non
+   c'è codice di produzione da cambiare: ogni spec deve fallire sul mutante descritto nella sua
+   issue. Dopo viene il gruppo 2, «Livello di colore» (ICH-378, ICH-379, ICH-403, ICH-768).
+   Proponi il comando e fermati.
+
+   ```text
+   /trinity:workflow:1_create-worktree master ICH-390 ICH-398 ICH-400 ICH-402 ICH-404 ICH-410 ICH-411 ICH-412 ICH-413 ICH-414 ICH-415 ICH-416
    ```
 
 ## Decisioni che servono all'utente
