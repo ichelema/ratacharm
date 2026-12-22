@@ -642,7 +642,10 @@ Charming already has the fix:
   the next key: crossterm 0.29 reports the resize and leaves the key on the
   terminal. The app hands crossterm the resize as soon as it sees the new size,
   at most 50 ms later. The same holds after a resize that returns to the old
-  size within 50 ms, which the app never sees.
+  size within 50 ms, or while a slow action started by a timer or a task runs:
+  the app does not see that resize, so it does not repaint the whole screen
+  either, and what another program wrote on it stays until the next resize or
+  SIGCONT the app sees.
 
 ## Examples
 
