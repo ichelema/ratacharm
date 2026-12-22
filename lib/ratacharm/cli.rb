@@ -23,15 +23,43 @@ module Ratacharm
       "layout" => Generators::LayoutGenerator
     }.freeze
 
-    # Charming's CLI and generators print their usage errors through err.puts,
-    # naming their own executable ("Usage: charming generate screen NAME").
+    # What tells an app's root from another gem's checkout.
+    APP_FILES = %w[config/routes.rb app/controllers/application_controller.rb].freeze
+
+    # Charming's CLI and generators print their errors through err.puts, naming
+    # their own executable ("Usage: charming generate screen NAME", "Run
+    # `charming db:install sqlite3` first.") and "a Charming app root".
     class OwnName < SimpleDelegator
-      def puts(*lines) = super(*lines.map { |line| line.to_s.sub(/\AUsage: charming /, "Usage: ratacharm ") })
+      def puts(*lines) = super(*lines.map { |line| own_name(line.to_s) })
+
+      private
+
+      def own_name(line)
+        line.sub(/\AUsage: charming /, "Usage: ratacharm ").gsub("`charming ", "`ratacharm ").sub("Charming app root", "Ratacharm app root")
+      end
     end
 
     private
 
     def err = OwnName.new(super)
+
+    # Charming's generators and db:install take any directory with a *.gemspec
+    # for an app, and find out halfway, with files already written.
+    def require_app_root(what)
+      return if APP_FILES.all? { |path| File.file?(File.join(pwd, path)) }
+
+      raise Charming::Generators::Error, "Run this #{what} from a Ratacharm app root"
+    end
+
+    def generator(...)
+      require_app_root("generator")
+      super
+    end
+
+    def database(command, args)
+      require_app_root("command") if command == "db:install"
+      super
+    end
 
     def new_app(args)
       force = args.delete("--force")
