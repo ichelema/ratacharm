@@ -13,8 +13,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
 
 | ID | Gravità | Bug | File | Stato |
 |---|---|---|---|---|
-| RC-CORE-9 | low | La cache di Theme cresce senza limiti e non si invalida mai | `theme.rb:15` | aperto (ICH-379, PR #61) |
-| RC-CORE-13 | low | Backend::Size: i rami Hash e passthrough sono codice morto | `backend.rb:180` | aperto (ICH-378, PR #61) |
 | RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (ICH-417; plausibile, non riproducibile qui) |
 | RC-ENV-6 | low | examples/animation: se il terminale ha 0 colonne all'avvio, la view solleva ArgumentError e lo schermo resta vuoto anche dopo il resize, finché non si preme un tasto | `examples/animation/app.rb:19` | aperto (ICH-387; prova solo dell'agente) |
 | RC-GEN-6 | low | I generatori scrivono in qualsiasi cartella con un *.gemspec: nel checkout di ratacharm, generate screen lascia 6 file e rompe la suite | `generators/screen_generator.rb:11` | aperto (ICH-381) |
@@ -34,7 +32,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
 | RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto (ICH-409) |
 | RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto (ICH-408) |
 | RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto (ICH-389) |
-| RC-VIS-4 | low | Progressbar: il gradient ignora Charming::UI::ColorSupport.level e manda sempre colori a 24 bit | `components/progressbar.rb:83` | aperto (ICH-403, PR #61) |
 | RC-VIS-5 | low | Chart: etichette e lettura arrotondate a 2 decimali danno 0 per dati piccoli e '-0' per negativi piccoli | `components/chart.rb:148` | aperto (ICH-406) |
 | RC-VIS-7 | low | Timer, Stopwatch, Spinner, Gauge e Audio mostrano come testo gli escape di un'etichetta con lo stile di Charming | `components/timer.rb:43` | aperto (ICH-407) |
 | RC-VIS-8 | low | Chart: un valore solo, o una serie costante, oltre 2**53 non si disegna, perché l'allargamento di ±1 si perde nei Float | `components/chart.rb:189` | aperto (ICH-405) |

@@ -31,6 +31,8 @@ prossimo passo è in [handoff.md](../handoff.md).
   grafema che un SGR taglia in `Ansi.line`.
 - F5 chiusa: ICH-356…ICH-371, PR #38…#47, #49 e #51. Le PR #48 e #50 hanno chiuso ICH-687 e
   ICH-202, fuori dalla revisione.
+- F6 chiusa: ICH-372…ICH-379, PR #52…#57 e #61. Le PR #58 e #59 hanno chiuso ICH-211 e ICH-813,
+  fuori dalla revisione. La PR #61 ha chiuso anche ICH-403 della F8 e ICH-768.
 
 ## Le issue in Linear
 
@@ -82,7 +84,6 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 2 | Livello di colore | ICH-378, ICH-379, ICH-403, ICH-768 | `ColorSupport.level` e `NO_COLOR`; ICH-378 è una piccola aggiunta e chiude F6 |
 | 3 | App generata e CLI | ICH-380, ICH-381, ICH-382, ICH-385 | Stesse `cli_spec` e `generators_spec`; i messaggi di ICH-382 sono coerenti con quello di ICH-381; ICH-385 chiede una scelta tra Sidebar e documentazione |
 | 4 | Esempi | ICH-386, ICH-387, ICH-210 | Stessa `examples_spec`; riproduci prima ICH-387 |
 | 5 | Form e campi | ICH-388, ICH-389, ICH-396, ICH-397, ICH-392, ICH-393, ICH-394, ICH-395 | Correzioni di poche righe; se la review va male, dividi dopo ICH-397 |
@@ -189,8 +190,6 @@ ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
   TextInput, TextArea, Toast, HelpOverlay e Modal restano a ogni tasto per scelta dell'utente.
 - ICH-767 (low, aperta il 2026-12-17): un Toast chiuso che lascia subito il posto a un'altra
   notifica sullo stesso slot tiene il focus (limite di RC-OVL-2, ICH-371).
-- ICH-768 (low, aperta il 2026-12-17): con `NO_COLOR`, l'`Image` di Charming in `Embed` mostra
-  celle vuote (limite di RC-CORE-5, ICH-372).
 - ICH-770 (low, aperta il 2026-12-18): dopo un `init_terminal` fallito nello stesso processo
   crossterm crede ancora attivo il raw mode e un nuovo `init_terminal` non lo riaccende
   (limite di RC-ENV-2, ICH-373).
