@@ -209,8 +209,8 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
     trattenuta quando un risultato segue subito un progresso. Costa un frame per ogni coppia
     progresso-risultato (50 task insieme: 53 frame invece di 3). Se quel disegno solleva,
     l'ErrorScreen è aperta e il risultato va perso, come ogni evento in modalità errore. In una
-    spec usa `task_executor: Charming::Tasks::InlineExecutor` su `HeadlessRuntime`: con i thread
-    la coda non è sempre la stessa.
+    spec con `run_app` sostituisci `Charming::Tasks::ThreadedExecutor.new` con un
+    `InlineExecutor` sulla stessa coda: con i thread la coda non è sempre la stessa.
 31. **Larghezza dei glifi** (ICH-211). `Charming::UI::Width` e ratatui non concordano su alcuni
     glifi: `👍🏽` vale 4 colonne per Charming e 2 per ratatui, U+1F6D8 vale 1 e 2.
     `Patches::DisplayWidthBar` misura i glifi della barra di ActivityIndicator con

@@ -135,13 +135,25 @@ module PatchesSpec
 
       def show = paint("ready")
 
-      def load = run_job(:load).then { show }
+      def load
+        run_job(:load)
+        show
+      end
 
-      def break_progress = run_job(:broken).then { show }
+      def break_progress
+        run_job(:broken)
+        show
+      end
 
-      def burst = run_burst.then { show }
+      def burst
+        %i[one two three].each { |name| run_task(name) { name } }
+        show
+      end
 
-      def mixed = run_job(:load).then { burst }
+      def mixed
+        run_job(:load)
+        burst
+      end
 
       def progress
         Charming::Escape.register(Charming::Escape.title("p#{event.current}"))
@@ -163,8 +175,6 @@ module PatchesSpec
       def run_job(name)
         run_task(name) { |task| 3.times { |index| task.report(index + 1, of: 3) } }
       end
-
-      def run_burst = %i[one two three].each { |name| run_task(name) { name } }
 
       def paint(text) = draw(Ratacharm::Components::Paragraph.new(text: text))
     end
@@ -324,19 +334,8 @@ RSpec.describe Ratacharm::Patches do
   describe "LastProgress" do
     # Inline tasks queue all their events before the loop reads the first one,
     # as a thread that reports and returns between two frames does.
-    def run_inline(app, *keys)
-      renderer = Ratacharm::TestHelper::RecordingRenderer.new
-      backend = Ratacharm::TestHelper::HeadlessBackend.new
-      headless(60, 16) do
-        RatatuiRuby.clear_events
-        [*keys, "ctrl+c", "ctrl+c"].each { |key| keystroke(key).then { |event| RatatuiRuby.inject_test_event(event.type, event.data) } }
-        Timeout.timeout(5) do
-          Ratacharm::TestHelper::HeadlessRuntime.new(
-            app, backend: backend, renderer: renderer, task_executor: Charming::Tasks::InlineExecutor
-          ).run
-        end
-      end
-      [renderer.frames.map(&:strip), backend.escapes.map(&:payload)]
+    before do
+      allow(Charming::Tasks::ThreadedExecutor).to receive(:new) { |queue| Charming::Tasks::InlineExecutor.new(queue) }
     end
 
     let(:app) { PatchesSpec::Progress::Application.new }
@@ -345,35 +344,33 @@ RSpec.describe Ratacharm::Patches do
     # the last progress never showed.
     it "draws a task's last progress before on_task runs, and only the last" do
       app.session[:leave] = true
-      frames, = run_inline(app, "p")
+      frames = run_app(app, keystroke("p"))
 
       expect(app.session[:seen]).to eq("progress 3")
-      expect(frames).to eq(["ready", "ready", "progress 3"])
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3"])
     end
 
     it "writes every escape once and in order" do
-      frames, escapes = run_inline(app, "p")
+      frames = run_app(app, keystroke("p"))
 
-      expect(frames).to eq(["ready", "ready", "progress 3", "done"])
-      expect(escapes).to eq(%w[p1 p2 p3 done].map { |title| Charming::Escape.title(title).payload })
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "done"])
+      expect(frames.escapes.map(&:payload)).to eq(%w[p1 p2 p3 done].map { |title| Charming::Escape.title(title).payload })
     end
 
     it "still draws a burst of results once" do
-      frames, = run_inline(app, "r")
+      frames = run_app(app, keystroke("r"))
 
-      expect(frames).to eq(["ready", "ready", "landed 3"])
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "landed 3"])
     end
 
     it "draws once the results that follow the one after the progress" do
-      frames, = run_inline(app, "m")
+      frames = run_app(app, keystroke("m"))
 
-      expect(frames).to eq(["ready", "ready", "progress 3", "landed 3"])
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "landed 3"])
     end
 
     it "shows the error screen, and does not run on_task over it, when the progress frame raises" do
-      frames, = run_inline(app, "b")
-
-      expect(frames.last).to include("kaboom-draw")
+      expect { run_app(app, keystroke("b")) }.to raise_error(RuntimeError, /kaboom-draw/)
       expect(app.session[:seen]).to be_nil
     end
   end

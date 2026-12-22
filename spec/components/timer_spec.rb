@@ -62,7 +62,7 @@ RSpec.describe Ratacharm::Components::Timer do
   it "reaches each whole second on its tick, and keeps what is left between two" do
     timer = described_class.new(duration: 2)
 
-    expect(Array.new(5) { timer.tick(0.2).remaining }).to match([be_within(1e-9).of(1.8), be_within(1e-9).of(1.6), be_within(1e-9).of(1.4), be_within(1e-9).of(1.2), eql(1.0)])
+    expect(Array.new(5) { timer.tick(0.2).remaining }).to match([1.8, 1.6, 1.4, 1.2].map { |left| be_within(1e-9).of(left) } + [eql(1.0)])
     expect(row(timer, 5)).to eq("00:01")
     expect(described_class.new(duration: 5).tick(1e-7).remaining).to be < 5
   end
