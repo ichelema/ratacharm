@@ -239,6 +239,23 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect([plain.offset, plain.column]).to eq([1, 1])
   end
 
+  it "ignores column: with wrap: true, so the wrapped rows keep their first columns" do
+    wrapped = described_class.new(content: "0123456789ABCDEFGHIJ", wrap: true, column: 3)
+
+    expect(shown(wrapped, width: 10, height: 2)).to eq(%w[0123456789 ABCDEFGHIJ])
+    expect(wrapped.column).to eq(0)
+  end
+
+  it "scrolls a Span sideways and wraps it, like a String" do
+    content = [RatatuiRuby::Text::Span.new(content: "0123456789ABCDEFGHIJ"), "x"]
+    sideways = described_class.new(content: content)
+    shown(sideways, width: 10, height: 2)
+    sideways.handle_key(key(:right))
+
+    expect(shown(sideways, width: 10, height: 2)).to eq(["123456789A", ""])
+    expect(shown(described_class.new(content: content, wrap: true), width: 10, height: 3)).to eq(%w[0123456789 ABCDEFGHIJ x])
+  end
+
   it "starts at the bottom with follow: true and clamps offset: from the start, as Charming does" do
     log = described_class.new(content: numbered(10).join("\n"), follow: true)
 
