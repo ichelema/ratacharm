@@ -41,8 +41,6 @@ module Ratacharm
 
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
-
-      track_buttons_only
       return size_event if @resized
 
       event, @peeked = @peeked, nil
@@ -229,8 +227,10 @@ module Ratacharm
 
       @any_motion = false
       write_escape(BUTTON_EVENT_TRACKING)
-    rescue ThreadError # resume's trap ran while the main thread was inside a $stdout write: the next read_event writes
-      @any_motion = true
+    rescue ThreadError
+      # resume's trap ran while the main thread was inside a $stdout write, whose
+      # lock Ruby won't take twice: fd 1 itself, where crossterm just wrote.
+      IO.for_fd(1, autoclose: false).syswrite(BUTTON_EVENT_TRACKING)
     end
 
     # A failed cleanup must not hide the error that started it.

@@ -193,18 +193,14 @@ RSpec.describe Ratacharm::Backend do
 
     # Ruby refuses a write to $stdout in SIGCONT's trap when the main thread is
     # already inside one.
-    it "turns them off at the next read, once, when the resume cannot write" do
+    it "turns them off on fd 1, as crossterm writes, when the resume cannot write to $stdout" do
       start(backend)
       expect { backend.enable_mouse_tracking }.to output(drags_only).to_stdout
       backend.suspend
       allow(backend).to receive(:write_escape).and_raise(ThreadError, "deadlock; recursive locking")
-      expect { backend.resume }.not_to raise_error
-      allow(backend).to receive(:write_escape).and_call_original
-      allow(backend).to receive(:size).and_return([20, 4])
-      backend.notify_resize # as Runtime#resume does: this read must write too
 
-      expect { backend.read_event }.to output(drags_only).to_stdout
-      expect { translate(RatatuiRuby::Event::None.new) }.not_to output.to_stdout
+      expect { backend.resume }.to output(drags_only).to_stdout_from_any_process
+      expect(backend).to have_received(:write_escape).with(drags_only).once
     end
 
     it "leaves the terminal alone with mouse_motion :all" do

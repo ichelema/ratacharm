@@ -20,7 +20,7 @@ module TerminalStartSpec
   # the action rescues that error itself and quits, with no read after it.
   # "w" quits a while after the pause, with no read after it.
   # On "p" the main thread writes to stdout outside a render, and stays inside
-  # that write until the spec reads.
+  # that write until the spec reads; "o" does the same, then quits like "w".
   PAUSE_APP = <<~RUBY
     require "ratacharm"
 
@@ -38,6 +38,7 @@ module TerminalStartSpec
         key "x", :pause_or_quit
         key "w", :pause_and_quit
         key "p", :print_dots
+        key "o", :print_dots_and_quit
         key "q", :quit
 
         def show
@@ -64,6 +65,12 @@ module TerminalStartSpec
         def print_dots
           $stdout.write("." * 100_000)
           show
+        end
+
+        def print_dots_and_quit
+          $stdout.write("." * 100_000)
+          sleep(0.3)
+          quit
         end
       end
 
@@ -383,36 +390,42 @@ RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "nee
   # SIGCONT's trap runs on the main thread: with stdout on a tty, a write to
   # $stdout there raises ThreadError when that thread is already inside one, and
   # the app exited.
-  it "goes on, with hover reports off, when SIGCONT comes while the app writes to stdout" do
-    Dir.mktmpdir do |dir|
-      script = File.join(dir, "app.rb")
-      File.write(script, TerminalStartSpec::PAUSE_APP)
-      screen, out = PTY.open
-      out.winsize = [24, 80]
-      app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: out)
-      output = "".b
-      play(app, screen, output) { output.include?("Ratacharm") }
+  {"p" => "draws a frame", "o" => "quits with no read after it"}.each do |key, outcome|
+    it "goes on, with hover reports off, when SIGCONT comes while an action writes to stdout and then #{outcome}" do
+      Dir.mktmpdir do |dir|
+        script = File.join(dir, "app.rb")
+        File.write(script, TerminalStartSpec::PAUSE_APP)
+        screen, out = PTY.open
+        out.winsize = [24, 80]
+        app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: out)
+        output = "".b
+        play(app, screen, output) { output.include?("Ratacharm") }
 
-      app.write("p")
-      play(app, screen, output) { output.include?("....") }
-      sleep(0.2) # the tty fills up again: the app is inside the write
-      Process.kill("TSTP", app.pid)
-      sleep(0.2) # its trap runs there, before the write can end
-      status = nil
-      play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WUNTRACED | Process::WNOHANG)&.last }
-      expect(status).to be_stopped
-      expect(output.count(".")).to be < 100_000
+        app.write(key)
+        play(app, screen, output) { output.include?("....") }
+        sleep(0.2) # the tty fills up again: the app is inside the write
+        Process.kill("TSTP", app.pid)
+        sleep(0.2) # its trap runs there, before the write can end
+        status = nil
+        play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WUNTRACED | Process::WNOHANG)&.last }
+        expect(status).to be_stopped
+        expect(output.count(".")).to be < 100_000
 
-      Process.kill("CONT", app.pid)
-      play(app, screen, output) { output.count(".") >= 100_000 && output.byteslice(output.rindex(".")..).include?("Ratacharm") }
-      play(app, screen, output) { !any_motion?(output) } # off at the read after the action
+        Process.kill("CONT", app.pid)
+        if key == "p"
+          play(app, screen, output) { output.count(".") >= 100_000 && output.byteslice(output.rindex(".")..).include?("Ratacharm") }
+          expect(any_motion?(output)).to be(false), "any-event tracking is on at the action's frame"
+          app.write("q")
+        end
 
-      app.write("q")
-      play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
-      expect(status).to be_success, app.stderr
-    ensure
-      app&.kill
-      [screen, out].each { it&.close }
+        play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+        expect(status).to be_success, app.stderr
+        app.slave.raw!
+        expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+      ensure
+        app&.kill
+        [screen, out].each { it&.close }
+      end
     end
   end
 end
