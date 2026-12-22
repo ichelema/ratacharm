@@ -87,7 +87,7 @@ module Ratacharm
     # key dismissed the error screen, the action ran at the old screen size and
     # ControllerHelpers registered the panes there, so clicks hit the wrong
     # component until the next resize. A resize now updates the screen, without
-    # running an action.
+    # running an action, and the frame after the error screen writes every cell.
     module ErrorModeResize
       private
 
@@ -95,6 +95,7 @@ module Ratacharm
         if event.is_a?(Charming::Events::ResizeEvent)
           @screen = Charming::Screen.new(width: event.width, height: event.height)
           @controller&.update_screen(@screen)
+          @renderer.invalidate if @renderer.respond_to?(:invalidate)
         end
         super
       end

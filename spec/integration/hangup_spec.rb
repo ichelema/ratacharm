@@ -9,6 +9,8 @@ require "tmpdir"
 
 module HangupSpec
   ROOT = File.expand_path("../..", __dir__)
+  # The lib directory rspec loaded, so bin/mutate's copy is what the child runs.
+  LIB = File.dirname($LOADED_FEATURES.find { it.end_with?("/ratacharm.rb") })
 
   # Counts presses in a persisted session; the third press shows a marker that
   # ratatui's diff writes in one run, so the spec knows every key was handled.
@@ -19,6 +21,7 @@ module HangupSpec
       include Ratacharm::ControllerHelpers
 
       key "space", :count
+      key "s", :nap
 
       def show
         text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
@@ -27,6 +30,11 @@ module HangupSpec
 
       def count
         session[:presses] = session[:presses].to_i + 1
+        show
+      end
+
+      def nap
+        sleep(0.6)
         show
       end
     end
@@ -45,7 +53,7 @@ module HangupSpec
     attr_reader :output
 
     def initialize(script, env: {}, wrapper: false, stdin: nil)
-      command = Shellwords.join([RbConfig.ruby, "-I", File.join(ROOT, "lib"), script])
+      command = Shellwords.join([RbConfig.ruby, "-I", LIB, script])
       command += " < #{Shellwords.escape(stdin)}" if stdin
       # A non-interactive sh takes the kernel's SIGHUP and dies without passing it
       # on: the app learns of the hangup only from its tty.
@@ -212,6 +220,46 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
 
         expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
       end
+    end
+  end
+
+  # ICH-376: ratatui found no cell changed and wrote nothing, so what another
+  # program had written on the screen stayed. The text does not change here: it
+  # comes again only with a frame that writes every cell.
+  it "writes the whole screen again after a resize there and back while an action runs" do
+    with_persist_app do |app|
+      app.write("s")
+      sleep(0.2) # inside the action
+      app.resize(20, 60)
+      sleep(0.1)
+      app.resize(24, 80)
+      app.output.clear
+
+      expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+    end
+  end
+
+  # ratatui clears the screen itself here, with the background color another
+  # program left on: the two blank frames look redundant and are not. On the test
+  # terminal a resize comes before the draw, so only a real one shows a guard.
+  it "writes both blank frames after a resize to a new size too" do
+    with_persist_app do |app|
+      app.output.clear
+      app.resize(30, 100)
+
+      expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no repaint:\n#{app.output.inspect}"
+      expect(app.output.count(" ")).to be >= 2 * 30 * 100
+    end
+  end
+
+  it "writes the whole screen again after SIGSTOP and SIGCONT" do
+    with_persist_app do |app|
+      app.signal("STOP")
+      sleep(0.1)
+      app.output.clear
+      app.signal("CONT")
+
+      expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
     end
   end
 
