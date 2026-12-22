@@ -117,8 +117,6 @@ quando il gruppo è vuoto.
 Issue aperte prima della revisione completa, con le issue da fare prima e il motivo. Il gruppo di
 ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 
-- ICH-211: in F6, dopo ICH-377: patch su Charming in `patches.rb`, dopo i prepend su Runtime
-  di ICH-338 e ICH-372.
 - ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
 - ICH-207: in F8, dopo ICH-391: il flatten nuovo tiene `Array(nodes)` e il caso
   `children: []` di ICH-390.
