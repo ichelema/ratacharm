@@ -113,6 +113,21 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(long.selected_node[:label]).to eq("n25")
   end
 
+  it "draws and picks a node with an empty children Array as a leaf, as Charming does" do
+    folder = {label: "empty_dir", children: []}
+    leaf = described_class.new(nodes: [folder])
+
+    expect(screen_text(leaf, width: 14, height: 1)).to eq(">   empty_dir \n")
+    expect(leaf.handle_key(key(:enter))).to eq(result.selected(folder))
+    expect(leaf.handle_mouse(pane_mouse(0))).to eq(result.handled)
+    expect(screen_text(leaf, width: 14, height: 1)).to eq(">   empty_dir \n")
+
+    expect(leaf.handle_key(key(:right))).to be_nil
+    leaf.expand_all!
+    leaf.nodes = [{label: "empty_dir", children: [{label: "new.rb"}]}]
+    expect(labels(leaf)).to eq(["empty_dir"]) # neither the click, the key nor expand_all! left it expanded
+  end
+
   it "expand_all! opens every branch" do
     expect(deep.rows.length).to eq(2)
     deep.expand_all!

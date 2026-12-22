@@ -208,6 +208,7 @@ RSpec.describe Ratacharm::Components::Calendar do
 
       expect([press.call(10, 0), press.call(1, 1), press.call(4, 1)]).to all(be_nil) # month and weekday headers
       expect([press.call(0, 2), press.call(3, 4), press.call(21, 3), press.call(4, 7)]).to all(be_nil)
+      expect([press.call(22, 4), press.call(23, 4)]).to all(be_nil) # right of Saturday 20, not Sunday 21
       expect(hidden.handle_mouse(click_at(1, 2))).to be_nil # May 31, not drawn
       expect(hidden.handle_mouse(click_at(13, 6))).to be_nil # July 2, not drawn
       expect(june.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 4, y: 4, motion: true))).to be_nil

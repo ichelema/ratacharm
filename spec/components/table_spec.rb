@@ -252,8 +252,17 @@ RSpec.describe Ratacharm::Components::Table do
       expect(files.rows.map(&:last)).to eq(%w[9 10 100])
       files.toggle_sort("size")
       expect(files.rows.map(&:last)).to eq(%w[100 10 9])
+      files.toggle_sort("size")
+      expect(files.rows.map(&:last)).to eq(%w[9 10 100])
       files.toggle_sort(:name)
       expect(files.rows.map(&:first)).to eq(%w[a.txt b.txt c.txt])
+    end
+
+    it "sorts decimals and negatives by value" do
+      # Two orders of 1.x: cut to integers they tie, and a sort may leave ties in any order.
+      [%w[1.9 1.5 1.2 10.5 9.25 -0.5], %w[1.5 1.9 1.2 10.5 9.25 -0.5]].each do |prices|
+        expect(described_class.new(rows: prices.zip).sort_by!(0).rows.flatten).to eq(%w[-0.5 1.2 1.5 1.9 9.25 10.5])
+      end
     end
 
     it "keeps the active sort when the rows are replaced" do
@@ -272,6 +281,30 @@ RSpec.describe Ratacharm::Components::Table do
       files.handle_mouse(click_at(0, x: header.index("size")))
       expect(files.rows.map(&:last)).to eq(%w[100 10 9])
       expect(files.handle_mouse(click_at(0, x: 1))).to be_nil # the "> " column
+    end
+
+    # Labels longer than their columns: every cell of a column shows its letter,
+    # so the blank cells are the gaps between columns. A click redraws the header
+    # (▲) and the order: a new table for each x.
+    it "sorts the column drawn under the click, on every cell of the header" do
+      rows = [%w[2 1 3], %w[3 2 1], %w[1 3 2]]
+      [8, 10, 13].each do |width|
+        (0...width).each do |x|
+          grid = described_class.new(rows: rows, header: %w[AAAAA BBBBB CCCCC])
+          letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
+          column = "ABC".index(letter)
+          expected = column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]
+
+          expect([grid.handle_mouse(click_at(0, x: x)), grid.rows]).to eq(expected), "x #{x} of #{width}, on #{letter.inspect}"
+        end
+      end
+    end
+
+    it "sorts from the first cell of a header without rows, which has no \"> \" column" do
+      empty = described_class.new(header: ["name"])
+
+      expect(lines(empty, width: 8, height: 2).first).to eq("name")
+      expect(empty.handle_mouse(click_at(0))).to eq(result.handled)
     end
 
     it "sorts on the header's label line, not on its blank margins" do
