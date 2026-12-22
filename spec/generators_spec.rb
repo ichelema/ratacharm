@@ -73,10 +73,13 @@ RSpec.describe "ratacharm generators" do
     app = generate_app
     readme = File.read(File.expand_path("../README.md", __dir__), encoding: "UTF-8")
 
-    [readme[/^## Quick start$.*?(?=^## )/m], read(app, "README.md"), read(app, "config/routes.rb")].each do |guide|
+    guides = [readme[/^## Quick start$.*?(?=^## )/m], read(app, "README.md"), read(app, "config/routes.rb")]
+    guides.each do |guide|
       expect(guide.gsub(/\s+(# )?/, " ")).to include("opens on the first screen")
       expect(guide).not_to match(/\broot "/)
     end
+    # Without a screen the app shows Charming's welcome, which suggests a root route.
+    expect(guides.first(2)).to all(match(/^bundle exec ratacharm generate screen home$.*^bundle exec (myapp|demo)\b/m))
   end
 
   it "points the Gemfile at the checkouts ratacharm and charming run from" do
