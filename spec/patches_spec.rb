@@ -117,7 +117,8 @@ module PatchesSpec
   end
 
   # "p" runs a task that reports progress, "b" one whose last progress frame
-  # raises, "r" three tasks without progress, "m" the first and then the last.
+  # raises, "r" three tasks without progress, "m" the first and then the last,
+  # "n" a task whose result comes after its progress and another task's result.
   module Progress
     class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
@@ -126,6 +127,7 @@ module PatchesSpec
       key "b", :break_progress
       key "r", :burst
       key "m", :mixed
+      key "n", :nested
 
       on_task_progress :load, action: :progress
       on_task_progress :broken, action: :broken_progress
@@ -155,12 +157,17 @@ module PatchesSpec
         burst
       end
 
+      def nested
+        run_task(:load) { |task| task.report(3) || run_task(:one) { 1 } }
+        show
+      end
+
       def progress
         Charming::Escape.register(Charming::Escape.title("p#{event.current}"))
         paint("progress #{event.current}")
       end
 
-      def broken_progress = draw(->(_frame) { raise "kaboom-draw" })
+      def broken_progress = draw(->(_frame) { raise session[:error] || "kaboom-draw" })
 
       def finish
         Charming::Escape.register(Charming::Escape.title("done"))
@@ -369,8 +376,24 @@ RSpec.describe Ratacharm::Patches do
       expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "landed 3"])
     end
 
+    it "draws the last progress before another task's result too" do
+      frames = run_app(app, keystroke("n"))
+
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "done"])
+    end
+
     it "shows the error screen, and does not run on_task over it, when the progress frame raises" do
-      expect { run_app(app, keystroke("b")) }.to raise_error(RuntimeError, /kaboom-draw/)
+      expect { run_app(app, keystroke("b")) }.to raise_error(RuntimeError, /Last frame:.*kaboom-draw.*press any key/m)
+      expect(app.session[:seen]).to be_nil
+    end
+
+    # Charming's log line joins the message and the backtrace, and raises on this
+    # pair: drawn outside the runtime's rescue, the frame closed the app.
+    it "stays open on the error screen when logging the progress frame's error raises" do
+      app.session[:error] = RuntimeError.new("\xC3\xA9".b).tap { |error| error.set_backtrace(["/srv/caffè/app.rb:1:in 'draw'"]) }
+      frames = run_app(app, keystroke("b"), keystroke("q"))
+
+      expect(frames.last).to include("Encoding::CompatibilityError").and include("press any key")
       expect(app.session[:seen]).to be_nil
     end
   end

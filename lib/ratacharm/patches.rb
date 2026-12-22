@@ -149,15 +149,17 @@ module Ratacharm
     # often follows the last progress at once: on_task ran before that progress
     # showed, and a handler that quit dropped it. A result now draws the
     # progress held just before it; bursts of progress, or of results, still
-    # draw once. When that draw raises, super sees the error screen's @error
-    # and drops the result, like every event but keys.
+    # draw once. It draws here, under process's rescue, like any other frame;
+    # when that draw shows the error screen the result is dropped, like every
+    # event but keys.
     module LastProgress
       private
 
-      def process(event, flush: true)
-        flush_pending if @after_progress && event.is_a?(Charming::Events::TaskEvent)
+      def dispatch_event(event)
+        after_progress = @after_progress
         @after_progress = event.is_a?(Charming::Events::TaskProgressEvent)
-        super
+        flush_pending if after_progress && event.is_a?(Charming::Events::TaskEvent)
+        super unless @error
       end
     end
 
