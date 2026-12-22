@@ -12,12 +12,15 @@ module Ratacharm
     # The ratatui Style for *token* in *theme*, or nil when the theme lacks the token
     # (custom themes may define only some of them).
     def self.style(theme, token)
-      styles = @cache[theme] ||= {}
       key = [token.to_sym, terminal_colors]
-      styles.fetch(key) do
-        styles[key] = Ansi.style(theme.style(token))
-      rescue ArgumentError
-        styles[key] = nil
+      (@cache[theme] || {}).fetch(key) do
+        style = begin
+          Ansi.style(theme.style(token))
+        rescue ArgumentError
+          nil
+        end
+        # Only now: the cache refuses a Symbol, and its error would hide the theme's.
+        (@cache[theme] ||= {})[key] = style
       end
     end
 

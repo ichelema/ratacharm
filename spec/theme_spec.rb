@@ -23,6 +23,20 @@ RSpec.describe Ratacharm::Theme do
     expect(described_class.style(theme, :title)).to equal(described_class.style(theme, "title"))
   end
 
+  it "keeps the tokens cached before when it caches another" do
+    title = described_class.style(theme, :title)
+    described_class.style(theme, :text)
+
+    expect(described_class.style(theme, :title)).to equal(title)
+  end
+
+  # The cache cannot hold a Symbol, and its own error hid the mistake.
+  it "says what is wrong with a theme given by name" do
+    [:nord, "nord", 1, nil].each do |name|
+      expect { described_class.style(name, :text) }.to raise_error(NoMethodError, /undefined method 'style' for/)
+    end
+  end
+
   it "returns nil for tokens the theme lacks" do
     expect(described_class.style(Charming::UI::Theme.new({text: {foreground: :red}}), :selected)).to be_nil
   end
