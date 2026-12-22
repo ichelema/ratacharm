@@ -192,7 +192,7 @@ RSpec.describe Ratacharm::Components::Scrollbar do
       {content_length: 40, viewport_length: 6, orientation: :vertical_right, length: 12},
       {content_length: 7, viewport_length: nil, orientation: :horizontal_top, length: 9},
       {content_length: 300, viewport_length: 24, orientation: :vertical_left, length: 10},
-      # the proportional position alone would draw the thumb off the first cell
+      # on the middle cell the proportional position alone draws a thumb off its center
       {content_length: 6, viewport_length: 3, orientation: :vertical_right, length: 5}
     ].each do |config|
       length = config[:length]
