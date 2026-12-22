@@ -218,6 +218,39 @@ module RuntimeSpecApps
     class Application < Charming::Application
       routes { root "home#show" }
     end
+
+    # draw misspelled, in a view and in a component.
+    class TypoView < Ratacharm::View
+      def drow(frame, area) = nil
+    end
+
+    class TypoComponent < Ratacharm::Component
+      def drow(frame, area) = nil
+    end
+
+    class HostView < Ratacharm::View
+      def draw(frame, area) = widget.draw(frame, area)
+    end
+
+    class TypoViewController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      def show = draw(TypoView.new)
+    end
+
+    class TypoComponentController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      def show = draw(HostView.new(widget: TypoComponent.new))
+    end
+
+    class TypoViewApplication < Charming::Application
+      routes { root "typo_view#show" }
+    end
+
+    class TypoComponentApplication < Charming::Application
+      routes { root "typo_component#show" }
+    end
   end
 
   # coalesce_input: a held key's auto-repeat burst reaches the app once.
@@ -376,6 +409,25 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
       expect(frames.size).to eq(2)
       expect(frames).to all(include("draw failed"))
+    end
+
+    # ICH-377: NotImplementedError is a ScriptError, which a bare rescue lets through.
+    {"view" => RuntimeSpecApps::DrawErrors::TypoViewApplication, "component" => RuntimeSpecApps::DrawErrors::TypoComponentApplication}.each do |kind, app_class|
+      it "shows a #{kind} without draw, on the first frame and after a dismissal, until q" do
+        frames = run_app(app_class.new, keystroke("z"), keystroke("q"), quit: false)
+
+        expect(frames.size).to eq(2)
+        # The panel wraps the message.
+        expect(frames).to all(include("NotImplementedError").and(include("Typo#{kind.capitalize}#draw(frame,")).and(include("not implemented")))
+      end
+    end
+
+    it "lets exit and a LoadError out of a draw" do
+      [SystemExit, LoadError].each do |error|
+        allow_any_instance_of(RuntimeSpecApps::DrawErrors::TypoView).to receive(:draw).and_raise(error)
+
+        expect { run_app(RuntimeSpecApps::DrawErrors::TypoViewApplication.new, keystroke("q"), quit: false) }.to raise_error(error)
+      end
     end
 
     describe "and a resize" do
