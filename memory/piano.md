@@ -44,7 +44,7 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 - Le relazioni "blocks" di Linear indicano le dipendenze tra gruppi diversi. Dentro un gruppo non
   se ne creano: `2_work-issue` si ferma se il bloccante non è chiuso.
 - La sezione «Collegamenti» della descrizione può avere la riga «Nella stessa PR». È superata da
-  «Gruppi di lavoro»: per esempio ICH-390 cita ICH-391, ma sta nel gruppo delle sole spec.
+  «Gruppi di lavoro»: per esempio ICH-390 citava ICH-391, ma era nel gruppo delle sole spec.
 - Ogni issue rimanda alla sua sezione di [REPORT_REVIEW.md](../REPORT_REVIEW.md), con scenario,
   prova e correzione proposta. La riga RC- in [bug.md](bug.md) c'è solo finché l'issue è aperta.
 
@@ -68,8 +68,8 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
   nuova minor e dopo ICH-417. Il checkout Windows della PR #26 di Charming resta 0.4.x.
 - ICH-387 ha solo la prova dell'agente: riproducila prima di correggerla. Se non si riproduce,
   chiudila senza fermare la fase.
-- Una spec che copre codice già corretto viene prima della correzione che tocca quel codice: le
-  sole spec sono tutte nel gruppo 1.
+- Una spec che copre codice già corretto viene prima della correzione che tocca quel codice. Le
+  sole spec della revisione sono chiuse (gruppo 1, PR #60).
 - Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
 
 ## Gruppi di lavoro
@@ -82,7 +82,6 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 1 | Sole spec | ICH-390, ICH-398, ICH-400, ICH-402, ICH-404, ICH-410, ICH-411, ICH-412, ICH-413, ICH-414, ICH-415, ICH-416 | Nessun codice di produzione; ogni issue descrive già il suo mutante |
 | 2 | Livello di colore | ICH-378, ICH-379, ICH-403, ICH-768 | `ColorSupport.level` e `NO_COLOR`; ICH-378 è una piccola aggiunta e chiude F6 |
 | 3 | App generata e CLI | ICH-380, ICH-381, ICH-382, ICH-385 | Stesse `cli_spec` e `generators_spec`; i messaggi di ICH-382 sono coerenti con quello di ICH-381; ICH-385 chiede una scelta tra Sidebar e documentazione |
 | 4 | Esempi | ICH-386, ICH-387, ICH-210 | Stessa `examples_spec`; riproduci prima ICH-387 |
@@ -93,7 +92,7 @@ quando il gruppo è vuoto.
 | 9 | Tab nel testo | ICH-409, ICH-203 | `Ansi.expand_tabs`; dopo ICH-393 |
 | 10 | Codici ANSI | ICH-714, ICH-407, ICH-204 | `Ansi.text`; ICH-204 usa la scelta di ICH-407 e il Toast di ICH-409 |
 | 11 | Focus | ICH-408, ICH-205, ICH-767 | Block con una View e fermate di Tab |
-| 12 | Table | ICH-200, ICH-206 | Stessa `table.rb`; ICH-206 tocca anche il filtro di List |
+| 12 | Table | ICH-200, ICH-206 | Stessa `table.rb`; ICH-200 comprende anche il click sull'header con larghezze di default su 6, 7 e 9 celle; ICH-206 tocca anche il filtro di List |
 | 13 | Patch di Charming | ICH-641, ICH-807, ICH-417 | Stesso `patches.rb`; codice delicato |
 | 14 | Nomi nei generatori | ICH-574, ICH-575, ICH-563 | `ModuleNameCheck` e `ActionNameCheck` |
 | 15 | Nomi che collidono | ICH-667, ICH-721, ICH-718 | La scelta di ICH-667 decide se `theme` entra tra i nomi riservati di ICH-721 |
@@ -108,9 +107,7 @@ quando il gruppo è vuoto.
   proseguono.
 - Un'issue nuova entra nel gruppo aperto che tocca lo stesso punto del codice; se non c'è, è un
   gruppo nuovo in fondo. Non mettere due issue delicate con cause diverse nello stesso gruppo.
-- Dipendenze tra gruppi, in Linear come "blocks": ICH-390 → ICH-391 e ICH-207; ICH-398 → ICH-399;
-  ICH-400 → ICH-401 e ICH-208; ICH-402 → ICH-403; ICH-404 → ICH-405, ICH-406 e ICH-201;
-  ICH-410 → ICH-200; ICH-411 → ICH-206; ICH-412 e ICH-393 → ICH-203; ICH-409 → ICH-204.
+- Dipendenze tra gruppi, in Linear come "blocks": ICH-393 → ICH-203; ICH-409 → ICH-204.
 
 ## Issue fuori dalla revisione, dentro l'ordine
 
@@ -218,7 +215,7 @@ Una modifica nel punto comune chiude più issue della classe.
 | Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641, ICH-807; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#ratacharm_mouse_target` e da `Layout` (PR #26), e da `Toast#rect` con lo schermo dato dal controller (PR #27) | ICH-341, ICH-342, ICH-343, ICH-629 | ICH-369 (chiusa, PR #47: protocollo `open?`), ICH-370 (chiusa, PR #49: `Select#rect` e `Autocomplete#rect` da `Component.dropdown`), ICH-712 (lista dentro un Form o un Block), ICH-687 (chiusa, PR #48: `ControllerHelpers#mouse_response`) |
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
-| Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364, ICH-672 | ICH-398, ICH-399 (Viewport); ICH-339 (spec) |
+| Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364, ICH-672 | ICH-399 (Viewport); ICH-339 e ICH-398 (spec) |
 
 Una spec di contratto prova una classe su tutti i componenti, come
 `spec/components/contract_spec.rb` per le aree vuote e, dalla PR #26, per i pane oltre lo

@@ -28,29 +28,17 @@ Scenario, prova e correzione proposta di ogni riga sono in
 | RC-INP-8 | low | Select chiuso perde lo stile di un'etichetta ListItem, contro il commento della classe | `components/select.rb:156` | aperto (ICH-393) |
 | RC-INP-9 | low | TextInput senza focus: un valore largo quanto il pane si vede senza il primo carattere | `components/text_input.rb:138` | aperto (ICH-396) |
 | RC-INP-10 | low | Nell'esempio del commento di Select il pane si chiama color ma il componente è color_select | `components/select.rb:26` | aperto (ICH-394) |
-| RC-INP-13 | low | Spec di MultiSelectList: le etichette ListItem (riga 63) non vengono mai eseguite | `components/multi_select_list.rb:63` | aperto (ICH-413, PR #60) |
 | RC-INP-14 | low | Codice morto in Editing#follow: la guardia su size non scatta mai | `components/text_input.rb:70` | aperto (ICH-397) |
 | RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto (ICH-399) |
 | RC-NAV-5 | low | Tree.new(nodes: nil) solleva NoMethodError; il Tree di Charming accetta nil | `components/tree.rb:171` | aperto (ICH-391) |
-| RC-NAV-8 | low | Test: viewport.rb:275 (Span in plain) non è mai eseguita; se la si cancella si ottiene TypeError e la suite passa | `components/viewport.rb:275` | aperto (ICH-400, PR #60) |
-| RC-NAV-9 | low | Test: i bordi delle colonne nel click sull'header non sono testati; togliere le colonne di spazio passa la suite | `components/table.rb:160` | aperto (ICH-410, PR #60) |
-| RC-NAV-10 | low | Test: la spec «esaustiva» della Scrollbar copre 3 configurazioni; quattro mutazioni realistiche passano la suite | `components/scrollbar.rb:152` | aperto (ICH-416, PR #60) |
-| RC-NAV-12 | low | Test: column: insieme a wrap: true non è testato; senza il clamp le righe a capo perdono le prime colonne | `components/viewport.rb:142` | aperto (ICH-398, PR #60) |
-| RC-NAV-13 | low | Test: lo scorrimento indietro di Tabs quando i titoli stanno esattamente nel pane non è testato (< passa la suite) | `components/tabs.rb:96` | aperto (ICH-412, PR #60) |
-| RC-NAV-14 | low | Test: l'ordinamento della Table con decimali e il terzo toggle sulla stessa colonna non sono testati | `components/table.rb:189` | aperto (ICH-411, PR #60) |
-| RC-NAV-15 | low | Test: un nodo del Tree con children: [] non è testato; trattarlo come ramo passa la suite | `components/tree.rb:181` | aperto (ICH-390, PR #60) |
 | RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto (ICH-409) |
 | RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto (ICH-408) |
-| RC-OVL-8 | low | Calendar: nessuna spec copre il limite della colonna (weekday > 6) | `components/calendar.rb:129` | aperto (ICH-414, PR #60) |
 | RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto (ICH-389) |
 | RC-VIS-4 | low | Progressbar: il gradient ignora Charming::UI::ColorSupport.level e manda sempre colori a 24 bit | `components/progressbar.rb:83` | aperto (ICH-403) |
 | RC-VIS-5 | low | Chart: etichette e lettura arrotondate a 2 decimali danno 0 per dati piccoli e '-0' per negativi piccoli | `components/chart.rb:148` | aperto (ICH-406) |
 | RC-VIS-7 | low | Timer, Stopwatch, Spinner, Gauge e Audio mostrano come testo gli escape di un'etichetta con lo stile di Charming | `components/timer.rb:43` | aperto (ICH-407) |
 | RC-VIS-8 | low | Chart: un valore solo, o una serie costante, oltre 2**53 non si disegna, perché l'allargamento di ±1 si perde nei Float | `components/chart.rb:189` | aperto (ICH-405) |
 | RC-VIS-9 | low | L'esempio nel commento di Paragraph usa Paragraph senza namespace e nel controller dà NameError | `components/paragraph.rb:17` | aperto (ICH-395) |
-| RC-VIS-10 | low | chart_spec non intercetta tre mutazioni realistiche di Chart: base delle barre con dataset misti, guardia sui limiti degeneri, '2.0' → '2' | `spec/components/chart_spec.rb:138` | aperto (ICH-404, PR #60) |
-| RC-VIS-11 | low | image_spec non intercetta un'Image che disegna sotto il pane quando questo è più basso di rows (regressione di IMG-2) | `spec/components/image_spec.rb:28` | aperto (ICH-415, PR #60) |
-| RC-VIS-12 | low | progressbar_spec non intercetta un gradient con una cella in più (round invece di floor) | `spec/components/progressbar_spec.rb:83` | aperto (ICH-402, PR #60) |
 
 ## Limiti accettati
 
