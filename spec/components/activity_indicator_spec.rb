@@ -73,6 +73,12 @@ RSpec.describe Ratacharm::Components::ActivityIndicator do
     end
   end
 
+  it "keeps the skin tone that joins the glyph in the last column" do
+    toned = described_class.new(width: 4, chars: %w[👍 🏽 漢 字])
+
+    expect([cell_at(toned, 0, width: 6).symbol, cell_at(toned, 2, width: 6).symbol]).to eq(%w[字 👍🏽])
+  end
+
   it "counts no column for the style of a glyph" do
     expect(row(described_class.new(width: 4, chars: ["\e[1m漢\e[0m"]), 6)).to eq("漢漢  ")
   end
