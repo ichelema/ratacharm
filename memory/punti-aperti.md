@@ -32,9 +32,7 @@ nel progetto Linear Ratacharm.
    false), poi 0 su 20 da sola e 0 su 6 con lo stesso seed. Nella review della PR #5 un
    fallimento singolo con `LANG=C` non ha l'esempio registrato. Il 2026-11-20, nel worktree di
    ICH-325, è fallita alla prima suite (seed 63364), poi 0 su 5 suite (2 con lo stesso seed) e 0
-   su 10 da sola. Il 2026-12-22, nel worktree di ICH-375, è fallita allo stesso modo la spec a
-   riga 218 (stdin sul terminale, seed 60441, `COVERAGE=1`), poi 0 su 60 da sola, anche con la
-   `lib` di `master`. Il timeout di 2 s sotto carico o la race di ICH-534/ICH-535 sono le cause
+   su 10 da sola. Il timeout di 2 s sotto carico o la race di ICH-534/ICH-535 sono le cause
    candidate.
 8. **ctrl+alt+4 e ctrl+alt+5 su Windows** (low). Review di ICH-324: su Windows arrivano come
    `:backslash` e `:square_close`, perché `CTRL_NAMES` (codici legacy di Unix) vale su ogni
@@ -72,3 +70,7 @@ nel progetto Linear Ratacharm.
     0 su 1 da sola. Seed e nome dell'app non registrati, causa ignota. Alla prossima
     occorrenza salva il log intero: la spec suppone che `Socket`, `Json` e `Yaml` non siano
     costanti già caricate.
+17. **Flake di `spec/integration/hangup_spec.rb:218`** (stdin sul terminale dell'app, low). Il
+    2026-12-22, nel worktree di ICH-375, è fallita 1 volta sulla suite completa con
+    `COVERAGE=1` (seed 60441, `gone_within?(2)` è false), poi 0 con lo stesso seed e 0 su 60 da
+    sola, anche con la `lib` di `master`. Stessa famiglia del punto 7.
