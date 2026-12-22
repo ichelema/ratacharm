@@ -66,17 +66,22 @@ RSpec.describe Ratacharm::Components::ActivityIndicator do
   # ratatui draws graphemes: a skin tone or a variation selector joins the glyph
   # before it, and "لا" is two cells though its string measures one.
   it "keeps its width in every frame when glyphs join, or take no column" do
-    ["⚔️👍🏽".chars, %w[👍 🏽], ["", "漢"], %w[ل ا 漢], [""]].each do |chars|
-      labels = Array.new(10) { |index| cell_at(described_class.new(width: 5, chars: chars, index: index, label: "Q"), 6, width: 12).symbol }
+    lines = "👩\u200D\n💻\n漢\n字\n".lines # File.readlines keeps the newlines, Charming's style drops them
+    ["⚔️👍🏽".chars, %w[👍 🏽], ["", "漢"], %w[ل ا 漢], [""], lines].each do |chars|
+      labels = Array.new(10) { |index| cell_at(described_class.new(width: 6, chars: chars, index: index, label: "Q"), 7, width: 12).symbol }
 
       expect(labels).to all(eq("Q")), "#{chars.inspect}: #{labels.inspect}"
     end
   end
 
-  it "keeps the skin tone that joins the glyph in the last column" do
-    toned = described_class.new(width: 4, chars: %w[👍 🏽 漢 字])
+  it "keeps what joins the glyph in the last column: a skin tone, styled or not, or a selector that narrows it" do
+    [%w[👍 🏽 漢 字], ["\e[1m👍\e[0m", "\e[1m🏽\e[0m", "漢", "字"]].each do |chars|
+      toned = described_class.new(width: 4, chars: chars)
+      expect([cell_at(toned, 0, width: 6).symbol, cell_at(toned, 2, width: 6).symbol]).to eq(%w[字 👍🏽])
+    end
 
-    expect([cell_at(toned, 0, width: 6).symbol, cell_at(toned, 2, width: 6).symbol]).to eq(%w[字 👍🏽])
+    as_text = described_class.new(width: 2, seed: 1, chars: ["☕", "\u{FE0E}"], label: "Q")
+    expect([cell_at(as_text, 0, width: 8).symbol, cell_at(as_text, 3, width: 8).symbol]).to eq(["☕\u{FE0E}", "Q"])
   end
 
   it "counts no column for the style of a glyph" do
