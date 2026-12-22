@@ -48,6 +48,48 @@ RSpec.describe Ratacharm::Components::Timer do
     expect([timer.remaining, row(timer, 5)]).to eq([4.25, "00:04"])
   end
 
+  # Charming kept the float error of each tick: ten ticks of 0.1 left 1.4e-16 s.
+  it "expires on the tick that reaches the duration, whatever the fraction" do
+    [[1, 0.1, 10], [3, 0.3, 10], [1, 1.0 / 3, 3], [60, 1.0 / 60, 3600], [15, 0.1 * 3, 50], [3600, 0.1, 36_000]].each do |duration, step, ticks|
+      timer = described_class.new(duration: duration)
+
+      (ticks - 1).times { timer.tick(step) }
+      expect(timer).not_to be_expired, "#{duration} s expired before tick #{ticks} of #{step}"
+      expect(timer.tick(step)).to be_expired, "#{duration} s not expired at tick #{ticks} of #{step}"
+    end
+  end
+
+  it "reaches each whole second on its tick, and keeps what is left between two" do
+    timer = described_class.new(duration: 2)
+
+    expect(Array.new(5) { timer.tick(0.2).remaining }).to match([1.8, 1.6, 1.4, 1.2].map { |left| be_within(1e-9).of(left) } + [eql(1.0)])
+    expect(row(timer, 5)).to eq("00:01")
+    expect(described_class.new(duration: 5).tick(1e-7).remaining).to be < 5
+  end
+
+  # Charming left 1.9999999999999991 and 5.9999999999999964: the clock showed a second less.
+  it "reaches a whole second from below too, counting down or up" do
+    down = described_class.new(duration: 3)
+    up = described_class.new(duration: 5)
+    10.times { down.tick(0.1) && up.tick(-0.1) }
+
+    expect([down.remaining, up.remaining]).to match([eql(2.0), eql(6.0)])
+    expect([row(down, 5), row(up, 5)]).to eq(["00:02", "00:06"])
+  end
+
+  it "takes what is left for a whole second only within a thousandth of the tick" do
+    expect(described_class.new(duration: 5).tick(0.9995).remaining).to eql(4.0)
+    expect(described_class.new(duration: 5).tick(0.995).remaining).to be_within(1e-9).of(4.005)
+    expect(described_class.new(duration: 126).tick(0.125).tick(125).remaining).to eql(0.875) # exactly a thousandth
+  end
+
+  it "takes a whole, an infinite and a negative tick as Charming does" do
+    expect(described_class.new(duration: 5).tick(2).remaining).to be(3)
+    expect(described_class.new(duration: 5).tick(Float::INFINITY)).to be_expired
+    expect(described_class.new(duration: 5).tick(-Float::INFINITY).remaining).to eq(Float::INFINITY)
+    expect(described_class.new(duration: 5).tick(-0.5).remaining).to eq(5.5)
+  end
+
   it "resets to the full duration" do
     timer = described_class.new(duration: 5).tick(5)
 

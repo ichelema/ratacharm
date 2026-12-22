@@ -203,3 +203,19 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
       sovrascrive (ICH-687, PR #48): chiede alla sidebar solo quando `:sidebar` è l'ultimo
       bersaglio sotto il click, letto con il privato `ComponentDispatch#mouse_target_for_event`
       di Charming; con la palette di Charming aperta passa a Charming.
+30. **Ultimo progresso dei task** (ICH-211). `Runtime#process` trattiene la risposta finché la
+    coda dei task non è vuota: il risultato arrivava all'`on_task` prima che l'ultimo progresso
+    fosse a schermo. **Compensato** da `Patches::LastProgress`, che disegna la risposta
+    trattenuta quando un risultato segue subito un progresso. Si aggancia a `dispatch_event`,
+    non a `process`: lì il disegno resta sotto il `rescue` di `process`. Costa un frame per ogni coppia
+    progresso-risultato (50 task insieme: 53 frame invece di 3). Se quel disegno solleva,
+    l'ErrorScreen è aperta e il risultato va perso, come ogni evento in modalità errore. In una
+    spec con `run_app` sostituisci `Charming::Tasks::ThreadedExecutor.new` con un
+    `InlineExecutor` sulla stessa coda: con i thread la coda non è sempre la stessa.
+31. **Larghezza dei glifi** (ICH-211). `Charming::UI::Width` e ratatui non concordano su alcuni
+    glifi: `👍🏽` vale 4 colonne per Charming e 2 per ratatui, U+1F6D8 vale 1 e 2.
+    `Patches::DisplayWidthBar` somma `RatatuiRuby::Text.width` di ogni grafema della barra di
+    ActivityIndicator: ratatui disegna grafemi, e la larghezza della stringa intera può essere
+    diversa (`لا` misura 1 e occupa 2 celle). Due voci di `chars:` possono formare un solo
+    grafema (`"👍🏽".chars`). La larghezza dell'etichetta resta quella di Charming, quindi
+    un'etichetta con emoji molto recenti può perdere una colonna.

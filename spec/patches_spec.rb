@@ -115,6 +115,81 @@ module PatchesSpec
       routes { root "home#show" }
     end
   end
+
+  # "p" runs a task that reports progress, "b" one whose last progress frame
+  # raises, "r" three tasks without progress, "m" the first and then the last,
+  # "n" a task whose result comes after its progress and another task's result.
+  module Progress
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "p", :load
+      key "b", :break_progress
+      key "r", :burst
+      key "m", :mixed
+      key "n", :nested
+
+      on_task_progress :load, action: :progress
+      on_task_progress :broken, action: :broken_progress
+      on_task :load, action: :finish
+      on_task :broken, action: :finish
+      %i[one two three].each { |name| on_task name, action: :landed }
+
+      def show = paint("ready")
+
+      def load
+        run_job(:load)
+        show
+      end
+
+      def break_progress
+        run_job(:broken)
+        show
+      end
+
+      def burst
+        %i[one two three].each { |name| run_task(name) { name } }
+        show
+      end
+
+      def mixed
+        run_job(:load)
+        burst
+      end
+
+      def nested
+        run_task(:load) { |task| task.report(3) || run_task(:one) { 1 } }
+        show
+      end
+
+      def progress
+        Charming::Escape.register(Charming::Escape.title("p#{event.current}"))
+        paint("progress #{event.current}")
+      end
+
+      def broken_progress = draw(->(_frame) { raise session[:error] || "kaboom-draw" })
+
+      def finish
+        Charming::Escape.register(Charming::Escape.title("done"))
+        session[:seen] = RatatuiRuby.get_buffer_content.strip
+        session[:leave] ? quit : paint("done")
+      end
+
+      def landed = paint("landed #{session[:landed] = session[:landed].to_i + 1}")
+
+      private
+
+      def run_job(name)
+        run_task(name) { |task| 3.times { |index| task.report(index + 1, of: 3) } }
+      end
+
+      def paint(text) = draw(Ratacharm::Components::Paragraph.new(text: text))
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
 end
 
 RSpec.describe Ratacharm::Patches do
@@ -260,6 +335,66 @@ RSpec.describe Ratacharm::Patches do
         expect { runtime.send(:render, Charming::Response.render(view)) }.not_to raise_error
         expect(RatatuiRuby.get_buffer_content).to include("drawn")
       end
+    end
+  end
+
+  describe "LastProgress" do
+    # Inline tasks queue all their events before the loop reads the first one,
+    # as a thread that reports and returns between two frames does.
+    before do
+      allow(Charming::Tasks::ThreadedExecutor).to receive(:new) { |queue| Charming::Tasks::InlineExecutor.new(queue) }
+    end
+
+    let(:app) { PatchesSpec::Progress::Application.new }
+
+    # Charming held the frame while more task events were due: on_task quit, and
+    # the last progress never showed.
+    it "draws a task's last progress before on_task runs, and only the last" do
+      app.session[:leave] = true
+      frames = run_app(app, keystroke("p"))
+
+      expect(app.session[:seen]).to eq("progress 3")
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3"])
+    end
+
+    it "writes every escape once and in order" do
+      frames = run_app(app, keystroke("p"))
+
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "done"])
+      expect(frames.escapes.map(&:payload)).to eq(%w[p1 p2 p3 done].map { |title| Charming::Escape.title(title).payload })
+    end
+
+    it "still draws a burst of results once" do
+      frames = run_app(app, keystroke("r"))
+
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "landed 3"])
+    end
+
+    it "draws once the results that follow the one after the progress" do
+      frames = run_app(app, keystroke("m"))
+
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "landed 3"])
+    end
+
+    it "draws the last progress before another task's result too" do
+      frames = run_app(app, keystroke("n"))
+
+      expect(frames.map(&:strip)).to eq(["ready", "ready", "progress 3", "done"])
+    end
+
+    it "shows the error screen, and does not run on_task over it, when the progress frame raises" do
+      expect { run_app(app, keystroke("b")) }.to raise_error(RuntimeError, /Last frame:.*kaboom-draw.*press any key/m)
+      expect(app.session[:seen]).to be_nil
+    end
+
+    # Charming's log line joins the message and the backtrace, and raises on this
+    # pair: drawn outside the runtime's rescue, the frame closed the app.
+    it "stays open on the error screen when logging the progress frame's error raises" do
+      app.session[:error] = RuntimeError.new("\xC3\xA9".b).tap { |error| error.set_backtrace(["/srv/caffè/app.rb:1:in 'draw'"]) }
+      frames = run_app(app, keystroke("b"), keystroke("q"))
+
+      expect(frames.last).to include("Encoding::CompatibilityError").and include("press any key")
+      expect(app.session[:seen]).to be_nil
     end
   end
 
