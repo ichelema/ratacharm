@@ -159,7 +159,8 @@ Issue aperte prima della revisione completa, con il punto dell'ordine in cui far
   ratatui_ruby. Finché mancano, resta la race tra il controllo dell'hangup e `poll_event` mentre
   arriva input.
 - ICH-804 (dalla review di ICH-376, low): segnalazione upstream, il binding di
-  `Terminal::clear` in ratatui_ruby. Finché manca, `Renderer#wipe` disegna due frame di spazi.
+  `Terminal::clear` in ratatui_ruby. Da solo non sostituisce i due frame di `Renderer#wipe`: vedi
+  [ratatui-ruby.md](ratatui-ruby.md).
 
 ## Classi con un punto comune
 
