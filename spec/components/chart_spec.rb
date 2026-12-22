@@ -154,6 +154,18 @@ RSpec.describe Ratacharm::Components::Chart do
       ])
     end
 
+    it "stands bars on 0 beside a line too, whichever dataset comes first, and leaves the x axis alone" do
+      bars = {data: [[2, 3], [3, 4]], kind: :bar}
+      line = {data: [[2, 4], [3, 3]]}
+
+      [[bars, line], [line, bars]].each do |datasets|
+        drawn = rows(screen_text(described_class.new(datasets: datasets), width: 12, height: 6))
+
+        expect([drawn[1], drawn[3]]).to match([start_with("4│"), start_with("0│")])
+        expect(drawn.last).to eq(" 2         3")
+      end
+    end
+
     it "draws scatter points with the given marker" do
       expect(rows(screen_text(described_class.new(series: [1, 4, 2], kind: :scatter, marker: :dot), width: 12, height: 6))).to eq([
         "        0, 1",
@@ -187,6 +199,21 @@ RSpec.describe Ratacharm::Components::Chart do
       ])
       expect(rows(screen_text(described_class.new(series: [0.5, 2.25]), width: 16, height: 5)).values_at(0, 1, 2))
         .to eq(["          0, 0.5", "2.25│     ⢀⣀⠤⠔⠒⠉", "0.5 │⣀⠤⠔⠒⠉⠁     "])
+    end
+
+    it "formats whole floats without decimals, on the axis and in the readout" do
+      drawn = rows(screen_text(described_class.new(series: [2.0, 3.0]), width: 12, height: 6))
+
+      expect(drawn.first).to eq("        0, 2")
+      expect([drawn[1], drawn[3]]).to match([start_with("3│"), start_with("2│")])
+    end
+
+    # The cursor cell divided by the width of the range: FloatDomainError.
+    it "draws with equal bounds on either axis, the [min, max] of a constant series" do
+      flat = described_class.new(series: [2, 2], y_bounds: [2, 2])
+      narrow = described_class.new(series: [2, 3], x_bounds: [0, 0])
+
+      expect([flat, narrow].map { |chart| rows(screen_text(chart, width: 12, height: 6)).first }).to eq(["        0, 2"] * 2)
     end
 
     # ratatui raised EncodingError on such titles, labels and dataset names.
