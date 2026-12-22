@@ -198,11 +198,12 @@ module Ratacharm
         used = 0
         last = "" # the bar's last grapheme, the only one an entry can join
         indicator_width.times do |position|
-          tail = last + Ansi.strip(char_at(position))
+          glyph = style.foreground(color_at([used, indicator_width - 1].min)).render(char_at(position))
+          tail = last + Ansi.strip(glyph)
           size = used - columns(last) + columns(tail)
           break if size > indicator_width
 
-          bar << style.foreground(color_at([used, indicator_width - 1].min)).render(char_at(position))
+          bar << glyph
           used = size
           last = tail.grapheme_clusters.last.to_s
         end
