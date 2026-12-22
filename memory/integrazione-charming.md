@@ -100,7 +100,9 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
 18. **Disegno differito.** Charming disegna le view a stringhe dentro l'azione, sotto il
     `rescue` di `initial_response` e `process`. Le view ratacharm disegnano dopo, in
     `Runtime#render`. **Compensato** da `Patches::SafeRender`: un errore di disegno mostra
-    l'ErrorScreen anche al primo frame e dopo la chiusura di un errore.
+    l'ErrorScreen anche al primo frame e dopo la chiusura di un errore. Prende
+    `StandardError` e `NotImplementedError` (view senza `draw`, ICH-377); `LoadError` e
+    `SyntaxError` nel draw escono dall'app, come `NotImplementedError` fuori dal draw.
 19. **`coalesce_input true`.** L'EventLoop chiama `backend.input_pending?` dopo ogni tasto
     (senza `respond_to?`). Il Backend legge un evento in anticipo (`poll_event(timeout: 0.0)`)
     e lo restituisce alla `read_event` successiva. Salta gli eventi che l'app non vede
