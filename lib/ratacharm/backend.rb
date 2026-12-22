@@ -86,7 +86,8 @@ module Ratacharm
     end
 
     def size
-      Size.from(RatatuiRuby.get_terminal_size)
+      rect = RatatuiRuby.get_terminal_size
+      [rect.width, rect.height]
     end
 
     # init_terminal marks the session active and turns raw mode on before its
@@ -336,16 +337,6 @@ module Ratacharm
 
     def button_code(event)
       BUTTON_CODES.fetch(event.button, 0)
-    end
-
-    # Normalizes get_terminal_size's return shape to [width, height].
-    module Size
-      def self.from(value)
-        return [value.width, value.height] if value.respond_to?(:width)
-        return [value[:width], value[:height]] if value.is_a?(Hash)
-
-        value
-      end
     end
   end
 end
