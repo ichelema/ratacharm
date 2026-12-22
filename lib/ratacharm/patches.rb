@@ -194,10 +194,11 @@ module Ratacharm
         used = 0
         indicator_width.times do |position|
           glyph = char_at(position)
-          break if used + columns(glyph) > indicator_width
+          size = columns(glyph)
+          break if used + size > indicator_width
 
           bar << style.foreground(color_at(used)).render(glyph)
-          used += columns(glyph)
+          used += size
         end
         bar << (" " * (indicator_width - used))
       end
