@@ -81,6 +81,18 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   sola. Restano due casi: un tasto che arriva entro circa 50 ms dal SIGWINCH, prima del
   controllo da inattivo, e un resize che torna alla dimensione di prima entro 50 ms. In
   entrambi il tasto resta non letto fino al byte successivo.
+- ridisegno completo (ICH-376): RatatuiRuby non espone `Terminal::clear`, quindi
+  `Renderer#invalidate` fa disegnare al `render` seguente due frame di soli spazi, uno con lo
+  stile `hidden` e uno senza. Uno solo non basta: ratatui-core 0.1.0 confronta anche la cella di
+  coda di un'emoji VS16 (`❤️`) e, se è diversa, la scrive senza riposizionare il cursore; dove
+  l'emoji è larga 2 (tmux, Ghostty) la riga si sposta di una colonna. Dal frame vuoto il diff
+  parte come al primo frame. I due frame servono anche quando la dimensione cambia, dove ratatui
+  pulisce già da solo: il suo `\e[2J` prende lo sfondo che un altro programma ha lasciato
+  acceso, e gli spazi restano colorati fino al resize seguente (tmux, 2026-12-22). Anche il primo
+  frame esce con quello sfondo: ratatui lo azzera solo a fine draw, quindi è il secondo a scrivere
+  gli spazi puliti. Il costo accettato è di circa due schermate di byte per resize: 25 KB a
+  201x60. ICH-804 segue la richiesta del binding a ratatui_ruby, ma `Terminal::clear` usa lo
+  stesso `\e[2J`: prima di metterlo al posto dei due frame prova lo sfondo lasciato acceso.
 - crossterm legge al massimo 1 KB per `read()` e il resto solo quando arrivano byte nuovi
   (epoll edge-triggered): oltre 1 KB arretrato, `poll_event` dà `None` con il tty ancora
   leggibile. `Backend#poll_now` allora aspetta il timeout invece di girare al 100% (review

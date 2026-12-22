@@ -406,7 +406,25 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
         expect(frames[1]).to include("kaboom")
         expect(frames[2]).to include("shows=2").and not_include("kaboom")
       end
+
+      # ICH-376: the first frame after the error screen writes every cell.
+      it "invalidates the renderer, like a resize outside the error screen" do
+        expect_any_instance_of(Ratacharm::Renderer).to receive(:invalidate).once
+
+        run_app(app, keystroke("x"), resize(40, 6), keystroke("z"), width: 40, height: 6)
+      end
     end
+  end
+
+  # ICH-376: a resize draws blanks before the frame; run_app records the frame only.
+  it "records one frame per resize, on the terminal the run started" do
+    expect(RatatuiRuby).to receive(:init_test_terminal).once.and_call_original
+    expect(RatatuiRuby).not_to receive(:init_terminal)
+
+    frames = run_app(RuntimeSpecApps::ErrorResize::Application.new, resize(40, 6), width: 40, height: 6)
+
+    expect(frames).to match([include("shows=1"), include("shows=2")])
+    expect(frames.escapes).to be_empty
   end
 
   it "collapses a held key's auto-repeat burst with coalesce_input" do

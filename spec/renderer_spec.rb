@@ -36,8 +36,67 @@ RSpec.describe Ratacharm::Renderer do
     end
   end
 
-  it "has nothing to invalidate (ratatui repaints from its own buffers)" do
-    expect(described_class.new.invalidate).to be_nil
+  # ICH-376: ratatui writes only the cells that differ from the frame before, so
+  # what another program wrote on the screen stayed there. The test terminal
+  # shows no stray output: the examples read the buffer after each draw instead.
+  describe "#invalidate" do
+    let(:renderer) { described_class.new }
+    let(:blank) { RatatuiRuby::Buffer::Cell.new(symbol: " ") }
+
+    around { |example| headless(12, 3) { example.run } }
+
+    # The buffer's cells after each draw the block makes.
+    def screens
+      seen = []
+      allow(RatatuiRuby).to receive(:draw).and_wrap_original do |draw, *args, &block|
+        draw.call(*args, &block)
+        seen << Array.new(3) { |y| Array.new(12) { |x| RatatuiRuby.get_cell_at(x, y) } }.flatten(1)
+      end
+      yield
+      seen
+    end
+
+    # A wide character, an emoji whose trailing cell ratatui compares too, and a
+    # row that looks like the hidden blanks.
+    def view(frame)
+      hidden = RatatuiRuby::Style::Style.new(modifiers: [:hidden])
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "漢 text\n❤️ emoji"), frame.area)
+      frame.render_widget(RatatuiRuby::Widgets::Block.new(borders: [], style: hidden), RatatuiRuby::Layout::Rect.new(x: 0, y: 2, width: 12, height: 1))
+    end
+
+    it "makes the next frame write every cell, then start from a blank screen like the first one" do
+      first = screens { renderer.render(method(:view)) }.last
+      renderer.invalidate
+      hidden, cleared, again = screens { renderer.render(method(:view)) }
+
+      expect(cleared).to all(eq(blank))
+      expect(hidden).to all(satisfy { it != blank }) # so the blank frame writes them all
+      expect(again).to eq(first)
+    end
+
+    it "holds for one frame" do
+      renderer.invalidate
+      renderer.render("one")
+
+      expect(screens { renderer.render("two") }.size).to eq(1)
+    end
+
+    # SIGCONT's trap runs anywhere in the main thread, a draw included.
+    it "holds for the frame after when it comes while a frame draws" do
+      renderer.invalidate
+      renderer.render(->(_frame) { renderer.invalidate })
+
+      expect(screens { renderer.render("next") }.size).to eq(3)
+    end
+
+    it "holds for the frame after when it comes while the blanks draw" do
+      renderer.invalidate
+      allow(RatatuiRuby).to receive(:draw).and_call_original
+      allow(RatatuiRuby).to receive(:draw).with(described_class::HIDDEN_BLANKS) { renderer.invalidate }
+      renderer.render("now")
+
+      expect(screens { renderer.render("next") }.size).to eq(3)
+    end
   end
 end
 

@@ -123,6 +123,8 @@ module Ratacharm
 
     def hide_cursor = nil
 
+    # Renderer#invalidate wipes the screen: the runtime calls both on a resize,
+    # and only that one on a SIGCONT.
     def clear = nil
 
     def move_cursor(_row, _column) = nil
