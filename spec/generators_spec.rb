@@ -79,9 +79,11 @@ RSpec.describe "ratacharm generators" do
       expect(guide).not_to match(/\broot "/)
     end
     # Without a screen the app shows Charming's welcome, which suggests a root route.
+    run = %r{(?:exec |exe/)(?:myapp|demo)\b}
     guides.first(2).each do |guide|
-      steps = guide.scan(%r{^bundle exec (?:ruby exe/)?(ratacharm generate screen|myapp|demo)\b}).flatten
-      expect(steps).to match(["ratacharm generate screen", /myapp|demo/])
+      before, after = guide.split("bundle exec ratacharm generate screen home\n", 2)
+      expect(before).not_to match(run)
+      expect(after).to match(run)
     end
   end
 
