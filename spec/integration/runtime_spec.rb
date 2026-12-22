@@ -409,13 +409,9 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
       # ICH-376: the first frame after the error screen writes every cell.
       it "invalidates the renderer, like a resize outside the error screen" do
-        renderer = Ratacharm::TestHelper::RecordingRenderer.new
-        allow(Ratacharm::TestHelper::RecordingRenderer).to receive(:new).and_return(renderer)
-        allow(renderer).to receive(:invalidate).and_call_original
+        expect_any_instance_of(Ratacharm::Renderer).to receive(:invalidate).once
 
         run_app(app, keystroke("x"), resize(40, 6), keystroke("z"), width: 40, height: 6)
-
-        expect(renderer).to have_received(:invalidate).once
       end
     end
   end
