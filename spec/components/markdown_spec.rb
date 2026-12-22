@@ -123,6 +123,24 @@ RSpec.describe Ratacharm::Components::Markdown do
     expect(Charming::Markdown::Renderer).to have_received(:new).exactly(5).times
   end
 
+  # The lines converted at the first draw kept their colors.
+  it "renders again when the color level or the terminal's background change" do
+    level = described_class.new(content: doc)
+    auto = described_class.new(content: doc, style: :auto)
+    Charming::UI::Background.assume = :dark
+    before = [drawn(level), drawn(auto)]
+
+    Charming::UI::ColorSupport.level = :color16
+    expect(drawn(level)).to eq(charming(doc)).and(satisfy { |cells| cells != before.first })
+
+    Charming::UI::ColorSupport.level = :truecolor
+    Charming::UI::Background.assume = :light
+    expect(drawn(auto)).to eq(charming(doc, style: :auto)).and(satisfy { |cells| cells != before.last })
+  ensure
+    Charming::UI::ColorSupport.level = :truecolor
+    Charming::UI::Background.assume = nil
+  end
+
   describe "scrolling" do
     let(:markdown) { described_class.new(content: list).tap { |component| shown(component) } }
 
