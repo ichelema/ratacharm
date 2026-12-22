@@ -19,7 +19,8 @@ RSpec.describe Ratacharm::CLI do
 
   def read(path) = File.read(File.join(app, path))
 
-  def files(dir) = Dir.glob("#{dir}/**/*").select { |path| File.file?(path) }.to_h { |path| [path, File.read(path)] }
+  # Dotfiles (db/migrate/.keep) and empty directories count too.
+  def tree(dir) = Dir.glob("#{dir}/**/*", File::FNM_DOTMATCH).to_h { |path| [path, File.file?(path) && File.read(path)] }
 
   it "creates a Ratacharm app with new" do
     expect(cli("new", "demo")).to eq(0)
@@ -160,9 +161,9 @@ RSpec.describe Ratacharm::CLI do
     expect(read("lib/demo.rb")).to include('require_relative "../config/database"')
       .and include('File.expand_path("../app/models", __dir__)')
 
-    installed = files(app)
+    installed = tree(app)
     expect(cli("db:install", "sqlite3", pwd: app)).to eq(0)
-    expect(files(app)).to eq(installed)
+    expect(tree(app)).to eq(installed)
   end
 
   # Charming takes any directory with a *.gemspec for an app: in ratacharm's own
@@ -180,13 +181,13 @@ RSpec.describe Ratacharm::CLI do
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         FileUtils.touch(File.join(dir, path))
       end
-      before = files(dir)
+      before = tree(dir)
 
       commands.each do |argv, message|
         err.reopen(+"")
         expect([argv, cli(*argv, pwd: dir), err.string]).to eq([argv, 1, message])
       end
-      expect(files(dir)).to eq(before)
+      expect(tree(dir)).to eq(before)
     end
   end
 
