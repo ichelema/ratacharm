@@ -230,16 +230,13 @@ RSpec.describe Ratacharm::Components::Scrollbar do
       expect(bar.handle_mouse(mouse_at(0, 0))).to eq(result.changed(1))
     end
 
-    it "answers clicks on the edge its orientation draws, not on the opposite one, in a pane 3 cells thick" do
-      edges = {vertical_left: 0, vertical_right: 2, horizontal_top: 0, horizontal: 2, horizontal_bottom: 2}
-      edges.each do |orientation, edge|
-        [edge, 2 - edge].zip([result.changed(1), nil]).each do |line, outcome|
-          bar = described_class.new(content_length: 3, orientation: orientation)
-          across = horizontal?(bar)
-          screen_text(bar, width: across ? 5 : 3, height: across ? 3 : 5)
+    it "answers clicks only on the edge its orientation draws, in a pane thicker than the bar" do
+      {vertical_left: 0, vertical_right: 4, horizontal_top: 0, horizontal: 4, horizontal_bottom: 4}.each do |orientation, edge|
+        bar = described_class.new(content_length: 3, orientation: orientation)
+        screen_text(bar, width: 5, height: 5)
+        answering = (0..4).select { |line| bar.handle_mouse(horizontal?(bar) ? mouse_at(3, line) : mouse_at(line, 3)) }
 
-          expect(bar.handle_mouse(across ? mouse_at(4, line) : mouse_at(line, 4))).to eq(outcome), "#{orientation}, line #{line}"
-        end
+        expect(answering).to eq([edge]), "#{orientation}: #{answering}"
       end
     end
 
