@@ -80,6 +80,7 @@ RSpec.describe Ratacharm::Components::Timer do
   it "takes what is left for a whole second only within a thousandth of the tick" do
     expect(described_class.new(duration: 5).tick(0.9995).remaining).to eql(4.0)
     expect(described_class.new(duration: 5).tick(0.995).remaining).to be_within(1e-9).of(4.005)
+    expect(described_class.new(duration: 126).tick(0.125).tick(125).remaining).to eql(0.875) # exactly a thousandth
   end
 
   it "takes a whole, an infinite and a negative tick as Charming does" do
