@@ -45,6 +45,59 @@ RSpec.describe Ratacharm::Components::ActivityIndicator do
     expect(row(described_class.new(label: "Working", max_width: 12, chars: %w[#]), 30)).to eq("# Working.".ljust(30))
   end
 
+  # Charming counted every glyph as one column: a bar of wide ones took twice
+  # its width and pushed the label out of the pane.
+  it "counts a wide glyph's columns, a space where one does not fit" do
+    expect(row(described_class.new(label: "Working", chars: %w[漢]), 20)).to eq("漢漢漢漢  Working.  ")
+    expect(row(described_class.new(width: 4, chars: %w[漢]), 8)).to eq("漢漢    ")
+    expect(row(described_class.new(width: 1, label: "Working", chars: %w[漢]), 12)).to eq("  Working.  ")
+  end
+
+  # Charming::UI::Width gives a skin-toned emoji four columns, ratatui draws two.
+  it "counts the columns ratatui draws" do
+    expect(row(described_class.new(width: 4, chars: %w[👍🏽]), 6)).to eq("👍🏽👍🏽  ")
+  end
+
+  it "stops at the first glyph that does not fit, even when a narrower one follows" do
+    expect(row(described_class.new(width: 5, chars: %w[a b]), 5)).to eq("babab")
+    expect(row(described_class.new(width: 5, chars: %w[漢 a]), 7)).to eq("a漢a   ")
+  end
+
+  # ratatui draws graphemes: a skin tone or a variation selector joins the glyph
+  # before it, and "لا" is two cells though its string measures one.
+  it "keeps its width in every frame when glyphs join, or take no column" do
+    lines = "👩\u200D\n💻\n漢\n字\n".lines # File.readlines keeps the newlines, Charming's style drops them
+    ["⚔️👍🏽".chars, %w[👍 🏽], ["", "漢"], %w[ل ا 漢], [""], lines].each do |chars|
+      labels = Array.new(10) { |index| cell_at(described_class.new(width: 6, chars: chars, index: index, label: "Q"), 7, width: 12).symbol }
+
+      expect(labels).to all(eq("Q")), "#{chars.inspect}: #{labels.inspect}"
+    end
+  end
+
+  it "keeps what joins the glyph in the last column: a skin tone, styled or not, or a selector that narrows it" do
+    [%w[👍 🏽 漢 字], ["\e[1m👍\e[0m", "\e[1m🏽\e[0m", "漢", "字"]].each do |chars|
+      toned = described_class.new(width: 4, chars: chars)
+      expect([cell_at(toned, 0, width: 6).symbol, cell_at(toned, 2, width: 6).symbol]).to eq(%w[字 👍🏽])
+    end
+
+    as_text = described_class.new(width: 2, seed: 1, chars: ["☕", "\u{FE0E}"], label: "Q")
+    expect([cell_at(as_text, 0, width: 8).symbol, cell_at(as_text, 3, width: 8).symbol]).to eq(["☕\u{FE0E}", "Q"])
+  end
+
+  it "counts no column for the style of a glyph" do
+    expect(row(described_class.new(width: 4, chars: ["\e[1m漢\e[0m"]), 6)).to eq("漢漢  ")
+  end
+
+  it "keeps Charming's glyph sequence and the gradient's columns when it shortens a wide bar" do
+    narrow_glyphs = row(described_class.new(chars: %w[a b]), 5)
+    expect(narrow_glyphs).to include("a").and include("b")
+    expect(row(described_class.new(chars: %w[漢 字]), 10)).to eq(narrow_glyphs.tr("ab", "漢字"))
+
+    wide = described_class.new(chars: %w[漢], gradient: %w[#000000 #ffffff])
+    narrow = described_class.new(chars: %w[#], gradient: %w[#000000 #ffffff])
+    expect(cell_at(wide, 6, width: 8).fg).to eq(cell_at(narrow, 6, width: 8).fg)
+  end
+
   it "swaps in the fallback label when the label cannot fit the pane" do
     indicator = described_class.new(label: "Loading Very Long Feed Name", fallback_label: "Working", chars: %w[#])
 

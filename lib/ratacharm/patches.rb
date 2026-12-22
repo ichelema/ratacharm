@@ -145,6 +145,78 @@ module Ratacharm
 
     Charming::Runtime.prepend(DeferredSuspend)
 
+    # charming holds a frame while more task events are due, and the result
+    # often follows the last progress at once: on_task ran before that progress
+    # showed, and a handler that quit dropped it. A result now draws the
+    # progress held just before it; bursts of progress, or of results, still
+    # draw once. It draws here, under process's rescue, like any other frame;
+    # when that draw shows the error screen the result is dropped, like every
+    # event but keys.
+    module LastProgress
+      private
+
+      def dispatch_event(event)
+        after_progress = @after_progress
+        @after_progress = event.is_a?(Charming::Events::TaskProgressEvent)
+        flush_pending if after_progress && event.is_a?(Charming::Events::TaskEvent)
+        super unless @error
+      end
+    end
+
+    Charming::Runtime.prepend(LastProgress)
+
+    # charming's Timer keeps the float error of every tick: ten ticks of 0.1
+    # left 1.4e-16 of a second, so it expired one tick late. A remainder within
+    # a thousandth of a tick of a whole second, zero included, is that second.
+    module WholeSeconds
+      def tick(seconds = 1)
+        super
+        return self unless @remaining.is_a?(Float) && @remaining.finite?
+
+        whole = @remaining.round
+        @remaining = whole.to_f if (@remaining - whole).abs < seconds.abs / 1000.0
+        self
+      end
+    end
+
+    Charming::Components::Timer.prepend(WholeSeconds)
+
+    # charming's ActivityIndicator draws one glyph per column: wide glyphs (CJK,
+    # emoji) made the bar up to twice its width, and the label left the pane.
+    # Any other width keeps the glyphs that fit, then spaces. ratatui draws the
+    # bar, so its graphemes count, as wide as ratatui has them: entries of chars:
+    # can join into one ("👍" and a skin tone), and Charming's own width differs
+    # on some emoji.
+    module DisplayWidthBar
+      private
+
+      def indicator
+        bar = super
+        return bar if columns(Ansi.strip(bar)) == indicator_width
+
+        bar = +""
+        used = 0
+        last = "" # the bar's last grapheme, the only one an entry can join
+        indicator_width.times do |position|
+          glyph = style.foreground(color_at([used, indicator_width - 1].min)).render(char_at(position))
+          tail = last + Ansi.strip(glyph)
+          size = used - columns(last) + columns(tail)
+          break if size > indicator_width
+
+          bar << glyph
+          used = size
+          last = tail.grapheme_clusters.last.to_s
+        end
+        bar << (" " * (indicator_width - used))
+      end
+
+      def columns(text)
+        text.each_grapheme_cluster.tally.sum { |cluster, count| RatatuiRuby::Text.width(cluster) * count }
+      end
+    end
+
+    Charming::Components::ActivityIndicator.prepend(DisplayWidthBar)
+
     # charming splits key names on "+": `key "+"` raised NoMethodError
     # (nil.downcase) while the controller class loaded, and "alt+ctrl++" lost
     # its key. A trailing "+" is the key; the modifiers normalize as before.
