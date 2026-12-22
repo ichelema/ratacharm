@@ -75,7 +75,7 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 ## Gruppi di lavoro
 
 Un gruppo è un ciclo: un worktree, un branch, una PR (decisione 25 di
-[decisioni.md](decisioni.md)). I gruppi coprono le 72 issue aperte il 2026-12-22.
+[decisioni.md](decisioni.md)). I gruppi coprono le issue aperte.
 Il prossimo gruppo è il primo della tabella con issue aperte. Le issue sono nell'ordine in cui
 lavorarle e in cui passarle ai comandi. Con la chiusura l'issue esce dalla tabella, e la riga esce
 quando il gruppo è vuoto.
@@ -102,6 +102,7 @@ quando il gruppo è vuoto.
 | 19 | Tendina in Form e Block | ICH-712 | Da sola: cambia il pane del Form verso l'alto |
 | 20 | Solo tasto sinistro | ICH-722 | Da sola: tocca circa 12 componenti |
 | 21 | Offset delle liste | ICH-672 | Da sola: `ListState` non ha un setter dell'offset |
+| 22 | Modificatori con `NO_COLOR` | ICH-818 | Da sola: la causa è in crossterm, va scelto dove correggere |
 
 - Un'issue che si blocca (non si riproduce, o chiede una scelta lunga) esce dal gruppo e le altre
   proseguono.
@@ -129,6 +130,9 @@ ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 
 ## Issue nate durante il lavoro
 
+- ICH-818 (dal piano di ICH-768, medium): con `NO_COLOR` crossterm scrive un reset (`\e[;m`) dopo i
+  modificatori di ogni cella che cambia colore: spariscono grassetto e negativo, e con loro il
+  segno del focus. Si vede solo sui byte di un PTY, non con `get_cell_at`.
 - ICH-553 (da ICH-324, low): lo spazio indivisibile scritto con AltGr su Windows resta un chord.
 - ICH-563 (dalla review di ICH-326, low): `generate controller` accetta un'ACTION con il nome
   di un metodo del controller, come `initialize`.

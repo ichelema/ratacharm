@@ -595,6 +595,9 @@ Charming already has the fix:
   an `Embed`) reach the terminal right after the frame (Charming collects them
   only while an action runs, so the image data never arrived and the image
   never showed);
+- with `NO_COLOR` set, a Charming `Image` shows its `fallback:` text (crossterm
+  then writes no color, and the image id travels in one: Kitty showed empty
+  cells);
 - `key "+"` and `key "ctrl++"` bind the plus key (Charming's key name parser
   raised `NoMethodError` while the controller class loaded), and
   `key_event("+")` works in tests;
@@ -629,9 +632,6 @@ Charming already has the fix:
   field, under the chrome.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
-- A Charming `Image` inside an `Embed` shows empty cells with `NO_COLOR` set:
-  crossterm drops the colour that carries the image id. `Components::Image`
-  shows its fallback text instead.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns
   the terminal input), so `Charming::UI::AdaptiveColor` follows `COLORFGBG` and
   otherwise assumes a dark background. Set
