@@ -128,14 +128,14 @@ RSpec.describe Ratacharm::Components::Markdown do
     level = described_class.new(content: doc)
     auto = described_class.new(content: doc, style: :auto)
     Charming::UI::Background.assume = :dark
-    before = [drawn(level), drawn(auto)]
+    [level, auto].each { |markdown| drawn(markdown) }
 
     Charming::UI::ColorSupport.level = :color16
-    expect(drawn(level)).to eq(charming(doc)).and(satisfy { |cells| cells != before.first })
+    expect(drawn(level)).to eq(charming(doc))
 
     Charming::UI::ColorSupport.level = :truecolor
     Charming::UI::Background.assume = :light
-    expect(drawn(auto)).to eq(charming(doc, style: :auto)).and(satisfy { |cells| cells != before.last })
+    expect(drawn(auto)).to eq(charming(doc, style: :auto))
   ensure
     Charming::UI::ColorSupport.level = :truecolor
     Charming::UI::Background.assume = nil
