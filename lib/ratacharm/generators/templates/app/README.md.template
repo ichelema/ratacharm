@@ -3,17 +3,13 @@
 A Ratacharm terminal user interface — Charming's MVC (routes, controllers,
 state) rendering RatatuiRuby widgets.
 
-Run it with:
-
-```sh
-bundle exec __APP_SNAKE__
-```
-
 Generate your first screen (the app opens on the first screen in
-`config/routes.rb`: to open on another one, move its line to the top):
+`config/routes.rb`: to open on another one, move its line to the top), then run
+the app:
 
 ```sh
 bundle exec ratacharm generate screen home
+bundle exec __APP_SNAKE__
 ```
 
 Every generated screen adds a command to the palette: press `ctrl+p`, type its
