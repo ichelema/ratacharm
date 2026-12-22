@@ -178,6 +178,15 @@ RSpec.describe Ratacharm::Components::Tabs do
     expect(screen_text(bar, width: 60, height: 1)).to start_with(" Overview | Settings | Diagnostics | Logs ")
   end
 
+  it "scrolls back to the first title in a pane exactly as wide as all of them, not one column earlier" do
+    bar = described_class.new(titles: %w[aa bb cc dd])
+    bar.handle_key(key(:end))
+    expect([10, 19, 10].map { |width| screen_text(bar, width: width, height: 1).rstrip }).to eq([" cc | dd", " aa | bb | cc | dd", " cc | dd"])
+
+    bar.handle_key(key(:left)) # on the last title, the selection alone would keep "aa" out
+    expect(screen_text(bar, width: 18, height: 1)).to eq(" bb | cc | dd     \n")
+  end
+
   it "draws and hit-tests Charming's separator: option" do
     spaced = described_class.new(titles: %w[aa bb], separator: " · ")
     expect(screen_text(spaced, width: 12, height: 1)).to eq(" aa  ·  bb  \n")

@@ -187,10 +187,14 @@ RSpec.describe Ratacharm::Components::MultiSelectList do
 
     it "draws List's rows: tabs expanded, styled labels behind the checkbox" do
       line = RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "bold", style: {modifiers: [:bold]})])
-      mixed = described_class.new(items: ["a\tb", line, RatatuiRuby::Text::Span.new(content: "span")], selected_indices: [1])
+      span = RatatuiRuby::Text::Span.new(content: "span")
+      items = ["ruby", "rust", span].map { |content| RatatuiRuby::Widgets::ListItem.new(content: content, style: {fg: :green}) }
+      mixed = described_class.new(items: ["a\tb", line, span, *items], selected_indices: [1, 4])
 
-      expect(rows(mixed, width: 20)).to eq(["> [ ] a       b", "  [x] bold", "  [ ] span"])
+      expect(rows(mixed, width: 20, height: 6))
+        .to eq(["> [ ] a       b", "  [x] bold", "  [ ] span", "  [ ] ruby", "  [x] rust", "  [ ] span"])
       expect(cell(mixed, 6, 1, width: 20).modifiers).to include(:bold)
+      expect(cell(mixed, 6, 4, width: 20, height: 6).fg).to eq(:green)
     end
 
     it "pages by the drawn height and jumps home/end, as List does" do
