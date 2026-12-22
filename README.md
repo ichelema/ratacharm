@@ -597,7 +597,15 @@ Charming already has the fix:
   never showed);
 - `key "+"` and `key "ctrl++"` bind the plus key (Charming's key name parser
   raised `NoMethodError` while the controller class loaded), and
-  `key_event("+")` works in tests.
+  `key_event("+")` works in tests;
+- a task's last progress is on screen before its `on_task` action runs (Charming
+  held that frame when the result was already due, and an action that quit
+  dropped it);
+- a `Timer` ticked by fractions of a second expires on the tick that reaches its
+  duration (Charming kept the float error: one second in ticks of 0.1 took
+  eleven);
+- an `ActivityIndicator` whose `chars:` are wide (CJK, emoji) keeps its width, so
+  the label stays in the pane; a space fills a column no glyph fits in.
 
 ## Known limits
 
