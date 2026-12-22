@@ -24,7 +24,7 @@ module Ratacharm
     #   without one the line shows #percent (" 75%"), where Charming shows nothing.
     # - gradient: ["#rrggbb", "#rrggbb"] colors each filled cell along the full
     #   line width, first to last color like Charming's sweep: cells keep their
-    #   color as the bar fills.
+    #   color as the bar fills. The colors follow Charming's color level.
     # - bar_format: stored only; Charming reserves it for future variants too.
     # Charming's #render has no counterpart: views call draw(frame, area).
     class Progressbar < LineGauge
@@ -79,7 +79,7 @@ module Ratacharm
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
             text: RatatuiRuby::Text::Line.new(
-              spans: colors.map { |color| RatatuiRuby::Text::Span.new(content: complete, style: {fg: color}) }
+              spans: colors.map { |color| RatatuiRuby::Text::Span.new(content: complete, style: Ansi.style(Charming::UI::Style.new(foreground: color))) }
             )
           ),
           RatatuiRuby::Layout::Rect.new(x: area.x + start, y: area.y, width: colors.length, height: 1)

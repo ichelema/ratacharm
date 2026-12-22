@@ -148,6 +148,41 @@ RSpec.describe Ratacharm::Components::Progressbar do
       expect(rows[0].compact).to be_empty
     end
 
+    # ratatui always wrote 24-bit colors, wrong on a terminal without them.
+    context "with fewer colors than 24 bit" do
+      let(:bar) { described_class.new(total: 4, label: "", gradient: gradient).update(2) }
+
+      after { Charming::UI::ColorSupport.level = :truecolor }
+
+      it "paints Charming's indexed colors at level :color256" do
+        Charming::UI::ColorSupport.level = :color256
+        sweep = Charming::UI::Gradient.steps(*gradient, 8).map { |hex| :"indexed_#{Charming::UI::ColorSupport.hex_to_256(hex)}" }
+
+        expect(sweep.first).to eq(:indexed_196)
+        expect(foregrounds(bar, 1..8, width: 9)).to eq(sweep.first(4) + [:dark_gray] * 4)
+        expect(screen_text(bar, width: 9, height: 1)).to eq(" ====    \n")
+      end
+
+      it "paints Charming's basic colors at level :color16" do
+        Charming::UI::ColorSupport.level = :color16
+        bar.complete!
+        names = {31 => :red, 35 => :magenta, 34 => :blue}
+        sweep = Charming::UI::Gradient.steps(*gradient, 8).map { |hex| names.fetch(Charming::UI::ColorSupport.hex_to_16(hex)) }
+
+        expect(sweep.values_at(0, -1)).to eq(%i[red blue])
+        expect(foregrounds(bar, 1..8, width: 9)).to eq(sweep)
+        expect(screen_text(bar, width: 9, height: 1)).to eq(" ========\n")
+      end
+
+      it "leaves the cells as the gauge draws them at level :none" do
+        Charming::UI::ColorSupport.level = :none
+        plain = described_class.new(total: 4, label: "").update(2)
+
+        expect(foregrounds(bar, 0..8, width: 9)).to eq(foregrounds(plain, 0..8, width: 9))
+        expect(screen_text(bar, width: 9, height: 1)).to eq(" ====    \n")
+      end
+    end
+
     it "paints nothing outside the pane, on tiny or label-only areas" do
       bar = described_class.new(total: 2, gradient: gradient).complete!
 
