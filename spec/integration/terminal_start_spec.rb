@@ -18,6 +18,9 @@ module TerminalStartSpec
   # Pausing on "z" sends SIGTSTP from inside the action (Runtime#process), so
   # SIGCONT's resume runs under Charming's rescue of the action error. On "x"
   # the action rescues that error itself and quits, with no read after it.
+  # "w" quits a while after the pause, with no read after it.
+  # On "p" the main thread writes to stdout outside a render, and stays inside
+  # that write until the spec reads; "o" does the same, then quits like "w".
   PAUSE_APP = <<~RUBY
     require "ratacharm"
 
@@ -33,6 +36,10 @@ module TerminalStartSpec
 
         key "z", :pause
         key "x", :pause_or_quit
+        key "w", :pause_and_quit
+        key "p", :print_dots
+        key "o", :print_dots_and_quit
+        key "q", :quit
 
         def show
           draw HomeView.new
@@ -46,6 +53,23 @@ module TerminalStartSpec
         def pause_or_quit
           pause
         rescue RatatuiRuby::Error::Terminal
+          quit
+        end
+
+        def pause_and_quit
+          Process.kill("TSTP", Process.pid)
+          sleep(0.3)
+          quit
+        end
+
+        def print_dots
+          $stdout.write("." * 100_000)
+          show
+        end
+
+        def print_dots_and_quit
+          $stdout.write("." * 100_000)
+          sleep(0.3)
           quit
         end
       end
@@ -73,6 +97,9 @@ module TerminalStartSpec
     end
 
     def write(text) = @master.write(text)
+
+    # Drops *text* when the tty's input is full: the app stopped reading.
+    def write_nonblock(text) = @master.write_nonblock(text, exception: false)
 
     # Reads the pipe until *text* shows, or raises with what came so far.
     def wait_for(reader, text, seconds: 10)
@@ -246,6 +273,158 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
 
           expect_terminal_failure(app, "Broken pipe (os error 32)")
         end
+      end
+    end
+  end
+end
+
+# ICH-375: init_terminal's mouse capture turns on any-event tracking (?1003h)
+# even for an app without mouse_motion :all: the terminal sent a report for
+# every move, and those on the way when the app quit landed in the shell's
+# input. The spec plays a terminal that sends a hover report every 1ms once the
+# last any-event tracking mode the app set has been on for 50ms (init_terminal
+# turns it on, and the Backend off right after). The app quits within a
+# few ms of the q, so the leftover check finds the bug most of the time, not
+# always; the mode checks find it every time.
+RSpec.describe "mouse modes on a real terminal", skip: Gem.win_platform? && "needs a POSIX PTY" do
+  let(:hello) { File.join(TerminalStartSpec::ROOT, "examples/hello/app.rb") }
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  def any_motion?(output)
+    (output.rindex("\e[?1003h") || -1) > (output.rindex("\e[?1003l") || -1)
+  end
+
+  # What the app wrote to stdout within 1ms; empty when nothing came or it exited.
+  def read_ready(reader)
+    return "".b unless reader.wait_readable(0.001)
+
+    reader.read_nonblock(65_536)
+  rescue EOFError
+    sleep(0.001)
+    "".b
+  end
+
+  # Reads the app's stdout into *output* until the block is true, sending a
+  # hover report every 1ms once any-event tracking has been on for 50ms.
+  def play(app, reader, output, seconds: 10)
+    deadline = now + seconds
+    on_since = nil
+    until yield
+      raise "timed out, stdout ends with #{(output.byteslice(-300, 300) || output).inspect}" if now > deadline
+
+      on_since = any_motion?(output) ? (on_since || now) : nil
+      app.write_nonblock("\e[<35;10;5M") if on_since && now - on_since > 0.05
+      output << read_ready(reader)
+    end
+  end
+
+  it "keeps hover reports off at launch and after SIGCONT, and leaves none in the shell's input" do
+    Dir.mktmpdir do |dir|
+      reader, writer = IO.pipe
+      app = TerminalStartSpec::PtyApp.new(hello, dir: dir, out: writer)
+      writer.close
+      output = "".b
+
+      play(app, reader, output) { output.include?("Ratacharm") }
+      expect(any_motion?(output)).to be(false), "any-event tracking is on at the first frame"
+
+      Process.kill("TSTP", app.pid)
+      expect(app.wait_stopped.stopped?).to be(true)
+      until (chunk = read_ready(reader)).empty?
+        output << chunk
+      end
+      resumed = output.bytesize
+      Process.kill("CONT", app.pid)
+      play(app, reader, output) { output.byteslice(resumed..).include?("Ratacharm") }
+      expect(any_motion?(output)).to be(false), "any-event tracking is on after SIGCONT"
+
+      app.write("q")
+      status = nil
+      play(app, reader, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+      expect(status).to be_success, app.stderr
+      app.slave.raw! # the restored, canonical tty would hold back a report with no newline
+      expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+    ensure
+      app&.kill
+      reader&.close
+    end
+  end
+
+  {"z" => "draws a frame", "w" => "quits with no read after it"}.each do |key, outcome|
+    it "keeps hover reports off when SIGCONT resumes an action that #{outcome}" do
+      Dir.mktmpdir do |dir|
+        script = File.join(dir, "app.rb")
+        File.write(script, TerminalStartSpec::PAUSE_APP)
+        reader, writer = IO.pipe
+        app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: writer)
+        writer.close
+        output = "".b
+        play(app, reader, output) { output.include?("Ratacharm") }
+
+        app.write(key)
+        expect(app.wait_stopped.stopped?).to be(true)
+        until (chunk = read_ready(reader)).empty?
+          output << chunk
+        end
+        resumed = output.bytesize
+        Process.kill("CONT", app.pid)
+        if key == "z"
+          play(app, reader, output) { output.byteslice(resumed..).include?("Ratacharm") }
+          expect(any_motion?(output)).to be(false), "any-event tracking is on at the action's frame"
+          app.write("q")
+        end
+
+        status = nil
+        play(app, reader, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+        expect(status).to be_success, app.stderr
+        app.slave.raw!
+        expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+      ensure
+        app&.kill
+        reader&.close
+      end
+    end
+  end
+
+  # SIGCONT's trap runs on the main thread: with stdout on a tty, a write to
+  # $stdout there raises ThreadError when that thread is already inside one, and
+  # the app exited.
+  {"p" => "draws a frame", "o" => "quits with no read after it"}.each do |key, outcome|
+    it "goes on, with hover reports off, when SIGCONT comes while an action writes to stdout and then #{outcome}" do
+      Dir.mktmpdir do |dir|
+        script = File.join(dir, "app.rb")
+        File.write(script, TerminalStartSpec::PAUSE_APP)
+        screen, out = PTY.open
+        out.winsize = [24, 80]
+        app = TerminalStartSpec::PtyApp.new(script, dir: dir, out: out)
+        output = "".b
+        play(app, screen, output) { output.include?("Ratacharm") }
+
+        app.write(key)
+        play(app, screen, output) { output.include?("....") }
+        sleep(0.2) # the tty fills up again: the app is inside the write
+        Process.kill("TSTP", app.pid)
+        sleep(0.2) # its trap runs there, before the write can end
+        status = nil
+        play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WUNTRACED | Process::WNOHANG)&.last }
+        expect(status).to be_stopped
+        expect(output.count(".")).to be < 100_000
+
+        Process.kill("CONT", app.pid)
+        if key == "p"
+          play(app, screen, output) { output.count(".") >= 100_000 && output.byteslice(output.rindex(".")..).include?("Ratacharm") }
+          expect(any_motion?(output)).to be(false), "any-event tracking is on at the action's frame"
+          app.write("q")
+        end
+
+        play(app, screen, output) { status = Process.waitpid2(app.pid, Process::WNOHANG)&.last }
+        expect(status).to be_success, app.stderr
+        app.slave.raw!
+        expect(app.slave.read_nonblock(4096, exception: false)).to eq(:wait_readable)
+      ensure
+        app&.kill
+        [screen, out].each { it&.close }
       end
     end
   end

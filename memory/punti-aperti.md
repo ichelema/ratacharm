@@ -70,3 +70,7 @@ nel progetto Linear Ratacharm.
     0 su 1 da sola. Seed e nome dell'app non registrati, causa ignota. Alla prossima
     occorrenza salva il log intero: la spec suppone che `Socket`, `Json` e `Yaml` non siano
     costanti già caricate.
+17. **Flake di `spec/integration/hangup_spec.rb:218`** (stdin sul terminale dell'app, low). Il
+    2026-12-22, nel worktree di ICH-375, è fallita 1 volta sulla suite completa con
+    `COVERAGE=1` (seed 60441, `gone_within?(2)` è false), poi 0 con lo stesso seed e 0 su 60 da
+    sola, anche con la `lib` di `master`. Stessa famiglia del punto 7.

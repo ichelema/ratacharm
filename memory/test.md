@@ -23,7 +23,9 @@ suite è in [handoff.md](../handoff.md). Struttura:
   indicate con `-I <copia>/lib`; un sopravvissuto riprova sulla suite intera. Esiti:
   `KILLED`, `SURVIVED`, `ERROR` (`from` assente o ripetuto, copia non caricata); un errore di
   sintassi nella copia conta come `KILLED (load error)`. Esce con 1 se un mutante non è
-  fermato. Gira un mutante per volta: in parallelo `spec/integration/hangup_spec.rb` può
+  fermato. `ERROR … did not load` può voler dire che il kernel ha ucciso rspec per memoria:
+  un mutante che non esce da un ciclo vuole `Timeout` in ogni spec che lo percorre. Gira un
+  mutante per volta: in parallelo `spec/integration/hangup_spec.rb` può
   fallire da sola. Esclude l'esempio `:e2e` di `spec/generators_spec.rb`, che fa
   `bundle install --local` di un'app generata con la gem presa dalla copia, senza gemspec, e
   fallisce sempre. A mano: `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
