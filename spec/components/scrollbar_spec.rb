@@ -231,10 +231,11 @@ RSpec.describe Ratacharm::Components::Scrollbar do
     end
 
     it "answers clicks only on the edge its orientation draws, in a pane thicker than the bar" do
-      {vertical_left: 0, vertical_right: 4, horizontal_top: 0, horizontal: 4, horizontal_bottom: 4}.each do |orientation, edge|
+      {vertical_left: 0, vertical_right: 2, horizontal_top: 0, horizontal: 2, horizontal_bottom: 2}.each do |orientation, edge|
         bar = described_class.new(content_length: 3, orientation: orientation)
-        screen_text(bar, width: 5, height: 5)
-        answering = (0..4).select { |line| bar.handle_mouse(horizontal?(bar) ? mouse_at(3, line) : mouse_at(line, 3)) }
+        across = horizontal?(bar)
+        screen_text(bar, width: across ? 5 : 3, height: across ? 3 : 5) # not square: the edge is not at length - 1
+        answering = (0..2).select { |line| bar.handle_mouse(across ? mouse_at(3, line) : mouse_at(line, 3)) }
 
         expect(answering).to eq([edge]), "#{orientation}: #{answering}"
       end
