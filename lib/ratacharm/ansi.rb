@@ -126,15 +126,23 @@ module Ratacharm
 
     # ratatui drops "\t": each one becomes spaces up to the next 8-column stop,
     # like a terminal. Returns the content and the display column after it.
-    # Text.width counts a column for a control character, which ratatui drops too.
     def expand_tabs(content, column)
       parts = content.split(/(\t)/).map do |part|
-        part = " " * (8 - column % 8) if part == "\t"
-        column += RatatuiRuby::Text.width(part.gsub(/[[:cntrl:]]/, ""))
+        if part == "\t"
+          part = " " * (8 - column % 8)
+          column += part.length
+        else
+          column += RatatuiRuby::Text.width(visible(part))
+        end
         part
       end
       [parts.join, column]
     end
+
+    # The text without its control characters: Text.width counts a column for
+    # each one, but ratatui draws none. Copied only when it has one, as a
+    # Viewport measures every line of a log at each key.
+    def visible(text) = text.match?(/[[:cntrl:]]/) ? text.gsub(/[[:cntrl:]]/, "") : text
 
     def blank_state = {fg: nil, bg: nil, underline_color: nil, modifiers: []}
 
