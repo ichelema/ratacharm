@@ -31,6 +31,15 @@ module SidebarAnimationDemo
     end
   end
 
+  # Closed, the sidebar takes no input. It has no pane then, so Charming hands
+  # the keys back to the focus ring, sidebar included; and while it closes, its
+  # pane still gets the mouse.
+  class RouteSidebar < Ratacharm::Components::Sidebar
+    def handle_key(event) = (super if opened.call)
+
+    def handle_mouse(event) = (super if opened.call)
+  end
+
   class BaseController < Charming::Controller
     include Ratacharm::ControllerHelpers
 
@@ -46,7 +55,7 @@ module SidebarAnimationDemo
     on_select :sidebar, :go
 
     slot(:sidebar) do
-      Ratacharm::Components::Sidebar.new(routes: application.routes.all, current: route&.name)
+      RouteSidebar.new(routes: application.routes.all, current: route&.name, opened: -> { sidebar_open? })
     end
 
     def show
@@ -75,10 +84,8 @@ module SidebarAnimationDemo
       show
     end
 
-    # A closed sidebar has no pane, so Charming hands the keys back to the
-    # focus ring, sidebar included: enter on it must not navigate.
     def go(target)
-      return show if !sidebar_open? || (route && target.name == route.name)
+      return show if route && target.name == route.name
 
       navigate target.name
     end

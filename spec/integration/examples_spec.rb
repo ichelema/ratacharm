@@ -88,17 +88,38 @@ RSpec.describe "examples" do
   end
 
   # A nil pane is hidden (no Tab stop, no clicks); a 0-wide one is an invisible Tab stop.
-  it "widgets: the panes are visible, inside the screen, and do not overlap from 80 down to 30 columns" do
+  it "widgets: the panes are visible, inside the screen, and do not overlap from 80x12 down to 26x6" do
     example_app("widgets")
-    [80, 60, 40, 30].each do |width|
-      rects = WidgetsDemo::DemoView.new.panes(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: 12)).compact
+    [[80, 12], [60, 12], [40, 12], [30, 12], [26, 12], [26, 6]].each do |width, height|
+      rects = WidgetsDemo::DemoView.new.panes(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: height)).compact
 
+      expect(rects.keys).to include(:demo_button, :tabs, :table, :viewport)
       rects.each do |name, rect|
-        visible = rect.width.positive? && rect.height.positive? && rect.x + rect.width <= width && rect.y + rect.height <= 12
-        expect(visible).to be(true), "#{name} at #{width} columns: #{rect}"
+        visible = rect.width.positive? && rect.height.positive? && rect.x + rect.width <= width && rect.y + rect.height <= height
+        expect(visible).to be(true), "#{name} at #{width}x#{height}: #{rect}"
       end
-      rects.values.combination(2).each { |a, b| expect(a.intersects?(b)).to be(false), "#{a} overlaps #{b} at #{width} columns" }
+      rects.values.combination(2).each { |a, b| expect(a.intersects?(b)).to be(false), "#{a} overlaps #{b} at #{width}x#{height}" }
     end
+  end
+
+  it "widgets: below 26x6 a notice replaces the controls" do
+    [[20, 4], [25, 6], [26, 5], [25, 24], [80, 5]].each do |width, height|
+      frame = run_example("widgets", width: width, height: height).last
+      expect(frame).to include("Terminal too small", "min 26x6 · q quits").and(not_include("clicks")), "#{width}x#{height}:\n#{frame}"
+    end
+
+    expect(run_example("widgets", width: 26, height: 6).last).to include("Clicked 0 times").and include("> Merc").and include("line 1")
+  end
+
+  it "widgets: under the notice the hidden controls take no key and no click, q quits and the modal still shows" do
+    frames = run_example("widgets", keystroke("enter"), click(3, 2), resize(80, 24), width: 20, height: 4)
+    expect(frames.last).to include("Clicked 0 times")
+
+    # A hidden name input with the focus would type the q, and the run would time out.
+    frames = run_example("widgets", keystroke("tab"), keystroke("tab"), keystroke("q"), quit: false, width: 20, height: 4)
+    expect(frames.last).to include("Terminal too small")
+
+    expect(run_example("widgets", keystroke("d"), width: 20, height: 4).last).to include("Reset the counter?")
   end
 
   it "widgets: the hints name d, the key of the reset modal" do
@@ -164,6 +185,14 @@ RSpec.describe "examples" do
     expect(frames.last).to include("About screen").and include("> ● About")
   end
 
+  it "shell: About shows its quit key, after its own command too" do
+    about = click(4, 3)
+    expect(run_example("shell", about).last).to include("About screen").and include("q quits")
+
+    frames = run_example("shell", about, keystroke("ctrl+p"), *type("shout"), keystroke("enter"))
+    expect(frames.last).to include("ran from the palette").and include("q quits")
+  end
+
   it "sidebar_animation: s closes the sidebar over spring frames" do
     app = example_app("sidebar_animation").new
     frames = animate(build_controller(SidebarAnimationDemo::HomeController, app: app), "s")
@@ -180,6 +209,25 @@ RSpec.describe "examples" do
     frames = run_example("sidebar_animation", keystroke("s"), keystroke("down"), keystroke("enter"))
 
     expect(frames.last).to include("Home screen")
+  end
+
+  # run_app plays no timer tick between two events: there the sidebar is still
+  # closing, with its pane; animate closes it for good.
+  it "sidebar_animation: a closed or closing sidebar keeps its highlight, an open one moves it" do
+    app = example_app("sidebar_animation").new
+    home = build_controller(SidebarAnimationDemo::HomeController, app: app)
+    animate(home, "s")
+    press(home, "down")
+    expect(animate(home, "s").last).to include(">   Home") # no ●: this controller has no route
+
+    moves = [*%w[down j end page_down].map { |key| keystroke(key) }, scroll(4, 3, :down), click(4, 3)]
+    moves.each do |move|
+      frame = run_example("sidebar_animation", keystroke("s"), move, keystroke("s")).last
+      expect(frame).to include("> ● Home", "Home screen"), "#{move}:\n#{frame}"
+    end
+
+    expect(run_example("sidebar_animation", keystroke("down")).last).to include(">   About")
+    expect(run_example("sidebar_animation", click(4, 3)).last).to include("About screen")
   end
 
   it "animation: b bounces the ball across over spring frames" do
