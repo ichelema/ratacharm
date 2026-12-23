@@ -61,7 +61,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
   cima. Il primo `wrap:` di un documento CJK di 70k righe costa ~1,3 s.
 - Table: con righe di altezze diverse `page_down` può saltare una riga che ratatui non mostra
   insieme alla selezione (commento ponytail in `Table#page`).
-- `examples/sidebar_animation`: con la sidebar chiusa le frecce muovono l'evidenziazione nascosta.
 
 ## Codifica del testo in locale C
 
