@@ -76,37 +76,3 @@ nel progetto Linear Ratacharm.
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
     controllato con una spec; il README non nomina questo caso.
-18. **`generate screen` interrotto a metà in un'app vera** (low). Dal piano di ICH-381, provato il
-    2026-12-22: dopo `generate view home`, `generate screen home` esce con 1 («File already
-    exists») e lascia stato e controller; con le route scritte tra graffe («Could not update
-    config/routes.rb») lascia sei file. `Base#create_file` di Charming controlla un file per volta.
-19. **Generatori in un percorso con parentesi quadre** (low). Verify della PR #62, anche con la
-    `lib/` di prima: in `a dir [1]/app` i generatori rispondono «… app root», perché Charming
-    cerca il gemspec con un glob che contiene il percorso.
-20. **Eseguibile dell'app installata come gem** (low). Dal piano di ICH-380, come in Charming: fa
-    `require "bundler/setup"`, quindi sotto il `Gemfile` di un altro progetto non trova l'app.
-21. **Slot nascosto che riceve i tasti** (low). Da ICH-210: con un `focus_ring` esplicito e nessun
-    pane a schermo i tasti arrivano allo slot corrente del ring, anche se è nascosto (voce 11 di
-    [integrazione-charming.md](integrazione-charming.md)). Due esempi lo aggirano ognuno per conto
-    suo. Una regola comune in `ControllerHelpers`, niente tasti a uno slot senza pane, cambierebbe
-    il comportamento per tutte le app.
-22. **`Charming::Audio::Player#stop` su un player già finito** (low). Dalla review della PR #63:
-    `playing?` raccoglie il processo finito ma non azzera `@pid`, quindi uno `stop` successivo manda
-    TERM (KILL su Windows) a un pid che può essere di un altro processo. Succede con il tasto `s` di
-    `examples/audio` e `examples/gallery`; all'uscita gli esempi controllano prima `playing?`. Il
-    punto della correzione è `lib/ratacharm/patches.rb`, o Charming.
-23. **`Components::Paragraph` salta gli elementi di un Array** (low). Dalla review della PR #64:
-    `text: [:a, "b"]` disegna solo «b», e una String in byte non ASCII dentro l'Array sparisce,
-    senza errore. `Paragraph#ratatui_text` passa gli Array come sono (vedi
-    [ratatui-ruby.md](ratatui-ruby.md)); le altre opzioni di testo usano `Ansi.paragraph_text`
-    (decisione 27), ma Paragraph legge anche i colori ANSI, che quel metodo non legge.
-24. **Spec di contratto sul testo** (sola spec). Una tabella in
-    `spec/components/contract_spec.rb` che passa a ogni opzione di testo di ogni componente un
-    Symbol, un numero e una String in byte, e controlla che il testo si veda. Fermerebbe la classe
-    «Testo non UTF-8, o che non è una String» ([piano.md](piano.md)) anche per i componenti nuovi.
-    Trappole: provare US-ASCII con byte alti oltre a BINARY, un Tree con un nodo che ha figli, e
-    l'oggetto originale nei Result di Select, Sidebar, Palette e Autocomplete.
-25. **Esempi non di slot nei commenti dei componenti** (documentazione). Esclusi da ICH-395:
-    `Rect` in `autocomplete.rb` e `badge.rb`, `TextInput`, `TextArea` e `Form::Confirm` in
-    `form.rb`, e gli esempi di `status_bar.rb`, `help_overlay.rb` e `empty_state.rb` usano nomi
-    senza prefisso: copiati in un'app danno `NameError`.

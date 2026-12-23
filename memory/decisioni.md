@@ -219,3 +219,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     Altro caso accettato (review mirata della stessa PR): un Array annidato usa il suo `to_s`, come
     nel Viewport, quindi `[Ansi.text(x), line]` mostra l'`inspect` delle Line. Scartato appiattirlo:
     dividerebbe un Array usato come dato e sarebbe diverso dal Viewport.
+28. **2026-12-23 — Slot senza pane: niente tasti solo se il pane è sparito** (scelta dell'utente,
+    ICH-827, ancora da implementare). Uno slot del `focus_ring` smette di ricevere i tasti quando
+    aveva un pane e l'ultimo `draw` non gliene dà uno. Non cambiano le view senza `panes` e gli
+    slot aperti con `focus.push_scope`. Caso accettato: uno slot nascosto già dal primo frame
+    riceve ancora i tasti. Scartata la regola «ogni slot fuori da `panes`»: renderebbe muto un
+    campo che l'app disegna senza dargli un pane.

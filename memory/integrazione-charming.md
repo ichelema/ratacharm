@@ -71,7 +71,7 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
       i tasti tornano allo slot corrente del ring, anche se è nascosto. Una voce di `focus_ring`
       senza componente, con un pane suo, tiene il focus al posto dei controlli nascosti (`:notice`
       in `examples/widgets`); in `examples/sidebar_animation` è il componente a rifiutare l'input
-      (ICH-210).
+      (ICH-210). ICH-827 cambierà la regola per lo slot il cui pane è sparito (decisione 28).
 12. **Bersagli del mouse obsoleti.** Charming conserva i bersagli dell'ultimo draw che ne
     ha registrati. `ControllerHelpers` registra sempre gli artifact di un `draw` (anche
     vuoti), così i bersagli di una view precedente spariscono. Un `render` di una String non

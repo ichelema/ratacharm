@@ -91,8 +91,8 @@ quando il gruppo è vuoto.
 | 10 | Codici ANSI | ICH-714, ICH-407, ICH-204 | `Ansi.text`; ICH-204 usa la scelta di ICH-407 e il Toast di ICH-409 |
 | 11 | Focus | ICH-408, ICH-205, ICH-767 | Block con una View e fermate di Tab |
 | 12 | Table | ICH-200, ICH-206 | Stessa `table.rb`; ICH-200 comprende anche il click sull'header con larghezze di default su 6, 7 e 9 celle; ICH-206 tocca anche il filtro di List |
-| 13 | Patch di Charming | ICH-641, ICH-807, ICH-417 | Stesso `patches.rb`; codice delicato |
-| 14 | Nomi nei generatori | ICH-574, ICH-575, ICH-563 | `ModuleNameCheck` e `ActionNameCheck` |
+| 13 | Patch di Charming | ICH-641, ICH-807, ICH-417, ICH-828 | Stesso `patches.rb`; codice delicato, tranne ICH-828 (il player audio) |
+| 14 | Controlli dei generatori | ICH-574, ICH-575, ICH-563, ICH-824 | `ModuleNameCheck` e `ActionNameCheck`; ICH-824 controlla file e route prima di scrivere, come ICH-575 per le classi |
 | 15 | Nomi che collidono | ICH-667, ICH-721, ICH-718 | La scelta di ICH-667 decide se `theme` entra tra i nomi riservati di ICH-721 |
 | 16 | Palette e `render` | ICH-715, ICH-716 | Stesso ripiego `render("")` di Shell; riproduci prima ICH-715 |
 | 17 | Backend | ICH-553, ICH-583, ICH-799 | ICH-583 e ICH-799 stanno in `Backend#poll`; ICH-799 può restare senza soluzione |
@@ -101,6 +101,9 @@ quando il gruppo è vuoto.
 | 20 | Solo tasto sinistro | ICH-722 | Da sola: tocca circa 12 componenti |
 | 21 | Offset delle liste | ICH-672 | Da sola: `ListState` non ha un setter dell'offset |
 | 22 | Modificatori con `NO_COLOR` | ICH-818 | Da sola: la causa è in crossterm, va scelto dove correggere |
+| 23 | Cartella dell'app | ICH-825, ICH-826 | Generatori ed eseguibile che dipendono dal percorso o dalla cartella corrente |
+| 24 | Slot senza pane | ICH-827 | Da sola: cambia il focus in `controller_helpers.rb`; la regola è la decisione 28 |
+| 25 | Testo dei componenti | ICH-829, ICH-830, ICH-831 | ICH-830 comprende il caso corretto da ICH-829; ICH-830 e ICH-831 toccano `contract_spec.rb` |
 
 - Un'issue che si blocca (non si riproduce, o chiede una scelta lunga) esce dal gruppo e le altre
   proseguono.
@@ -199,6 +202,19 @@ ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 - ICH-807 (dal verify di ICH-377, low, classe "Modalità errore di Charming"): dopo SIGTSTP e
   SIGCONT l'ErrorScreen resta vuota fino al tasto successivo. `ErrorModeResize` aggiorna le
   misure sul `ResizeEvent` di `notify_resize`, ma nessuno ridisegna.
+- ICH-824…ICH-831 (low, aperte il 2026-12-23 dai punti aperti 18–25; ogni issue dice quali
+  parti sono riprodotte e quali solo lette nel codice):
+  - ICH-824: `generate screen` e `generate model` che si fermano a metà lasciano file nell'app.
+  - ICH-825: in un percorso con `[1]` i generatori, `console` e i comandi del database non
+    trovano l'app, perché Charming mette il percorso dentro il glob.
+  - ICH-826: l'app installata come gem non parte sotto il `Gemfile` di un altro progetto.
+  - ICH-827: uno slot del `focus_ring` il cui pane è sparito riceve ancora i tasti.
+  - ICH-828: `Charming::Audio::Player#stop` manda un segnale a un pid già raccolto.
+  - ICH-829 (classe "Testo non UTF-8, o che non è una String"): `Components::Paragraph` salta
+    gli elementi di un Array che ratatui non sa leggere.
+  - ICH-830 (label Improvement): la spec di contratto sul testo. Sette mutanti su 73 rompono
+    List, Table, Tree o Form e oggi passano la suite.
+  - ICH-831 (label Documentation): gli esempi non di slot nei commenti usano nomi senza prefisso.
 
 ## Classi con un punto comune
 
@@ -234,11 +250,11 @@ di [integrazione-charming.md](integrazione-charming.md)). Gli altri invarianti h
 in `hangup_spec`, `terminal_start_spec`, `backend_spec` o `renderer_spec`. Il reflect del
 2026-12-22 consigliava invece una spec parametrica su PTY per i due backend.
 
-Le issue di «Testo non UTF-8, o che non è una String» sono tutte chiuse, le ultime (ICH-388,
-ICH-389) dalla PR #64 (2026-12-23). La spec di contratto è stata valutata, anche con un reflect:
-conviene, ma non c'è ancora. In questa classe il punto comune non protegge tutti: ogni componente
-deve ricordarsi di chiamare `Ansi.utf8`, `Ansi.text` o `Ansi.paragraph_text`, quindi un componente
-nuovo può riaprirla. È il punto 24 di [punti-aperti.md](punti-aperti.md).
+Le issue della revisione di «Testo non UTF-8, o che non è una String» sono tutte chiuse, le
+ultime (ICH-388, ICH-389) dalla PR #64 (2026-12-23). La spec di contratto è stata valutata, anche
+con un reflect: conviene, ma non c'è ancora. In questa classe il punto comune non protegge tutti:
+ogni componente deve ricordarsi di chiamare `Ansi.utf8`, `Ansi.text` o `Ansi.paragraph_text`,
+quindi un componente nuovo può riaprirla. La issue è ICH-830; ICH-829 correggerà un caso rimasto.
 
 ## Perché 104 finding (sintesi)
 

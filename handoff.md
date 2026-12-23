@@ -32,8 +32,3 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 - Facoltativa: anticipare ICH-818 (medium), oggi nell'ultimo gruppo. Con `NO_COLOR` spariscono
   grassetto e negativo, e con loro il segno del focus. Senza risposta vale l'ordine della tabella.
-- Facoltativa: aprire un'issue per i punti 18–25 di
-  [memory/punti-aperti.md](memory/punti-aperti.md). I più utili sono il 24 (la spec di contratto sul
-  testo, che impedisce a un componente nuovo di riaprire una classe da 9 issue), il 18 (`generate
-  screen` che si ferma a metà e lascia file dentro un'app vera) e il 21 (uno slot nascosto che
-  riceve i tasti).

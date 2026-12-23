@@ -47,7 +47,7 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   altro oggetto; accetta `nil` (vuoto), `Text::Line`, `Text::Span`, una String che sa leggere e un
   Array di Line, Span e String: nell'Array salta in silenzio ogni altro elemento, `nil` compreso.
   `Ansi.paragraph_text` converte il testo di un'app, elementi di un Array compresi (decisione 27);
-  `Components::Paragraph` non lo usa e lascia passare gli Array come sono. Il titolo di
+  `Components::Paragraph` non lo usa e lascia passare gli Array come sono (ICH-829). Il titolo di
   `Widgets::Block` prende invece il `to_s` di ogni oggetto, anche di una Line, che mostra il suo
   `inspect` (ICH-388, 2026-12-23).
 - `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
