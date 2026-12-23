@@ -227,7 +227,7 @@ trappole che non stanno nel repository. Per il formato completo carica la skill
   componente e la classe dell'issue:
 
   ```json
-  {"query": "<componente e classe dell'issue>", "budget": "high", "tags": ["claude-code", "repo:ratacharm"], "tags_match": "any"}
+  {"query": "<componente e classe dell'issue>", "budget": "high", "max_tokens": 2500, "tags": ["claude-code", "repo:ratacharm"], "tags_match": "any"}
   ```
 
 - **Pagine**: le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con
