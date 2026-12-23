@@ -228,10 +228,13 @@ module Ratacharm
 
         case line
         when RatatuiRuby::Text::Line
-          spans = line.spans.map do |span|
+          spans = line.spans.filter_map do |span|
+            next span if byte.zero?
+
             start = byte
-            byte = [byte - plain(span).bytesize, 0].max
-            from(span, start)
+            size = plain(span).bytesize
+            byte = [byte - size, 0].max
+            from(span, start) if start < size
           end
           line.with(spans: spans)
         when RatatuiRuby::Text::Span then line.with(content: plain(line).byteslice(byte..).to_s)
