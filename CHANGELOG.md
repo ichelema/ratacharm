@@ -38,6 +38,10 @@ All notable changes to ratacharm are listed here. The format follows
 - A closed Select keeps the style of a `ListItem` label, as its open list does (ICH-393).
 - A TextInput or TextArea without the focus shows a value as wide as its pane whole, such as an inactive field of a Form, instead of cutting its first character (ICH-396).
 - A Tree with `nodes: nil`, or `tree.nodes = nil`, is an empty tree, as in Charming, instead of raising `NoMethodError` (ICH-391).
+- A Viewport with `follow: true` follows new lines again when a taller pane or a shorter content brings its last line back in view, instead of staying where the user had scrolled (ICH-399).
+- Control characters (NUL, carriage return, backspace) in a Viewport no longer count as columns: `wrap: true` shows no blank rows for them, and the horizontal scroll stops at the end of the visible text. A tab after one reaches its 8-column stop, also in the other components that expand tabs (ICH-401).
+- A Viewport reaches the columns of a line past 65,535, with the horizontal scroll and with `wrap: true` (ICH-208).
+- A ratatui `Line` aligned right or center scrolls sideways and wraps in a Viewport like any other line, instead of repeating its first columns on every wrapped row (ICH-208).
 - A Tree thousands of levels deep (10,000 and more) draws and moves instead of raising `SystemStackError` (ICH-207).
 - Two sibling nodes of a Tree with the same label and no `:id` open and close on their own. After a `nodes=` that adds, removes or reorders such siblings the open state stays with the position: give them an `:id` to keep it with the node (ICH-207).
 - The folders open below a Tree node with an `:id` stay open when that node changes its label (ICH-207).

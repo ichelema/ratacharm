@@ -12,6 +12,12 @@ RSpec.describe Ratacharm::Components::Viewport do
 
   def numbered(count) = (1..count).map { |n| "line #{n}" }
 
+  # A Line with a span per color.
+  def colored(texts)
+    spans = texts.map { |color, content| RatatuiRuby::Text::Span.new(content: content, style: RatatuiRuby::Style::Style.new(fg: color)) }
+    RatatuiRuby::Text::Line.new(spans: spans)
+  end
+
   def shown(component, width: 12, height: 4) = screen_text(component, width: width, height: height).lines.map(&:rstrip)
 
   # The rows' text without the scrollbar's column.
@@ -227,6 +233,33 @@ RSpec.describe Ratacharm::Components::Viewport do
     expect(texts(log, height: 3).last).to eq("line 21")
   end
 
+  # The view came back to the bottom but the follow stayed off, so new lines went out of view.
+  it "follows again when a taller pane or an emptied log brings the view back to the bottom, not before" do
+    log = described_class.new(content: numbered(10).join("\n"), follow: true)
+    texts(log, height: 3)
+    log.handle_key(key(:up))
+    expect([texts(log, height: 4).last, log.at_bottom?]).to eq(["line 10", true]) # one row more is enough
+    log.content = numbered(30).join("\n")
+    expect([texts(log, height: 3), log.at_bottom?]).to eq([numbered(30).last(3), true])
+
+    2.times { log.handle_key(key(:up)) }
+    expect([texts(log, height: 4).last, log.at_bottom?]).to eq(["line 29", false])
+    log.content = numbered(40).join("\n")
+    expect(texts(log, height: 3).last).to eq("line 28")
+
+    log.content = ""
+    numbered(20).each { |line| log.content += "#{line}\n" }
+    expect(texts(log, height: 3)).to eq(numbered(20).last(3))
+  end
+
+  it "does not start to follow at the bottom without follow: true" do
+    page = described_class.new(content: numbered(3).join("\n"))
+    shown(page, height: 3)
+    page.content = numbered(20).join("\n")
+
+    expect(texts(page, height: 3)).to eq(numbered(3))
+  end
+
   it "takes Charming's offset:, column: and keymap: nil, and still accepts other keywords" do
     page = (["0123456789ABCDEF"] * 10).join("\n")
     started = described_class.new(content: page, offset: 4, column: 3, height: 9, width: 40)
@@ -279,6 +312,104 @@ RSpec.describe Ratacharm::Components::Viewport do
     5.times { wide.handle_key(key(:right)) }
 
     expect([wide.column, shown(wide, width: 5, height: 2)]).to eq([2, [" 中中", "中中"]])
+  end
+
+  # ratatui draws no control character, but Text.width counts a column for each one.
+  describe "with control characters" do
+    let(:span) { RatatuiRuby::Text::Span }
+    let(:line) { RatatuiRuby::Text::Line }
+
+    it "wraps the visible text only: no blank rows" do
+      ["abc\0\0\0def\0\0\0ghi", span.new(content: "abc\r\b\0def\u0085ghi"),
+        line.new(spans: [span.new(content: "ab\0"), span.new(content: "c\0de\tf\0ghi")])].each do |content|
+        wrapped = described_class.new(content: content, wrap: true)
+        expect(shown(wrapped, width: 3, height: 3)).to eq(%w[abc def ghi])
+
+        shown(wrapped, width: 3, height: 2)
+        wrapped.handle_key(key(:end))
+        expect(shown(wrapped, width: 3, height: 2)).to eq(%w[def ghi])
+      end
+    end
+
+    it "scrolls sideways up to the end of the visible text" do
+      text = "0123456789#{"\x01" * 30}"
+      [text, "\e[31m#{text}", span.new(content: text), line.new(spans: [span.new(content: "0\x00123"), span.new(content: "456789\0\0")]), ["0123456789", "short#{"\x01" * 30}"]].each do |content|
+        wide = described_class.new(content: content)
+        shown(wide, width: 5, height: 1)
+        50.times { wide.handle_key(key(:right)) }
+
+        expect([wide.column, shown(wide, width: 5, height: 1)]).to eq([5, ["56789"]])
+      end
+    end
+
+    it "puts a tab stop after them where the visible text reaches it" do
+      expect(shown(described_class.new(content: ["a\0\tb", "\e[31ma\0\tb"]), height: 2)).to eq(["a       b"] * 2)
+    end
+  end
+
+  # ratatui scrolls a Paragraph by a u16: the columns past 65,535 were out of reach, and wrap: true dropped them.
+  describe "with a line of 100,000 columns" do
+    let(:digits) { Array.new(20_000) { |n| format("%05d", n) }.join }
+    let(:accents) { digits.tr("0", "é") }
+    let(:styled) { colored(red: accents[0, 99_993], blue: accents[99_993..]) }
+
+    it "scrolls sideways to its end, a String or a Line, which keeps its styles" do
+      [digits, accents, styled].each do |content|
+        wide = described_class.new(content: content, column: 200_000)
+        expect([shown(wide, width: 10, height: 1), wide.column]).to eq([["1999819999"], 99_990])
+        wide.handle_key(key(:right))
+        expect(wide.column).to eq(99_990)
+      end
+      wide = described_class.new(content: styled, column: 200_000)
+      expect([2, 3].map { |x| cell(wide, x, 0, width: 10, height: 1).fg }).to eq(%i[red blue])
+    end
+
+    it "shows every wrapped row" do
+      {digits => %w[1310613107 1310813109], accents => %w[131é6131é7 131é8131é9]}.each do |content, middle|
+        wrapped = described_class.new(content: content, wrap: true)
+        shown(wrapped, width: 10, height: 2)
+        wrapped.scroll_to(6_553) # the row across the column 65,535
+        expect(shown(wrapped, width: 10, height: 2)).to eq(middle)
+
+        wrapped.handle_key(key(:end))
+        expect([wrapped.offset, shown(wrapped, width: 10, height: 2)]).to eq([9_998, %w[1999619997 1999819999]])
+      end
+    end
+
+    it "leaves blank the lines that end before the first column in view" do
+      wide = described_class.new(content: [digits, "short", "été", "\e[31mété", RatatuiRuby::Text::Span.new(content: "été")], column: 66_000)
+
+      expect(shown(wide, width: 10, height: 5)).to eq(["1320013201", "", "", "", ""])
+    end
+  end
+
+  # ratatui does not scroll a line aligned right or center: every wrapped row showed its first columns.
+  it "wraps and scrolls sideways a Line aligned right or center" do
+    %i[right center].each do |alignment|
+      content = RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: "0123456789ABCDE")], alignment: alignment)
+      expect(shown(described_class.new(content: content, wrap: true), width: 5, height: 3)).to eq(%w[01234 56789 ABCDE])
+      expect(shown(described_class.new(content: content, column: 7), width: 5, height: 1)).to eq(["789AB"])
+    end
+  end
+
+  it "cuts a styled Line between and inside its spans, the wide glyph at the edge blank, and leaves it as it was" do
+    content = colored(red: "ab", blue: "c中d", green: "éf")
+    seen = lambda do |column|
+      wide = described_class.new(content: content, column: column)
+      [shown(wide, width: 4, height: 1).first, cell(wide, 0, 0, width: 4, height: 1).fg]
+    end
+
+    expect([1, 2, 3, 4].map(&seen)).to eq([["bc中", :red], ["c中d", :blue], ["中dé", :blue], [" déf", nil]])
+    expect(content.spans.map(&:content)).to eq(%w[ab c中d éf])
+  end
+
+  it "wraps and scrolls a Span in UTF-16, alone or in a Line" do
+    span = RatatuiRuby::Text::Span.new(content: "été au café".encode("UTF-16LE"))
+
+    [span, RatatuiRuby::Text::Line.new(spans: [span])].each do |content|
+      expect(shown(described_class.new(content: content, wrap: true), width: 7, height: 2)).to eq(["été au", "café"])
+      expect(shown(described_class.new(content: content, column: 4), width: 7, height: 1)).to eq(["au café"])
+    end
   end
 
   it "reads binary and broken bytes as UTF-8: no blank line, no error when wrapping or scrolling sideways" do

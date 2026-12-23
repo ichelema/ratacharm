@@ -33,10 +33,6 @@ module Ratacharm
       WHEEL = 3
       VIM_KEYS = {k: :up, j: :down, h: :left, l: :right}.freeze
       STYLED = [RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
-      # ratatui scrolls a Paragraph by a u16 number of columns.
-      # ponytail: columns past this one are unreachable (wrap: drops them),
-      # slice the line in Ruby if such lines ever matter.
-      MAX_COLUMN = 65_535
 
       def initialize(content:, offset: 0, column: 0, wrap: false, follow: false, keymap: :vim, **assigns)
         super(**assigns)
@@ -84,7 +80,9 @@ module Ratacharm
         scroll_by((event.button_name == :scroll_up) ? -WHEEL : +WHEEL)
       end
 
-      # Only the rows in view reach ratatui, whose vertical scroll is a u16.
+      # Only the rows in view reach ratatui, each cut at its first column in
+      # view: ratatui scrolls by a u16, and not at all a Line aligned right or
+      # center.
       def draw(frame, area)
         return if area.width.zero? || area.height.zero?
 
@@ -95,11 +93,11 @@ module Ratacharm
         # the content twice.
         @width -= 1 if @height > 2 && (lines.length > @height || rows.length > @height)
         settle
-        rows[@offset, @height].each_with_index do |(line, x), y|
-          cut = cut(line)
+        rows[@offset, @height].each_with_index do |(line, byte), y|
+          byte, blank = @column.zero? ? [byte, 0] : left_edge(line)
           frame.render_widget(
-            RatatuiRuby::Widgets::Paragraph.new(text: [shown(line)], scroll: [0, x + @column + cut], **focus_kwargs),
-            RatatuiRuby::Layout::Rect.new(x: area.x + cut, y: area.y + y, width: [@width - cut, 0].max, height: 1)
+            RatatuiRuby::Widgets::Paragraph.new(text: [from(line, byte)], **focus_kwargs),
+            RatatuiRuby::Layout::Rect.new(x: area.x + blank, y: area.y + y, width: [@width - blank, 0].max, height: 1)
           )
         end
         draw_scrollbar(frame, area) if @width < area.width
@@ -141,6 +139,7 @@ module Ratacharm
       def settle
         @offset = @following ? max_offset : @offset.clamp(0, max_offset)
         @column = @column.clamp(0, max_column) unless @column.zero?
+        @following = true if @follow && at_bottom?
       end
 
       def page = @height ? [@height - 1, 1].max : PAGE
@@ -153,17 +152,23 @@ module Ratacharm
       def max_column
         return 0 if wrap?
 
-        (lines.map { |line| columns(line) }.max.to_i - (@width || 1)).clamp(0, MAX_COLUMN)
+        # Control characters only add to a measure: taking them out of the lines
+        # that look wider than the widest so far is enough, and much faster.
+        widest = lines.reduce(0) do |max, line|
+          text = raw(line)
+          (RatatuiRuby::Text.width(text) > max) ? [max, RatatuiRuby::Text.width(Ansi.visible(text))].max : max
+        end
+        [widest - (@width || 1), 0].max
       end
 
       def wrap?
         @wrap && @width&.positive?
       end
 
-      # Screen rows as [line, first column]: one per line, or with wrap: one per
-      # pane-wide slice of each line (Charming's hard wrap). Cached with the
-      # lines. Lines already wrapped at this width keep their starts: a growing
-      # log measures only its new lines.
+      # Screen rows as [line, first byte of its plain text]: one per line, or
+      # with wrap: one per pane-wide slice of each line (Charming's hard wrap).
+      # Cached with the lines. Lines already wrapped at this width keep their
+      # starts: a growing log measures only its new lines.
       def rows
         key = [lines, wrap? && @width]
         return @rows if key == @key
@@ -174,41 +179,67 @@ module Ratacharm
         @rows = lines.flat_map do |line|
           next [[line, 0]] unless wrap?
 
-          (@starts[line] ||= known[line] || wrap_starts(line)).map { |x| [line, x] }
+          (@starts[line] ||= known[line] || wrap_starts(line)).map { |byte| [line, byte] }
         end
       end
 
-      # Row starts of a wrapped line. Each row takes the glyphs that fit whole,
-      # so a wide glyph across the edge starts the next row: cut there, ratatui
-      # would show it whole and push that row's last glyph out, never shown.
+      # Row starts of a wrapped line, in bytes. Each row takes the glyphs that
+      # fit whole, so a wide glyph across the edge starts the next row: cut
+      # there, ratatui would show it whole and push that row's last glyph out,
+      # never shown.
       def wrap_starts(line)
         text = plain(line)
         width = RatatuiRuby::Text.width(text)
-        return (0...width.clamp(1, MAX_COLUMN + 1)).step(@width) if width <= @width || text.ascii_only?
+        return (0...[width, 1].max).step(@width) if width <= @width || text.ascii_only?
 
-        x = 0
+        x = byte = 0 # x: columns of the row so far
         text.each_grapheme_cluster.with_object([0]) do |glyph, starts|
           glyph_width = RatatuiRuby::Text.width(glyph)
-          starts << x if x > starts.last && x + glyph_width - starts.last > @width && x <= MAX_COLUMN
+          if x.positive? && x + glyph_width > @width
+            starts << byte
+            x = 0
+          end
           x += glyph_width
+          byte += glyph.bytesize
         end
       end
 
-      # Columns of a wide glyph cut at the left edge by the horizontal scroll:
-      # ratatui would show it whole and push the row's last glyph out, so the
-      # row starts after it, its visible half left blank.
-      def cut(line)
-        return 0 if @column.zero? || @column >= MAX_COLUMN
-
+      # Where the horizontal scroll cuts a line: the first byte in view and the
+      # columns to leave blank before it, the visible half of a wide glyph cut
+      # at the left edge (ratatui would show it whole and push the row's last
+      # glyph out).
+      def left_edge(line)
         text = plain(line)
-        return 0 if text.ascii_only?
+        return [@column, 0] if text.ascii_only?
 
-        x = 0
+        x = byte = 0
         text.each_grapheme_cluster do |glyph|
-          x += RatatuiRuby::Text.width(glyph)
           break if x >= @column
+
+          x += RatatuiRuby::Text.width(glyph)
+          byte += glyph.bytesize
         end
-        [x - @column, 0].max
+        [byte, [x - @column, 0].max]
+      end
+
+      # A line without the first *byte* bytes of its plain text, styles kept.
+      def from(line, byte)
+        return shown(line) if byte.zero?
+
+        case line
+        when RatatuiRuby::Text::Line
+          spans = line.spans.filter_map do |span|
+            next span if byte.zero?
+
+            start = byte
+            size = plain(span).bytesize
+            byte = [byte - size, 0].max
+            from(span, start) if start < size
+          end
+          line.with(spans: spans)
+        when RatatuiRuby::Text::Span then line.with(content: plain(line).byteslice(byte..).to_s)
+        else plain(line).byteslice(byte..).to_s
+        end
       end
 
       # Cached; the cache holds a copy of the content, so a String edited in
@@ -284,16 +315,16 @@ module Ratacharm
         end
       end
 
-      # The text of a line as ratatui lays it out, for measuring.
-      def plain(line)
+      # The text of a line as ratatui lays it out, for measuring and cutting.
+      def plain(line) = Ansi.visible(raw(line))
+
+      def raw(line)
         case line
-        when RatatuiRuby::Text::Line then line.spans.map { |span| span.content.to_s }.join
-        when RatatuiRuby::Text::Span then line.content.to_s
+        when RatatuiRuby::Text::Line then line.spans.map { |span| Ansi.utf8(span.content.to_s) }.join
+        when RatatuiRuby::Text::Span then Ansi.utf8(line.content.to_s)
         else shown(line)
         end
       end
-
-      def columns(line) = RatatuiRuby::Text.width(plain(line))
     end
   end
 end

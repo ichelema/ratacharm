@@ -76,3 +76,10 @@ nel progetto Linear Ratacharm.
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
     controllato con una spec; il README non nomina questo caso.
+18. **Testo arabo e khmer più largo della sua misura** (medium). «لا» e «ក្ក» misurano 1 colonna con
+    `RatatuiRuby::Text.width`, ma ratatui ne disegna 2 (provato con `"لا" * 4` e `"ក្ក" * 4`, 4 contro
+    8, 2026-12-23). Nel Viewport lo scroll orizzontale si ferma prima della fine e `wrap: true` perde
+    dei glifi. Gli altri componenti che misurano il testo non sono stati provati.
+19. **Viewport: una riga lunga non ASCII va a capo due volte a ogni draw** (low). Quando la riga
+    supera il pane solo dopo il `wrap`, `rows` la misura a larghezza piena e poi senza la colonna
+    della scrollbar: circa 180 ms a draw su 100.000 «é» (2026-12-23).
