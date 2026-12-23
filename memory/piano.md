@@ -33,6 +33,8 @@ prossimo passo è in [handoff.md](../handoff.md).
   ICH-202, fuori dalla revisione.
 - F6 chiusa: ICH-372…ICH-379, PR #52…#57 e #61. Le PR #58 e #59 hanno chiuso ICH-211 e ICH-813,
   fuori dalla revisione. La PR #61 ha chiuso anche ICH-403 della F8 e ICH-768.
+- F7 chiusa: ICH-380…ICH-387, PR #14, #62 e #63. La PR #63 ha chiuso anche ICH-210, fuori dalla
+  revisione.
 
 ## Le issue in Linear
 
@@ -68,8 +70,6 @@ Ogni finding della revisione completa ha una issue nel progetto Linear Ratacharm
 
 - ICH-325 limita il gemspec a charming 0.4.x. Il vincolo si alza solo dopo la suite sulla
   nuova minor e dopo ICH-417. Il checkout Windows della PR #26 di Charming resta 0.4.x.
-- ICH-387 ha solo la prova dell'agente: riproducila prima di correggerla. Se non si riproduce,
-  chiudila senza fermare la fase.
 - Una spec che copre codice già corretto viene prima della correzione che tocca quel codice. Le
   sole spec della revisione sono chiuse (gruppo 1, PR #60).
 - Su `ansi.rb`, `select.rb` e `text_input.rb` lavora una PR alla volta.
@@ -84,7 +84,6 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 4 | Esempi | ICH-386, ICH-387, ICH-210 | Stessa `examples_spec`; riproduci prima ICH-387 |
 | 5 | Form e campi | ICH-388, ICH-389, ICH-396, ICH-397, ICH-392, ICH-393, ICH-394, ICH-395 | Correzioni di poche righe; se la review va male, dividi dopo ICH-397 |
 | 6 | Tree | ICH-391, ICH-207 | Stesso `flatten` |
 | 7 | Viewport | ICH-399, ICH-401, ICH-208 | Stessa misura delle righe |
@@ -115,7 +114,6 @@ quando il gruppo è vuoto.
 Issue aperte prima della revisione completa, con le issue da fare prima e il motivo. Il gruppo di
 ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 
-- ICH-210: in F7, in fondo alla fase: stessi esempi di ICH-386 e ICH-387.
 - ICH-207: in F8, dopo ICH-391: il flatten nuovo tiene `Array(nodes)` e il caso
   `children: []` di ICH-390.
 - ICH-208: in F8, dopo ICH-401: stessa misura delle righe del Viewport, protetta da ICH-400.
@@ -214,7 +212,7 @@ Una modifica nel punto comune chiude più issue della classe.
 | Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:97`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:43`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |
 | Escape ANSI | parser SGR e altri escape in `lib/ratacharm/ansi.rb` | ICH-344, ICH-345, ICH-346, ICH-347 | ICH-348, ICH-355, ICH-407 (ogni componente passa da `Ansi.text`) |
-| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641, ICH-807; sblocca ICH-387 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
+| Modalità errore di Charming | percorso d'errore di `Charming::Runtime` in `lib/ratacharm/patches.rb` | ICH-338, ICH-352, ICH-377, ICH-641, ICH-807 | ICH-320 (backend di test); ICH-325 (gemspec); ICH-372, ICH-417 |
 | Area disegnata ≠ area del mouse | `Component.visible_area` (`lib/ratacharm/component.rb`), usato dal prepend `Component::VisibleArea` (ex `NonNegativeArea`), da `ControllerHelpers#ratacharm_mouse_target` e da `Layout` (PR #26), e da `Toast#rect` con lo schermo dato dal controller (PR #27) | ICH-341, ICH-342, ICH-343, ICH-629 | ICH-369 (chiusa, PR #47: protocollo `open?`), ICH-370 (chiusa, PR #49: `Select#rect` e `Autocomplete#rect` da `Component.dropdown`), ICH-712 (lista dentro un Form o un Block), ICH-687 (chiusa, PR #48: `ControllerHelpers#mouse_response`) |
 | Numeri fuori dal dominio di ratatui | `ClippedFrame#safe` (`lib/ratacharm/renderer.rb`), già esteso ai figli dei contenitori (ICH-334); da estendere ad altri campi | ICH-316, ICH-334, ICH-335, ICH-337, ICH-584 | ICH-405 (Chart) |
 | Offset di scroll delle liste | `List.rewind(state, count, height)` (`lib/ratacharm/components/list.rb:33`), usato da List, Select e `Form::Multiselect` (PR #42); Tree ha ancora la sua copia in `Tree#rewind` | ICH-340, ICH-364, ICH-672 | ICH-399 (Viewport); ICH-339 e ICH-398 (spec) |

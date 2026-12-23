@@ -67,6 +67,11 @@ Ordine di `KeyDispatch`: palette aperta → testo stampabile al componente che
       in quello nuovo. Legge lo scope `:layout` privato con `send(:current_layout_scope)`.
     - `focus.focus(:slot)` agisce solo sul ring in cima: dentro un'azione non può scegliere
       un pane che arriva con lo stesso draw.
+    - Quando nessuno slot di un `focus_ring` esplicito ha un pane, lo scope di layout sparisce e
+      i tasti tornano allo slot corrente del ring, anche se è nascosto. Una voce di `focus_ring`
+      senza componente, con un pane suo, tiene il focus al posto dei controlli nascosti (`:notice`
+      in `examples/widgets`); in `examples/sidebar_animation` è il componente a rifiutare l'input
+      (ICH-210).
 12. **Bersagli del mouse obsoleti.** Charming conserva i bersagli dell'ultimo draw che ne
     ha registrati. `ControllerHelpers` registra sempre gli artifact di un `draw` (anche
     vuoti), così i bersagli di una view precedente spariscono. Un `render` di una String non

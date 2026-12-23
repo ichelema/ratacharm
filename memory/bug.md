@@ -14,8 +14,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
 | ID | Gravità | Bug | File | Stato |
 |---|---|---|---|---|
 | RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (ICH-417; plausibile, non riproducibile qui) |
-| RC-ENV-6 | low | examples/animation: se il terminale ha 0 colonne all'avvio, la view solleva ArgumentError e lo schermo resta vuoto anche dopo il resize, finché non si preme un tasto | `examples/animation/app.rb:19` | aperto (ICH-387, PR #63) |
-| RC-GEN-14 | low | examples/audio scrive /tmp/ratacharm-chime.wav con un nome fisso al caricamento: un secondo utente riceve Errno::EACCES | `examples/audio/app.rb:19` | aperto (ICH-386, PR #63) |
 | RC-HOS-6 | low | Viewport conta i caratteri di controllo come colonne: righe vuote fantasma con wrap e scroll orizzontale oltre il testo | `components/viewport.rb:185` | aperto (ICH-401) |
 | RC-INP-6 | low | Form: un help: che non è una String fa sollevare TypeError al draw | `components/form.rb:260` | aperto (ICH-388) |
 | RC-INP-7 | low | Form: con un Select senza opzioni, invio non avanza né invia | `components/select.rb:133` | aperto (ICH-392) |
@@ -61,6 +59,12 @@ Scenario, prova e correzione proposta di ogni riga sono in
   cima. Il primo `wrap:` di un documento CJK di 70k righe costa ~1,3 s.
 - Table: con righe di altezze diverse `page_down` può saltare una riga che ratatui non mostra
   insieme alla selezione (commento ponytail in `Table#page`).
+- `examples/audio` e `examples/gallery` (ICH-386): il beep si tronca all'uscita, e nella galleria
+  anche quando si lascia la pagina Media, perché il player si ferma prima che Ruby cancelli il
+  file. Su Windows, con un `ffplay` che è un wrapper `.bat` o `.cmd`, si ferma solo il wrapper e
+  può restare un file da 13 KB in `%TEMP%` (dedotto dal codice, non provato).
+- `examples/widgets` (ICH-210): dopo un passaggio sotto 26x6 il focus riparte dal primo controllo.
+  Con 2 righe la conferma di `d` non mostra la domanda.
 
 ## Codifica del testo in locale C
 

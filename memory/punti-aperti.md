@@ -85,3 +85,13 @@ nel progetto Linear Ratacharm.
     cerca il gemspec con un glob che contiene il percorso.
 20. **Eseguibile dell'app installata come gem** (low). Dal piano di ICH-380, come in Charming: fa
     `require "bundler/setup"`, quindi sotto il `Gemfile` di un altro progetto non trova l'app.
+21. **Slot nascosto che riceve i tasti** (low). Da ICH-210: con un `focus_ring` esplicito e nessun
+    pane a schermo i tasti arrivano allo slot corrente del ring, anche se è nascosto (voce 11 di
+    [integrazione-charming.md](integrazione-charming.md)). Due esempi lo aggirano ognuno per conto
+    suo. Una regola comune in `ControllerHelpers`, niente tasti a uno slot senza pane, cambierebbe
+    il comportamento per tutte le app.
+22. **`Charming::Audio::Player#stop` su un player già finito** (low). Dalla review della PR #63:
+    `playing?` raccoglie il processo finito ma non azzera `@pid`, quindi uno `stop` successivo manda
+    TERM (KILL su Windows) a un pid che può essere di un altro processo. Succede con il tasto `s` di
+    `examples/audio` e `examples/gallery`; all'uscita gli esempi controllano prima `playing?`. Il
+    punto della correzione è `lib/ratacharm/patches.rb`, o Charming.
