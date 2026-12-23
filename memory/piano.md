@@ -84,7 +84,6 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 3 | App generata e CLI | ICH-380, ICH-381, ICH-382, ICH-385 | Stesse `cli_spec` e `generators_spec`; i messaggi di ICH-382 sono coerenti con quello di ICH-381; ICH-385 chiede una scelta tra Sidebar e documentazione |
 | 4 | Esempi | ICH-386, ICH-387, ICH-210 | Stessa `examples_spec`; riproduci prima ICH-387 |
 | 5 | Form e campi | ICH-388, ICH-389, ICH-396, ICH-397, ICH-392, ICH-393, ICH-394, ICH-395 | Correzioni di poche righe; se la review va male, dividi dopo ICH-397 |
 | 6 | Tree | ICH-391, ICH-207 | Stesso `flatten` |
@@ -210,7 +209,7 @@ Una modifica nel punto comune chiude più issue della classe.
 
 | Classe | Punto comune | Chiude | A parte |
 |---|---|---|---|
-| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332, ICH-381 | ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
+| Validazione dei generatori | un validatore unico da `ModuleNameCheck` (`lib/ratacharm/generators.rb`), per ogni comando e argomento | ICH-326, ICH-327, ICH-328, ICH-329, ICH-330, ICH-332 | ICH-381 (chiusa, PR #62: `CLI#require_app_root`, perché `ModuleNameCheck` non copre `component`, `layout` e `migration`); ICH-380, ICH-382 (pacchetto e messaggi della CLI) |
 | `run_app` diverso dal percorso reale | Backend e Runtime di test in `lib/ratacharm/test_helper.rb:86` | ICH-317, ICH-318, ICH-319, ICH-320 | ICH-322, ICH-323 (riuso di `Backend#key_event`); ICH-321 (spec) |
 | Nomi che collidono con i metodi | `read_over_object` (`lib/ratacharm/view.rb:97`) | ICH-359, ICH-360, ICH-361, ICH-362 | ICH-357, ICH-358 (prefisso sui metodi del mixin e sullo slot della palette) |
 | Testo non UTF-8 | `Ansi.utf8` (`lib/ratacharm/ansi.rb:43`) | ICH-353, ICH-388, ICH-389 | ICH-348, ICH-349, ICH-350, ICH-351, ICH-354 (un punto per componente); ICH-352 (percorso d'errore) |

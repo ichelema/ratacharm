@@ -76,3 +76,12 @@ nel progetto Linear Ratacharm.
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
     controllato con una spec; il README non nomina questo caso.
+18. **`generate screen` interrotto a metà in un'app vera** (low). Dal piano di ICH-381, provato il
+    2026-12-22: dopo `generate view home`, `generate screen home` esce con 1 («File already
+    exists») e lascia stato e controller; con le route scritte tra graffe («Could not update
+    config/routes.rb») lascia sei file. `Base#create_file` di Charming controlla un file per volta.
+19. **Generatori in un percorso con parentesi quadre** (low). Verify della PR #62, anche con la
+    `lib/` di prima: in `a dir [1]/app` i generatori rispondono «… app root», perché Charming
+    cerca il gemspec con un glob che contiene il percorso.
+20. **Eseguibile dell'app installata come gem** (low). Dal piano di ICH-380, come in Charming: fa
+    `require "bundler/setup"`, quindi sotto il `Gemfile` di un altro progetto non trova l'app.
