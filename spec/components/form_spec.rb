@@ -501,6 +501,15 @@ RSpec.describe Ratacharm::Components::Form do
       end
     end
 
+    it "draws no help line for false, as for nil" do
+      [false, nil].each do |help|
+        form = described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}])
+
+        expect(form.height).to eq(3) # label, input, spacer
+        expect(rows(screen_text(form, width: 12, height: 4))).to eq(["A", "", "", ""])
+      end
+    end
+
     it "draws a help made of ratatui text as it is, arrays included" do
       red = RatatuiRuby::Text::Span.new(content: "red", style: {fg: :red})
 

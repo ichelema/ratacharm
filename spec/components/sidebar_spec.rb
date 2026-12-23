@@ -85,7 +85,7 @@ RSpec.describe Ratacharm::Components::Sidebar do
   # ratatui raised TypeError on a Symbol or a number, at every draw.
   it "draws a title of any type via to_s, and ratatui text as it is" do
     span = RatatuiRuby::Text::Span.new(content: "span")
-    titles = {:Menu => "Menu", 42 => "42", nil => "", span => "span", RatatuiRuby::Text::Line.new(spans: [span]) => "span", [span] => "span"}
+    titles = {:Menu => "Menu", 42 => "42", false => "false", nil => "", span => "span", RatatuiRuby::Text::Line.new(spans: [span]) => "span", [span] => "span"}
 
     titles.each do |title, text|
       expect(screen_text(described_class.new(routes: routes, title: title), width: 10, height: 3).lines.map(&:rstrip)).to eq([text, "", ">   Home"])
