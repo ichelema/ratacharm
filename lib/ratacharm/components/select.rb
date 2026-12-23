@@ -11,7 +11,10 @@ module Ratacharm
     # enter or a click picks (→ Result.selected(option), routed via
     # `on_select`); escape or a click on the field row closes; tab closes and
     # lets the focus move on. Clicks are left clicks: the other buttons do
-    # nothing, open or closed.
+    # nothing, open or closed. Without options nothing opens: a click is still
+    # handled, enter and space are not (nil). In a Form enter then moves on or
+    # submits, and space goes on to the app's key bindings; for a Select in a
+    # slot of its own nothing changes, as bindings run before it.
     #
     # While open, captures_text? is true: printable keys reach the dropdown
     # before key bindings and are swallowed ("q" can't quit under an open
@@ -28,7 +31,7 @@ module Ratacharm
     # visible; clicks follow the scroll. Declare it in a `slot`; refresh
     # changing options with `options=`.
     #
-    #   {color: color_select.rect(Rect.new(x: 2, y: 2, width: 24, height: 1))}
+    #   {color_select: color_select.rect(RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 24, height: 1))}
     class Select < Component
       def initialize(options:, selected_index: 0, label: :to_s.to_proc, **assigns)
         super(**assigns)
@@ -108,7 +111,7 @@ module Ratacharm
         @above = area.is_a?(Component::DropdownAbove) # a pane rect gave above the field, clipped or not
         @field_row = @above ? area.field_y - area.y : 0 # past the pane when the screen cut the field off
         field = RatatuiRuby::Layout::Rect.new(x: area.x, y: area.y + @field_row, width: area.width, height: (area.height - @field_row).clamp(0, 1))
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: field_text, **focus_kwargs), field)
+        frame.render_widget(field_widget, field)
         return unless open?
 
         list = RatatuiRuby::Layout::Rect.new(
@@ -131,7 +134,7 @@ module Ratacharm
 
       def handle_closed_key(event)
         case Charming.key_of(event)
-        when :enter, :space then open_dropdown
+        when :enter, :space then open_dropdown unless options.empty?
         end
       end
 
@@ -169,12 +172,18 @@ module Ratacharm
         Result.handled
       end
 
-      # The picked label, then the arrow; a styled label keeps its style (a
-      # ListItem shows its content), as in the open list.
-      def field_text
-        arrow = " #{open? ? "▴" : "▾"}"
+      # The picked label, then the arrow; a styled label keeps its style, as in
+      # the open list: a ListItem draws as a row of it, its style on the whole
+      # row and under its content's.
+      def field_widget
         label = selected_index ? @label.call(selected_option) : ""
-        label = label.content if label.is_a?(RatatuiRuby::Widgets::ListItem)
+        return RatatuiRuby::Widgets::Paragraph.new(text: with_arrow(label), **focus_kwargs) unless label.is_a?(RatatuiRuby::Widgets::ListItem)
+
+        RatatuiRuby::Widgets::List.new(items: [label.with(content: with_arrow(label.content))], **focus_kwargs)
+      end
+
+      def with_arrow(label)
+        arrow = " #{open? ? "▴" : "▾"}"
         case label
         when RatatuiRuby::Text::Line then label.push_span(RatatuiRuby::Text::Span.new(content: arrow))
         when RatatuiRuby::Text::Span then RatatuiRuby::Text::Line.new(spans: [label, RatatuiRuby::Text::Span.new(content: arrow)])
