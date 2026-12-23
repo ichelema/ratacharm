@@ -375,7 +375,7 @@ RSpec.describe Ratacharm::Components::TextArea do
 
     # ratatui raised TypeError on a Symbol or a number, at every draw.
     it "draws a placeholder of any type via to_s, and ratatui text as it is" do
-      {:notes => "notes", 42 => "42", nil => "", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |placeholder, text|
+      {:notes => "notes", 42 => "42", false => "false", nil => "", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |placeholder, text|
         expect(screen_text(described_class.new(placeholder: placeholder), width: 6, height: 1).rstrip).to eq(text)
       end
     end

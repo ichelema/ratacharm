@@ -212,7 +212,7 @@ RSpec.describe Ratacharm::Components::Modal do
 
     # ratatui raised TypeError on a Symbol or a number, at every draw.
     it "draws a help of any type via to_s, and ratatui text as it is" do
-      {:hint => "hint", 42 => "42", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |help, text|
+      {:hint => "hint", 42 => "42", false => "false", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |help, text|
         screen = rows(screen_text(described_class.new(message: "Sure?", help: help), width: 50, height: 9))
 
         expect(screen[5].delete("│ ")).to eq(text)
