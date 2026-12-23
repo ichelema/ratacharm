@@ -9,6 +9,8 @@ require "ratacharm"
 module AnimationDemo
   class ShowView < Ratacharm::View
     def draw(frame, area)
+      return if area.empty? # some terminals start at 0x0, then resize
+
       frame.render_widget(
         RatatuiRuby::Widgets::Paragraph.new(text: "b → bounce the ball · q quits"),
         RatatuiRuby::Layout::Rect.new(x: 2, y: 0, width: area.width - 4, height: 1)

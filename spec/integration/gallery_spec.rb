@@ -2,11 +2,14 @@
 
 require "spec_helper"
 require "date"
+require_relative "../support/foreign_tmpdir"
 
 # Boots examples/gallery headless (Ratacharm.run intercepted, as in
 # examples_spec), finds each of the 44 components on its page at 80x24 and
 # 120x40 without the error screen, and drives every group of components.
 RSpec.describe "examples/gallery" do
+  include ForeignTmpdir
+
   # The Image shows its fallback text whatever terminal runs the suite.
   around do |example|
     saved = %w[TERM TERM_PROGRAM KITTY_WINDOW_ID GHOSTTY_RESOURCES_DIR].to_h { |key| [key, ENV[key]] }
@@ -278,6 +281,35 @@ RSpec.describe "examples/gallery" do
       expect(media(keystroke("p"))).to include("▶ chime.wav").and include("audio: playing")
       expect(media(*keys("p", "s"))).to include("audio: stopped")
       expect(player).to have_received(:play).with("chime.wav").twice
+    end
+
+    it "stops a beep still playing, and only that, when the page goes, on quit and on navigation" do
+      player = instance_double(Charming::Audio::Player, available?: true, playing?: true, stop: nil)
+      allow(Charming::Audio::Player).to receive(:new).and_return(player)
+
+      media
+      expect(player).to have_received(:stop).once
+      expect(media(*keys("up", "enter"))).to include("Gallery › Overlays")
+      expect(player).to have_received(:stop).twice
+
+      allow(player).to receive(:playing?).and_return(false) # over: its pid may be another process by now
+      media
+      media(*keys("up", "enter"))
+      expect(player).to have_received(:stop).twice
+    end
+
+    it "writes the beep to a file of its own, next to another user's" do
+      GalleryDemo.instance_variable_set(:@chime, nil) # written once per process
+      foreign_tmpdir do
+        path = GalleryDemo.chime(seconds: 0.1) # shorter than IO's 8 KB buffer: a file left open would still be empty
+        GC.start # a Tempfile nobody holds deletes its file
+        wav = File.binread(path)
+
+        expect(wav).to start_with("RIFF")
+        expect(wav.byteslice(4, 4).unpack1("V")).to eq(wav.bytesize - 8) # whole: the header counts the rest
+      end
+    ensure
+      GalleryDemo.instance_variable_set(:@chime, nil) # its file went with the TMPDIR
     end
   end
 

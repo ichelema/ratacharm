@@ -72,7 +72,7 @@ module ShellDemo
     command "Shout (About only)", :shout # screens can add their own commands
 
     def show
-      draw BodyView.new(body: @shout || "About screen — this screen adds its own palette command.")
+      draw BodyView.new(body: "#{@shout || "About screen — this screen adds its own palette command."}\n\nq quits.")
     end
 
     def shout

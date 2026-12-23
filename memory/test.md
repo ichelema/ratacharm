@@ -33,7 +33,9 @@ suite è in [handoff.md](../handoff.md). Struttura:
   `:e2e` di `spec/generators_spec.rb`, che fa
   `bundle install --local` di un'app generata con la gem presa dalla copia, senza gemspec, e
   fallisce sempre. A mano: `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
-  senza virgolette diventa una cartella con nome).
+  senza virgolette diventa una cartella con nome). Rifiuta i file di `examples/`: per quelli copia
+  `examples/` e `spec/` in una cartella e lancia le spec della copia, che caricano gli esempi
+  accanto a loro (ICH-386).
 - `spec/generators_spec.rb` e `spec/cli_spec.rb`: generatori e CLI. Un test genera un'app,
   esegue `bundle install --local` e le spec dell'app (circa 1 s, senza rete). Le app
   `--database` non si installano in suite (activerecord non è nel bundle né installato):
