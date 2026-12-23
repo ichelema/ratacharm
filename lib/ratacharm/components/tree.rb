@@ -221,7 +221,7 @@ module Ratacharm
       def keep_selection
         kept = selected_row
         yield
-        index = kept && rows.index { |row| row[:key] == kept[:key] && row[:node].equal?(kept[:node]) }
+        index = kept && rows.index { |row| row[:node].equal?(kept[:node]) && row[:key] == kept[:key] }
         index ? @state.select(index) : clamp
       end
 
