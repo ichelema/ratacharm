@@ -189,6 +189,23 @@ RSpec.describe "examples" do
     expect(columns.last).to eq(76) # settled 4 columns from the right edge
   end
 
+  it "animation: draws nothing on an empty area, the ball from 1x1 up" do
+    example_app("animation")
+    drawn = lambda do |width, height|
+      area = RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: height)
+      draw_text(width: 10, height: 5) { |frame, _| AnimationDemo::ShowView.new(x: 2.0).draw(frame, area) }.strip
+    end
+
+    expect([drawn.call(0, 5), drawn.call(5, 0), drawn.call(0, 0)]).to all(be_empty)
+    expect(drawn.call(1, 1)).to eq("●")
+  end
+
+  it "animation: an app started at 0x0 shows its screen after the resize, with no key" do
+    frames = run_example("animation", resize(40, 10), width: 0, height: 0)
+
+    expect(frames.last).to include("bounce the ball").and include("●")
+  end
+
   it "image: falls back to text without Kitty graphics" do
     frames = plain_terminal { run_example("image") }
 
