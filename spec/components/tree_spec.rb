@@ -291,6 +291,14 @@ RSpec.describe Ratacharm::Components::Tree do
       expect(labels(lines)).to eq([line.call, "a.rb", line.call])
     end
 
+    it "takes a String and a subclass of String with the same text as one label" do
+      safe = Class.new(String) # such as ActiveSupport::SafeBuffer
+      press(twins, :down, :right)
+      twins.nodes = twin_nodes.map { |node| node.merge(label: safe.new(node[:label])) }
+
+      expect(labels(twins)).to eq(%w[src src lib])
+    end
+
     it "takes labels that only share their hash as different" do # in Ruby false.hash == 0.0.hash
       folder = ->(label) { {label: label, children: [{label: "lib", children: [{label: "a.rb"}]}]} }
       mixed = described_class.new(nodes: [folder.call(false), folder.call(0.0)])
