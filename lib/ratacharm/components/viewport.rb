@@ -165,10 +165,10 @@ module Ratacharm
         @wrap && @width&.positive?
       end
 
-      # Screen rows as [line, first byte of plain]: one per line, or with wrap: one per
-      # pane-wide slice of each line (Charming's hard wrap). Cached with the
-      # lines. Lines already wrapped at this width keep their starts: a growing
-      # log measures only its new lines.
+      # Screen rows as [line, first byte of its plain text]: one per line, or
+      # with wrap: one per pane-wide slice of each line (Charming's hard wrap).
+      # Cached with the lines. Lines already wrapped at this width keep their
+      # starts: a growing log measures only its new lines.
       def rows
         key = [lines, wrap? && @width]
         return @rows if key == @key
@@ -183,9 +183,10 @@ module Ratacharm
         end
       end
 
-      # Row starts of a wrapped line, in bytes. Each row takes the glyphs that fit whole,
-      # so a wide glyph across the edge starts the next row: cut there, ratatui
-      # would show it whole and push that row's last glyph out, never shown.
+      # Row starts of a wrapped line, in bytes. Each row takes the glyphs that
+      # fit whole, so a wide glyph across the edge starts the next row: cut
+      # there, ratatui would show it whole and push that row's last glyph out,
+      # never shown.
       def wrap_starts(line)
         text = plain(line)
         width = RatatuiRuby::Text.width(text)
@@ -227,8 +228,12 @@ module Ratacharm
 
         case line
         when RatatuiRuby::Text::Line
-          starts = line.spans.map { |span| byte.tap { byte = [byte - plain(span).bytesize, 0].max } }
-          line.with(spans: line.spans.zip(starts).map { |span, start| from(span, start) })
+          spans = line.spans.map do |span|
+            start = byte
+            byte = [byte - plain(span).bytesize, 0].max
+            from(span, start)
+          end
+          line.with(spans: spans)
         when RatatuiRuby::Text::Span then line.with(content: plain(line).byteslice(byte..).to_s)
         else plain(line).byteslice(byte..).to_s
         end
