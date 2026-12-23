@@ -41,6 +41,11 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   una codifica senza convertitore in Ruby (Windows-1258); un Paragraph con la stessa riga
   Windows-31J mostra una riga vuota. ratacharm passa il testo da `Ansi.utf8`, che dà sempre
   UTF-8 valido (ICH-353, 2026-12-04).
+- `Widgets::Paragraph` solleva `TypeError` al draw se `text:` è un Symbol, un numero o un altro
+  oggetto; accetta String, `nil`, `Text::Line`, `Text::Span` e un Array di questi (un altro oggetto
+  dentro l'Array sparisce in silenzio). Il testo di un'app passa da `Ansi.paragraph_text`. Il titolo
+  di `Widgets::Block` prende invece il `to_s` di ogni oggetto, anche di una Line, che mostra il suo
+  `inspect` (ICH-388, 2026-12-23).
 - `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
   - solleva `NoMethodError` se `borders:` è un Symbol (`:all`), che il renderer accetta;
   - ignora la riga del titolo quando manca il bordo superiore.
