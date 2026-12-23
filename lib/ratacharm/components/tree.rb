@@ -188,15 +188,16 @@ module Ratacharm
         out
       end
 
-      # The rows of one level, last first for the stack. The key holds the
-      # hash of the parent's key: the whole label path would cost its depth
-      # at every node. seen counts a String by its hash, as a Hash copies a
-      # String key that is not frozen.
+      # The rows of one level, last first for the stack. Without an :id the key
+      # is three numbers: the hash of the parent's key (the whole label path
+      # would cost its depth at every node), the hash of the label with its
+      # class (in Ruby false.hash == 0.0.hash) and the position among the
+      # siblings with that label.
       def siblings(nodes, parent = nil, depth = 0)
         seen = Hash.new(0)
         level = Array(nodes).map do |node|
-          label = node[:label]
-          {node: node, key: node[:id] || [parent, label, seen[label.is_a?(String) ? label.hash : label] += 1], depth: depth}
+          label = [node[:label].class, node[:label]].hash
+          {node: node, key: node[:id] || [parent, label, seen[label] += 1], depth: depth}
         end
         level.reverse
       end
