@@ -216,3 +216,6 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     20. Vale anche per `label:` di Button, che usa lo stesso `Ansi.paragraph_text`. Caso
     accettato: `help: [1, "y"]` ha una sola riga e mostra «1», non più «y». Scartati: il `to_s`
     dell'Array intero, che mostra l'`inspect` di una Line, e il limite scritto solo nel commento.
+    Altro caso accettato (review mirata della stessa PR): un Array annidato usa il suo `to_s`, come
+    nel Viewport, quindi `[Ansi.text(x), line]` mostra l'`inspect` delle Line. Scartato appiattirlo:
+    dividerebbe un Array usato come dato e sarebbe diverso dal Viewport.
