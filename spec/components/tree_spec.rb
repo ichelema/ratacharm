@@ -265,10 +265,11 @@ RSpec.describe Ratacharm::Components::Tree do
   end
 
   describe "sibling labels that repeat" do
+    # +"src": two Strings, as YAML, JSON or the file system give them, not one frozen literal.
     let(:twins) do
       described_class.new(nodes: [
-        {label: "src", children: [{label: "lib", children: [{label: "a.rb"}]}]},
-        {label: "src", children: [{label: "lib", children: [{label: "b.rb"}]}]}
+        {label: +"src", children: [{label: +"lib", children: [{label: "a.rb"}]}]},
+        {label: +"src", children: [{label: +"lib", children: [{label: "b.rb"}]}]}
       ])
     end
 
