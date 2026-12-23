@@ -115,8 +115,8 @@ RSpec.describe "examples" do
     frames = run_example("widgets", keystroke("enter"), click(3, 2), resize(80, 24), width: 20, height: 4)
     expect(frames.last).to include("Clicked 0 times")
 
-    # A hidden name input with the focus would type the q, and the run would time out.
-    frames = run_example("widgets", keystroke("tab"), keystroke("tab"), keystroke("q"), quit: false, width: 20, height: 4)
+    # One tab from the button, a hidden name input would type the q, and the run would time out.
+    frames = run_example("widgets", keystroke("tab"), keystroke("q"), quit: false, width: 20, height: 4)
     expect(frames.last).to include("Terminal too small")
 
     expect(run_example("widgets", keystroke("d"), width: 20, height: 4).last).to include("Reset the counter?")
