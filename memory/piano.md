@@ -84,7 +84,6 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 6 | Tree | ICH-391, ICH-207 | Stesso `flatten` |
 | 7 | Viewport | ICH-399, ICH-401, ICH-208 | Stessa misura delle righe |
 | 8 | Numeri estremi | ICH-405, ICH-406, ICH-201, ICH-584 | `chart.rb`; ICH-584 usa la stessa soglia 1e300 in `ClippedFrame#safe` |
 | 9 | Tab nel testo | ICH-409, ICH-203 | `Ansi.expand_tabs` |
@@ -116,8 +115,6 @@ quando il gruppo è vuoto.
 Issue aperte prima della revisione completa, con le issue da fare prima e il motivo. Il gruppo di
 ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
 
-- ICH-207: in F8, dopo ICH-391: il flatten nuovo tiene `Array(nodes)` e il caso
-  `children: []` di ICH-390.
 - ICH-208: in F8, dopo ICH-401: stessa misura delle righe del Viewport, protetta da ICH-400.
 - ICH-201: in F8, dopo ICH-406: stessa `chart.rb`; la soglia dei limiti estremi c'è già da
   ICH-335.
