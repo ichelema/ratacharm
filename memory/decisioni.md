@@ -225,3 +225,7 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
     slot aperti con `focus.push_scope`. Caso accettato: uno slot nascosto già dal primo frame
     riceve ancora i tasti. Scartata la regola «ogni slot fuori da `panes`»: renderebbe muto un
     campo che l'app disegna senza dargli un pane.
+29. **2026-12-23 — Viewport: anche le Line allineate seguono scroll e `wrap`** (scelta dell'utente,
+    ICH-208). Una Line allineata a destra o al centro si taglia come le altre. Caso accettato: una
+    Line corta centrata perde le prime lettere mentre l'utente scorre a destra. Scartato tenerla
+    ferma: la fine di una Line lunga allineata resterebbe irraggiungibile.

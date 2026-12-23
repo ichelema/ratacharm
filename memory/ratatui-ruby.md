@@ -125,6 +125,12 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   danno solo il caso in cui ratatui unisce ciò che Ruby separa: lo span dopo l'SGR comincia
   con un'estensione, e ratatui la perde. La larghezza non è additiva sui pezzi di un
   grafema (`✈` 1, U+FE0F 0, insieme 2): i tab si misurano dopo.
+- ratatui non disegna i caratteri di controllo (`char::is_control`, lo stesso insieme di
+  `[[:cntrl:]]` in Ruby), ma `RatatuiRuby::Text.width` conta una colonna per ognuno: toglili prima
+  di misurare (ICH-401).
+- `Widgets::Paragraph` ignora la parte orizzontale di `scroll:` per una Line con allineamento
+  diverso da Left, e la passa come u16. Il Viewport taglia quindi le righe in Ruby e non usa
+  `scroll:` (ICH-208).
 
 ## Colori
 
