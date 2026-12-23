@@ -95,3 +95,18 @@ nel progetto Linear Ratacharm.
     TERM (KILL su Windows) a un pid che può essere di un altro processo. Succede con il tasto `s` di
     `examples/audio` e `examples/gallery`; all'uscita gli esempi controllano prima `playing?`. Il
     punto della correzione è `lib/ratacharm/patches.rb`, o Charming.
+23. **`Components::Paragraph` salta gli elementi di un Array** (low). Dalla review della PR #64:
+    `text: [:a, "b"]` disegna solo «b», e una String in byte non ASCII dentro l'Array sparisce,
+    senza errore. `Paragraph#ratatui_text` passa gli Array come sono (vedi
+    [ratatui-ruby.md](ratatui-ruby.md)); le altre opzioni di testo usano `Ansi.paragraph_text`
+    (decisione 27), ma Paragraph legge anche i colori ANSI, che quel metodo non legge.
+24. **Spec di contratto sul testo** (sola spec). Una tabella in
+    `spec/components/contract_spec.rb` che passa a ogni opzione di testo di ogni componente un
+    Symbol, un numero e una String in byte, e controlla che il testo si veda. Fermerebbe la classe
+    «Testo non UTF-8, o che non è una String» ([piano.md](piano.md)) anche per i componenti nuovi.
+    Trappole: provare US-ASCII con byte alti oltre a BINARY, un Tree con un nodo che ha figli, e
+    l'oggetto originale nei Result di Select, Sidebar, Palette e Autocomplete.
+25. **Esempi non di slot nei commenti dei componenti** (documentazione). Esclusi da ICH-395:
+    `Rect` in `autocomplete.rb` e `badge.rb`, `TextInput`, `TextArea` e `Form::Confirm` in
+    `form.rb`, e gli esempi di `status_bar.rb`, `help_overlay.rb` e `empty_state.rb` usano nomi
+    senza prefisso: copiati in un'app danno `NameError`.

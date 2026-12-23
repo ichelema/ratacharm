@@ -84,11 +84,10 @@ quando il gruppo è vuoto.
 
 | # | Gruppo | Issue | Motivo e vincoli |
 |---|---|---|---|
-| 5 | Form e campi | ICH-388, ICH-389, ICH-396, ICH-397, ICH-392, ICH-393, ICH-394, ICH-395 | Correzioni di poche righe; se la review va male, dividi dopo ICH-397 |
 | 6 | Tree | ICH-391, ICH-207 | Stesso `flatten` |
 | 7 | Viewport | ICH-399, ICH-401, ICH-208 | Stessa misura delle righe |
 | 8 | Numeri estremi | ICH-405, ICH-406, ICH-201, ICH-584 | `chart.rb`; ICH-584 usa la stessa soglia 1e300 in `ClippedFrame#safe` |
-| 9 | Tab nel testo | ICH-409, ICH-203 | `Ansi.expand_tabs`; dopo ICH-393 |
+| 9 | Tab nel testo | ICH-409, ICH-203 | `Ansi.expand_tabs` |
 | 10 | Codici ANSI | ICH-714, ICH-407, ICH-204 | `Ansi.text`; ICH-204 usa la scelta di ICH-407 e il Toast di ICH-409 |
 | 11 | Focus | ICH-408, ICH-205, ICH-767 | Block con una View e fermate di Tab |
 | 12 | Table | ICH-200, ICH-206 | Stessa `table.rb`; ICH-200 comprende anche il click sull'header con larghezze di default su 6, 7 e 9 celle; ICH-206 tocca anche il filtro di List |
@@ -107,7 +106,7 @@ quando il gruppo è vuoto.
   proseguono.
 - Un'issue nuova entra nel gruppo aperto che tocca lo stesso punto del codice; se non c'è, è un
   gruppo nuovo in fondo. Non mettere due issue delicate con cause diverse nello stesso gruppo.
-- Dipendenze tra gruppi, in Linear come "blocks": ICH-393 → ICH-203; ICH-409 → ICH-204.
+- Dipendenze tra gruppi, in Linear come "blocks": ICH-409 → ICH-204.
 
 ## Issue fuori dalla revisione, dentro l'ordine
 
@@ -124,7 +123,7 @@ ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
   ICH-407 sugli SGR e il Toast di ICH-409.
 - ICH-200 e poi ICH-206: in F9, dopo ICH-410 e ICH-411, le cui spec fissano colonne e
   ordinamento della Table.
-- ICH-203: in F9, dopo ICH-412 (e dopo ICH-393 e ICH-409, che toccano Select e i tab).
+- ICH-203: in F9, dopo ICH-409, che tocca i tab.
 
 ## Issue nate durante il lavoro
 
@@ -234,6 +233,12 @@ sono limiti già seguiti: `install_resize_handler` (ICH-583, ICH-799) e la query
 di [integrazione-charming.md](integrazione-charming.md)). Gli altri invarianti hanno già una spec
 in `hangup_spec`, `terminal_start_spec`, `backend_spec` o `renderer_spec`. Il reflect del
 2026-12-22 consigliava invece una spec parametrica su PTY per i due backend.
+
+Le issue di «Testo non UTF-8, o che non è una String» sono tutte chiuse, le ultime (ICH-388,
+ICH-389) dalla PR #64 (2026-12-23). La spec di contratto è stata valutata, anche con un reflect:
+conviene, ma non c'è ancora. In questa classe il punto comune non protegge tutti: ogni componente
+deve ricordarsi di chiamare `Ansi.utf8`, `Ansi.text` o `Ansi.paragraph_text`, quindi un componente
+nuovo può riaprirla. È il punto 24 di [punti-aperti.md](punti-aperti.md).
 
 ## Perché 104 finding (sintesi)
 
