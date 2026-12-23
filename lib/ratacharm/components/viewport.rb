@@ -156,7 +156,7 @@ module Ratacharm
         # that look wider than the widest so far is enough, and much faster.
         widest = lines.reduce(0) do |max, line|
           text = raw(line)
-          (RatatuiRuby::Text.width(text) > max) ? [max, RatatuiRuby::Text.width(visible(text))].max : max
+          (RatatuiRuby::Text.width(text) > max) ? [max, RatatuiRuby::Text.width(Ansi.visible(text))].max : max
         end
         [widest - (@width || 1), 0].max
       end
@@ -312,11 +312,8 @@ module Ratacharm
         end
       end
 
-      # The text of a line as ratatui lays it out, for measuring and cutting:
-      # it draws no control character, but Text.width counts a column for each.
-      def plain(line) = visible(raw(line))
-
-      def visible(text) = text.match?(/[[:cntrl:]]/) ? text.gsub(/[[:cntrl:]]/, "") : text
+      # The text of a line as ratatui lays it out, for measuring and cutting.
+      def plain(line) = Ansi.visible(raw(line))
 
       def raw(line)
         case line
