@@ -317,6 +317,18 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(draw_with_cursor(area, width: 10, height: 2)).to eq(["short     \nyyyyyyyyyy\n", [5, 0]])
     end
 
+    # The cell was kept without the cursor too: every line lost its first character.
+    it "keeps a cell for the cursor only while focused, so a line as wide as the pane shows whole without the focus" do
+      area = described_class.new(value: "0123456789\nabcdefghij")
+
+      expect(screen_text(area, width: 10, height: 2)).to eq("0123456789\nabcdefghij\n")
+      expect(draw_with_cursor(area, width: 10, height: 2)).to eq(["123456789 \nbcdefghij \n", [9, 1]])
+      area.focused = false
+      expect(screen_text(area, width: 10, height: 2)).to eq("0123456789\nabcdefghij\n")
+      area.handle_mouse(mouse_at(2, 1)) # the c, as drawn
+      expect(position(area)).to eq([1, 2])
+    end
+
     it "keeps cells on their columns when a wide character is cut at the left edge" do
       area = described_class.new(value: "日本語\n#{"x" * 6}")
 
