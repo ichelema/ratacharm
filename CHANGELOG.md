@@ -9,6 +9,9 @@ All notable changes to ratacharm are listed here. The format follows
 ### Changed
 
 - When the focused pane leaves the screen and no new Tab stop comes with the same draw, the focus goes back to the pane that had it before, if that pane stayed on the screen, instead of the first pane (ICH-371).
+- The `:key` of a Tree row whose node has no `:id` is no longer the Array of labels from the root: pass `expanded?` a node's `:id` or the `:key` of a row in `rows`, as `expanded?(["src"])` now answers `false` (ICH-207).
+- The `nodes:` of a Tree and the `children:` of a node are read with `Array()`, as in Charming: an object with `each` but no `to_a` is now taken as one node, not as a list of nodes, and most often raises `NoMethodError` or `TypeError`. Include `Enumerable` in it, or pass its Array (ICH-391).
+- A Tree node that contains itself no longer raises `SystemStackError`: `Tree.new` and `nodes=` never return and use up the memory. Keep cycles out of `nodes:` (ICH-207).
 
 ### Fixed
 
@@ -34,3 +37,7 @@ All notable changes to ratacharm are listed here. The format follows
 - Enter goes on from a Select without options in a Form: it moves to the next field, or submits from the last one with `nil` for the Select, as in Charming. Space on it now reaches a `key "space"` binding of the app (ICH-392).
 - A closed Select keeps the style of a `ListItem` label, as its open list does (ICH-393).
 - A TextInput or TextArea without the focus shows a value as wide as its pane whole, such as an inactive field of a Form, instead of cutting its first character (ICH-396).
+- A Tree with `nodes: nil`, or `tree.nodes = nil`, is an empty tree, as in Charming, instead of raising `NoMethodError` (ICH-391).
+- A Tree thousands of levels deep (10,000 and more) draws and moves instead of raising `SystemStackError` (ICH-207).
+- Two sibling nodes of a Tree with the same label and no `:id` open and close on their own. After a `nodes=` that adds, removes or reorders such siblings the open state stays with the position: give them an `:id` to keep it with the node (ICH-207).
+- The folders open below a Tree node with an `:id` stay open when that node changes its label (ICH-207).

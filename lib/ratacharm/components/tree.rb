@@ -5,13 +5,17 @@ module Ratacharm
     # Collapsible tree drawn as a flattened List (ratatui has no Tree widget).
     # Nodes are hashes: {label: "x", children: [...], value: anything} — only
     # :label is required; a label is text (its tabs expanded) or a styled
-    # ratatui Line/Span. Selection/scroll live in a ListState over the
-    # *visible* rows; expansion is keyed by node[:id], else by label-path, so
-    # it survives `nodes=` refreshes. Charming's options: a node's
-    # `expanded: true` opens it when it first appears (refreshes keep the
-    # user's toggles), `cursor_index:` (clamped; also a reader) and
-    # `keymap: nil`, which turns the h/j/k/l letters off (custom keymap hashes
-    # are not supported).
+    # ratatui Line/Span. nodes: and children: take an Array, another Enumerable
+    # or nil for none; a node must not contain itself, as the walk would never
+    # end and use up the memory.
+    #
+    # Selection/scroll live in a ListState over the *visible* rows; expansion
+    # is keyed by node[:id], else by the parent's key, the label and its
+    # position among the siblings with that label, so it survives `nodes=`
+    # refreshes. Charming's options: a node's `expanded: true` opens it when it
+    # first appears (refreshes keep the user's toggles), `cursor_index:`
+    # (clamped; also a reader) and `keymap: nil`, which turns the h/j/k/l
+    # letters off (custom keymap hashes are not supported).
     #
     # handle_key: up/k / down/j move, page up/down jump the pane height less
     # one row (PAGE before the first draw), home/end; right/l expands; left/h
@@ -23,8 +27,9 @@ module Ratacharm
     #   slot(:files) { Ratacharm::Components::Tree.new(nodes: nodes) }
     #   on_select :files, :open
     #
-    # ponytail: duplicate sibling labels without an :id share expansion
-    # state; give such nodes an :id.
+    # Give siblings with the same label an :id, unique in the tree, when a
+    # refresh can add, remove or reorder them: without one the expansion stays
+    # with the position, not with the node.
     class Tree < Component
       COLLAPSED = "▸ " # ▸
       EXPANDED = "▾ "  # ▾
@@ -68,7 +73,7 @@ module Ratacharm
       alias_method :cursor_index, :selected_index
 
       def selected_node
-        row = selected_index && rows[selected_index]
+        row = selected_row
         row && row[:node]
       end
 
@@ -137,6 +142,10 @@ module Ratacharm
 
       private
 
+      def selected_row
+        selected_index && rows[selected_index]
+      end
+
       def page = @height ? [@height - 1, 1].max : PAGE
 
       # Visual scrollbar on the right edge when the visible rows overflow the
@@ -166,15 +175,31 @@ module Ratacharm
         @state.select(index)
       end
 
-      # The visible rows, or with all: every node.
-      def flatten(nodes, prefix = [], depth = 0, out = [], all: false)
-        nodes.each do |node|
-          path = prefix + [node[:label]]
-          key = node[:id] || path
-          out << {node: node, key: key, depth: depth}
-          flatten(node[:children], path, depth + 1, out, all: all) if branch?(node) && (all || expanded?(key))
+      # The visible rows, or with all: every node. A stack, not recursion: a
+      # tree thousands of levels deep overflows Ruby's.
+      def flatten(nodes, all: false)
+        out = []
+        pending = siblings(nodes)
+        while (row = pending.pop)
+          out << row
+          open = branch?(row[:node]) && (all || expanded?(row[:key]))
+          pending.concat(siblings(row[:node][:children], row[:key].hash, row[:depth] + 1)) if open
         end
         out
+      end
+
+      # The rows of one level, last first for the stack. Without an :id the key
+      # is the hash of the parent's key (nil for a root; the whole label path
+      # would cost its depth at every node), a hash of the label (its ! tells
+      # false from 0.0, which have the same hash in Ruby) and the position
+      # among the siblings with that label.
+      def siblings(nodes, parent = nil, depth = 0)
+        seen = Hash.new(0)
+        level = Array(nodes).map do |node|
+          label = [!node[:label], node[:label]].hash
+          {node: node, key: node[:id] || [parent, label, seen[label] += 1], depth: depth}
+        end
+        level.reverse
       end
 
       def branch?(node)
@@ -197,11 +222,12 @@ module Ratacharm
       end
 
       # Expansion changes can add rows above the selection (expand_all!, two
-      # siblings sharing a label-path): keep the selected node.
+      # nodes sharing an :id): keep the selected row. Its key alone matches
+      # both of those nodes, its node alone a Hash that is in the tree twice.
       def keep_selection
-        node = selected_node
+        kept = selected_row
         yield
-        index = rows.index { |row| row[:node].equal?(node) }
+        index = kept && rows.index { |row| row[:node].equal?(kept[:node]) && row[:key] == kept[:key] }
         index ? @state.select(index) : clamp
       end
 
@@ -211,7 +237,7 @@ module Ratacharm
       end
 
       def activate
-        row = selected_index && rows[selected_index]
+        row = selected_row
         return nil unless row
 
         return toggle(row[:key]) if branch?(row[:node])
@@ -220,7 +246,7 @@ module Ratacharm
       end
 
       def expand_selected
-        row = selected_index && rows[selected_index]
+        row = selected_row
         return nil unless row && branch?(row[:node])
 
         keep_selection { @expanded.add(row[:key]) }
