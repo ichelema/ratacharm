@@ -29,3 +29,8 @@ All notable changes to ratacharm are listed here. The format follows
 - `ratacharm generate` and `ratacharm db:install` run in a directory that is not the root of an app (no `config/routes.rb` or no `app/controllers/application_controller.rb`), such as ratacharm's own checkout, exit with 1 and write nothing, instead of leaving files there (ICH-381).
 - The errors of `ratacharm` suggest `ratacharm` commands (``Run `ratacharm db:install sqlite3` first``) and name a Ratacharm app root, not Charming's (ICH-382).
 - The Quick start and the files of a new app no longer ask for a `root "home#show"` route, which listed Home twice in the sidebar of `ratacharm generate layout`: the app opens on the first screen in `config/routes.rb` (ICH-385).
+- A Form field with a `help:` that is not a String (a Symbol, a number, any object) draws its `to_s`, as in Charming, instead of showing the error screen; so do the `help:` of a Modal and the `placeholder:` of a TextInput, TextArea, Autocomplete or Palette (ICH-388).
+- A Sidebar with a Symbol or a number as its `title:` draws it instead of showing the error screen (ICH-389).
+- Enter goes on from a Select without options in a Form: it moves to the next field, or submits from the last one with `nil` for the Select, as in Charming. Space on it now reaches a `key "space"` binding of the app (ICH-392).
+- A closed Select keeps the style of a `ListItem` label, as its open list does (ICH-393).
+- A TextInput or TextArea without the focus shows a value as wide as its pane whole, such as an inactive field of a Form, instead of cutting its first character (ICH-396).
