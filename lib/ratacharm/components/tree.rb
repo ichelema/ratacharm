@@ -190,12 +190,13 @@ module Ratacharm
 
       # The rows of one level, last first for the stack. The key holds the
       # hash of the parent's key: the whole label path would cost its depth
-      # at every node. seen counts by the label's hash, as a Hash copies a
+      # at every node. seen counts a String by its hash, as a Hash copies a
       # String key that is not frozen.
       def siblings(nodes, parent = nil, depth = 0)
         seen = Hash.new(0)
         level = Array(nodes).map do |node|
-          {node: node, key: node[:id] || [parent, node[:label], seen[node[:label].hash] += 1], depth: depth}
+          label = node[:label]
+          {node: node, key: node[:id] || [parent, label, seen[label.is_a?(String) ? label.hash : label] += 1], depth: depth}
         end
         level.reverse
       end
