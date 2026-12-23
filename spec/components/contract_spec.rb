@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "prism"
 
 # Rules every component follows (memory/componenti.md):
 # - focusable? (Tab stops): components that take keys are stops; display-only
@@ -8,7 +9,8 @@ require "spec_helper"
 # - draw never raises, whatever the area: empty, negative (view math such as
 #   `area.height - 4` on a tiny terminal) or partly off-screen;
 # - a pane past the screen's edges draws as its part on the screen: components
-#   measure (scroll, center, page) what the screen shows.
+#   measure (scroll, center, page) what the screen shows;
+# - the slot examples in the class comments work copied into a controller.
 RSpec.describe "Component contract" do
   c = Ratacharm::Components
   kitty = Charming::Image::Source.new(data: "png", terminal: Charming::Image::Terminal.new(env: {"TERM" => "xterm-kitty"}))
@@ -79,6 +81,28 @@ RSpec.describe "Component contract" do
   it "makes Block and Embed Tab stops only around something that takes keys" do
     expect(c::Block.new(child: c::Paragraph.new(text: "x")).focusable?).to be false
     expect(c::Embed.new(Charming::Components::Badge.new("v1")).focusable?).to be false
+  end
+
+  def constants(node)
+    return [node.full_name] if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    node.compact_child_nodes.flat_map { |child| constants(child) }
+  end
+
+  # Six examples said Paragraph.new and the like: NameError at the first draw.
+  it "names the constants of the slot examples in the comments as a controller finds them" do
+    lib = File.dirname($LOADED_FEATURES.find { |path| path.end_with?("/ratacharm/component.rb") }) # bin/mutate's copy too
+    comments = Dir[File.join(lib, "components", "*.rb")].to_h do |path|
+      [File.basename(path), File.read(path, encoding: Encoding::UTF_8).scan(/^ *#(.*)$/).join("\n")] # not the locale's encoding
+    end
+    examples = comments.transform_values { |comment| comment.scan(/^ {2,}slot\(:\w+\) (\{(?:[^{}]|\g<1>)*\})/).flatten }
+    unknown = examples.transform_values do |blocks|
+      blocks.flat_map { |block| constants(Prism.parse("slot #{block}").value) }.reject { |name| Object.const_defined?(name) }
+    end
+
+    expect(examples.transform_values(&:size)).to eq(comments.transform_values { |comment| comment.scan(/^ {2,}slot\b/).size }) # none missed
+    expect(examples.values.sum(&:size)).to be >= 31
+    expect(unknown.reject { |_, names| names.empty? }).to eq({})
   end
 
   components.each do |name, (build, _)|

@@ -26,7 +26,7 @@ module Ratacharm
     # where that area reaches past the screen (a layout's wide content_area).
     # The border takes the focus style while focused.
     #
-    #   slot(:toast) { Toast.new(message: -> { @notice }, kind: :success) }
+    #   slot(:toast) { Ratacharm::Components::Toast.new(message: -> { @notice }, kind: :success) }
     #   on_cancel :toast, :dismiss
     #
     #   def dismiss

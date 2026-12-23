@@ -17,7 +17,7 @@ module Ratacharm
     # Result.changed needs no handler: Charming re-renders with the default
     # action, so the next show reads the new page.
     #
-    #   slot(:pager) { Paginator.new(total: entries.size, per_page: 10) }
+    #   slot(:pager) { Ratacharm::Components::Paginator.new(total: entries.size, per_page: 10) }
     #
     #   def show = draw(ShowView.new(pager: pager, rows: pager.page_items(entries)))
     #
