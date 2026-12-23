@@ -82,6 +82,16 @@ RSpec.describe Ratacharm::Components::Sidebar do
     end
   end
 
+  # ratatui raised TypeError on a Symbol or a number, at every draw.
+  it "draws a title of any type via to_s, and ratatui text as it is" do
+    span = RatatuiRuby::Text::Span.new(content: "span")
+    titles = {:Menu => "Menu", 42 => "42", nil => "", span => "span", RatatuiRuby::Text::Line.new(spans: [span]) => "span", [span] => "span"}
+
+    titles.each do |title, text|
+      expect(screen_text(described_class.new(routes: routes, title: title), width: 10, height: 3).lines.map(&:rstrip)).to eq([text, "", ">   Home"])
+    end
+  end
+
   it "pre-selects the current route among the ones List's filter: keeps" do
     expect(described_class.new(routes: routes, current: :about, filter: "ab").selected_item).to eq(routes[1])
     expect(described_class.new(routes: routes, current: :about, filter: "ho").selected_item).to eq(routes[0]) # filtered out

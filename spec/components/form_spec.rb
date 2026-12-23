@@ -470,6 +470,35 @@ RSpec.describe Ratacharm::Components::Form do
       end
     end
 
+    # ratatui raised TypeError on such a help, at every draw.
+    it "draws a help of any type via to_s" do
+      {:hint => "hint", 42 => "42"}.each do |help, text|
+        form = described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}])
+
+        expect(rows(screen_text(form, width: 12, height: 4))).to eq(["A", "", "  #{text}", ""])
+      end
+    end
+
+    it "draws a help made of ratatui text as it is, arrays included" do
+      red = RatatuiRuby::Text::Span.new(content: "red", style: {fg: :red})
+
+      [red, RatatuiRuby::Text::Line.new(spans: [red]), [red, "cut"]].each do |help|
+        headless(12, 4) do
+          Ratacharm::Renderer.new.render(described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}]))
+          expect(rows(RatatuiRuby.get_buffer_content)).to eq(["A", "", "  red", ""])
+          expect(RatatuiRuby.get_cell_at(2, 2).fg).to eq(:red)
+        end
+      end
+    end
+
+    # Every field kept a cell for the cursor: an inactive one showed "BCDEFGH".
+    it "shows the whole value of an inactive field as wide as its input" do
+      codes = described_class.new(fields: %i[a b].map { |name| {name: name, input: FormSpec::RC::TextInput.new(value: "ABCDEFGH")} })
+      codes.focused = true
+
+      expect(rows(screen_text(codes, width: 10, height: 6))).to eq(["A", "  BCDEFGH", "", "B", "  ABCDEFGH", ""])
+    end
+
     it "humanizes missing labels, marks required fields, and draws notes, help lines and errors" do
       press(form, "ctrl+s")
 

@@ -115,7 +115,7 @@ module Ratacharm
 
       def draw_help(frame, inner)
         frame.render_widget(
-          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@help), alignment: :center, style: theme_style(:muted, {fg: :dark_gray})),
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.paragraph_text(@help), alignment: :center, style: theme_style(:muted, {fg: :dark_gray})),
           RatatuiRuby::Layout::Rect.new(x: inner.x, y: inner.y + inner.height - 1, width: inner.width, height: 1)
         )
       end
