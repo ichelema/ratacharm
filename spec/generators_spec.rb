@@ -19,7 +19,7 @@ RSpec.describe "ratacharm generators" do
     File.join(@tmp, "demo")
   end
 
-  def read(app, path) = File.read(File.join(app, path))
+  def read(app, path) = File.read(File.join(app, path), encoding: "UTF-8")
 
   it "generates an app wired to Ratacharm, without the string layout" do
     app = generate_app
@@ -34,6 +34,57 @@ RSpec.describe "ratacharm generators" do
     expect(read(app, "config/routes.rb")).to include("ratacharm generate screen NAME")
     expect(File.exist?(File.join(app, "app/views/layouts/application_layout.rb"))).to be false
     expect(File.exist?(File.join(app, "app/views/.keep"))).to be true # Zeitwerk needs the directory
+  end
+
+  # Loads the app from the files `gem build` packages: the regular ones of the
+  # gemspec's list. In a child process, which keeps Demo out of this one, and
+  # without `gem build`, which asks for the pass phrase of a signing key in ~/.gem.
+  def load_package(app, constant)
+    script = <<~SCRIPT
+      require "fileutils"
+      package, constant = ARGV
+      Gem::Specification.load("demo.gemspec").files.select { |path| File.file?(path) }.each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(package, path)))
+        FileUtils.cp(path, File.join(package, path))
+      end
+      require File.join(package, "lib/demo.rb")
+      print Object.const_get(constant)
+    SCRIPT
+    lib = File.join(Ratacharm::Generators::AppGenerator::ROOT, "lib")
+    output, error, status = Open3.capture3(RbConfig.ruby, "-I", lib, "-e", script, Dir.mktmpdir("package", @tmp), constant, chdir: app)
+    status.success? ? output : error
+  end
+
+  # The gemspec's glob skips app/components/.keep and app/views/.keep: the
+  # installed app raised Zeitwerk::Error on the directory it did not find.
+  it "generates an app that loads from its packaged files, before and after the first view and component" do
+    app = generate_app
+    expect(load_package(app, "Demo::ApplicationController")).to eq("Demo::ApplicationController")
+
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    expect(load_package(app, "Demo::Home::ShowView")).to eq("Demo::Home::ShowView")
+
+    Ratacharm::Generators::ComponentGenerator.new("counter", [], out: out, destination: app).generate
+    expect(load_package(app, "Demo::CounterComponent")).to eq("Demo::CounterComponent")
+  end
+
+  # A root route beside the screen's own one was a second Home row in the sidebar.
+  it "guides to the first screen as the home one, without a root route" do
+    app = generate_app
+    readme = File.read(File.expand_path("../README.md", __dir__), encoding: "UTF-8")
+
+    guides = [readme[/^## Quick start$.*?(?=^## )/m], read(app, "README.md"), read(app, "config/routes.rb")]
+    guides.each do |guide|
+      expect(guide.gsub(/\s+(# )?/, " ")).to include("opens on the first screen")
+      expect(guide).not_to match(/\broot "/)
+    end
+    # Without a screen the app shows Charming's welcome, which suggests a root route.
+    run = %r{(?:exec |exe/)(?:myapp|demo)\b}
+    guides.first(2).each do |guide|
+      before, after = guide.split("bundle exec ratacharm generate screen home\n", 2)
+      expect(before).not_to match(run)
+      expect(after).to match(run)
+    end
   end
 
   it "points the Gemfile at the checkouts ratacharm and charming run from" do
@@ -340,11 +391,15 @@ RSpec.describe "ratacharm generators" do
       %w[home session test].each { |screen| Ratacharm::Generators::ScreenGenerator.new(screen, [], out: out, destination: app).generate }
       Ratacharm::Generators::LayoutGenerator.new("application", [], out: out, destination: app).generate
       routes = File.join(app, "config/routes.rb")
-      File.write(routes, File.read(routes).sub('#   root "home#show"', 'root "home#show"'))
+      # Follow the guide: enable the routes the generated comment tells to add, if any.
+      File.write(routes, File.read(routes).gsub(/^  #   (?=\w)/, "  "))
       File.write(File.join(app, "spec/boot_spec.rb"), <<~RUBY)
         RSpec.describe Demo::Application do
           # The screen's title, right of the layout's 22-column sidebar.
           def content(frame) = frame.lines[1][23..].strip
+
+          # The sidebar's rows, under its title and the gap.
+          def screens(frame) = frame.lines[2..].map { |line| line[0, 22].strip }.reject(&:empty?)
 
           it "draws home, reaches session through the palette, and quits on q" do
             frames = run_app(described_class.new, keystroke("ctrl+p"), *type("Session"), keystroke("enter"),
@@ -356,11 +411,13 @@ RSpec.describe "ratacharm generators" do
             expect(frames.last).not_to include("Command palette")
           end
 
-          it "navigates from the layout's sidebar" do
-            frames = run_app(described_class.new, click(4, 4))
+          it "lists each screen once in the layout's sidebar, and marks the one a click or the palette opens" do
+            frames = run_app(described_class.new, click(4, 3), keystroke("ctrl+p"), *type("Home"), keystroke("enter"))
 
             expect(frames.first).to include("Menu")
-            expect(content(frames.last)).to eq("Session")
+            expect(frames.values_at(0, 1, -1).map { |frame| [content(frame), screens(frame)] }).to eq([
+              ["Home", ["> ● Home", "Session", "Test"]], ["Session", ["Home", "> ● Session", "Test"]], ["Home", ["> ● Home", "Session", "Test"]]
+            ])
           end
 
           it "keeps the screen's panes beside the sidebar, so clicks reach them" do

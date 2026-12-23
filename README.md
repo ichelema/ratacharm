@@ -51,7 +51,8 @@ bundle install
 bundle exec ratacharm generate screen home
 ```
 
-Make the screen the home screen in `config/routes.rb` (`root "home#show"`), then:
+The app opens on the first screen in `config/routes.rb`: to open on another one,
+move its line to the top. Then:
 
 ```sh
 bundle exec myapp        # on Windows: bundle exec ruby exe/myapp
@@ -479,6 +480,10 @@ ratacharm db:install sqlite3 | db:setup | db:migrate | db:rollback | db:seed | d
 ```
 
 `ratacharm` is Charming's CLI with Ratacharm generators for the view layer.
+`generate` and `db:install` run from the app's root: in a directory without
+`config/routes.rb` or `app/controllers/application_controller.rb` they write
+nothing and exit with 1.
+
 `generate layout` writes `app/views/layouts/application_layout.rb` (the route
 sidebar beside the screen), adds the layout, the `:sidebar` slot and a ctrl+t
 theme picker to `ApplicationController`, and registers Charming's built-in

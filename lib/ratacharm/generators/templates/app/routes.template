@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 __APP_CLASS__::Application.routes do
-  # Generate your first screen with `ratacharm generate screen NAME`, then make it home:
-  #
-  #   root "home#show"
+  # Generate your screens with `ratacharm generate screen NAME`. The app opens on
+  # the first screen here: to open on another one, move its line to the top. A
+  # `root` route beside a screen's own line would list that screen twice in the
+  # sidebar of `ratacharm generate layout`.
 end
