@@ -317,6 +317,18 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(draw_with_cursor(area, width: 10, height: 2)).to eq(["short     \nyyyyyyyyyy\n", [5, 0]])
     end
 
+    # The cell was kept without the cursor too: every line lost its first character.
+    it "keeps a cell for the cursor only while focused, so a line as wide as the pane shows whole without the focus" do
+      area = described_class.new(value: "0123456789\nabcdefghij")
+
+      expect(screen_text(area, width: 10, height: 2)).to eq("0123456789\nabcdefghij\n")
+      expect(draw_with_cursor(area, width: 10, height: 2)).to eq(["123456789 \nbcdefghij \n", [9, 1]])
+      area.focused = false
+      expect(screen_text(area, width: 10, height: 2)).to eq("0123456789\nabcdefghij\n")
+      area.handle_mouse(mouse_at(2, 1)) # the c, as drawn
+      expect(position(area)).to eq([1, 2])
+    end
+
     it "keeps cells on their columns when a wide character is cut at the left edge" do
       area = described_class.new(value: "日本語\n#{"x" * 6}")
 
@@ -359,6 +371,26 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(cell_at(text, 0, 1)).to have_attributes(symbol: "b", fg: nil)
       text.focused = true
       expect(cell_at(text, 0, 1)).to have_attributes(fg: :yellow, modifiers: include(:bold))
+    end
+
+    # ratatui raised TypeError on a Symbol or a number, at every draw.
+    it "draws a placeholder of any type via to_s, and ratatui text as it is" do
+      {:notes => "notes", 42 => "42", false => "false", nil => "", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |placeholder, text|
+        expect(screen_text(described_class.new(placeholder: placeholder), width: 6, height: 1).rstrip).to eq(text)
+      end
+    end
+
+    # ratatui skips what it cannot read in an Array: only "span" was drawn.
+    it "draws an Array placeholder one line per element, each via to_s, without the nils" do
+      span = RatatuiRuby::Text::Span.new(content: "span", style: {fg: :red})
+      bytes = "caf\xC3\xA9".b # ENV, File.binread
+      placeholder = described_class.new(placeholder: [:a, nil, false, 1, [2], bytes, Pathname.new(bytes), span])
+
+      expect(screen_text(placeholder, width: 6, height: 8).lines.map(&:rstrip)).to eq(["a", "false", "1", "[2]", "café", "café", "span", ""])
+      headless(6, 7) do
+        Ratacharm::Renderer.new.render(placeholder)
+        expect(RatatuiRuby.get_cell_at(0, 6).fg).to eq(:red)
+      end
     end
 
     it "takes the placeholder and focus colors from the theme" do

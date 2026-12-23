@@ -14,11 +14,7 @@ module Ratacharm
       end
 
       def text
-        label = @label.respond_to?(:call) ? @label.call : @label
-        case label
-        when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span, Array then label
-        else Ansi.utf8(label.to_s)
-        end
+        Ansi.paragraph_text(@label.respond_to?(:call) ? @label.call : @label)
       end
 
       def handle_key(event)

@@ -161,6 +161,28 @@ RSpec.describe Ratacharm::Components::Form do
       expect(custom.values).to eq(mask: "hi", level: nil)
     end
 
+    # The Select answered handled without opening: enter never left its field.
+    it "goes on with enter from a Select without options, submitting after the last field, as Charming's Form" do
+      name = {name: :name, input: FormSpec::RC::TextInput.new(value: "Ada")}
+      last = described_class.new(fields: [name, {name: :tag, input: FormSpec::RC::Select.new(options: [])}])
+      expect(press(last, "enter", "enter")).to eq(result.submitted({name: "Ada", tag: nil}))
+
+      first = described_class.new(fields: [{name: :tag, input: FormSpec::RC::Select.new(options: [])}, name])
+      expect(press(first, "space")).to be_nil # like the other printable keys a field does not use
+      expect(first.active_index).to eq(0)
+      expect(press(first, "enter")).to eq(result.handled)
+      expect(first.active_index).to eq(1)
+    end
+
+    it "submits nothing for a required Select whose options went away under the open list" do
+      form = described_class.new(fields: [{name: :color, required: true, input: color}])
+      press(form, "enter")
+      color.options = []
+
+      expect(press(form, "enter")).to eq(result.handled)
+      expect(form.errors).to eq(color: "required")
+    end
+
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
       press(form, "tab")
       expect(form.active_index).to eq(2)
@@ -468,6 +490,44 @@ RSpec.describe Ratacharm::Components::Form do
         expect(form.values.keys).to eq([name])
         expect(form.errors.keys).to eq([name])
       end
+    end
+
+    # ratatui raised TypeError on such a help, at every draw.
+    it "draws a help of any type via to_s" do
+      {:hint => "hint", 42 => "42"}.each do |help, text|
+        form = described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}])
+
+        expect(rows(screen_text(form, width: 12, height: 4))).to eq(["A", "", "  #{text}", ""])
+      end
+    end
+
+    it "draws no help line for false, as for nil" do
+      [false, nil].each do |help|
+        form = described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}])
+
+        expect(form.height).to eq(3) # label, input, spacer
+        expect(rows(screen_text(form, width: 12, height: 4))).to eq(["A", "", "", ""])
+      end
+    end
+
+    it "draws a help made of ratatui text as it is, arrays included" do
+      red = RatatuiRuby::Text::Span.new(content: "red", style: {fg: :red})
+
+      [red, RatatuiRuby::Text::Line.new(spans: [red]), [red, "cut"]].each do |help|
+        headless(12, 4) do
+          Ratacharm::Renderer.new.render(described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new, help: help}]))
+          expect(rows(RatatuiRuby.get_buffer_content)).to eq(["A", "", "  red", ""])
+          expect(RatatuiRuby.get_cell_at(2, 2).fg).to eq(:red)
+        end
+      end
+    end
+
+    # Every field kept a cell for the cursor: an inactive one showed "BCDEFGH".
+    it "shows the whole value of an inactive field as wide as its input" do
+      codes = described_class.new(fields: %i[a b].map { |name| {name: name, input: FormSpec::RC::TextInput.new(value: "ABCDEFGH")} })
+      codes.focused = true
+
+      expect(rows(screen_text(codes, width: 10, height: 6))).to eq(["A", "  BCDEFGH", "", "B", "  ABCDEFGH", ""])
     end
 
     it "humanizes missing labels, marks required fields, and draws notes, help lines and errors" do

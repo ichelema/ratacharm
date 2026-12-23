@@ -67,7 +67,6 @@ module Ratacharm
         # Scroll offset keeping *position* inside a *size*-cell view, never
         # scrolled past *length* cells of content.
         def follow(offset, position, size, length)
-          size = [size, 1].max # a negative pane size would make the first clamp's min exceed its max
           offset.clamp(position - size + 1, position).clamp(0, [length - size, 0].max)
         end
       end
@@ -135,7 +134,7 @@ module Ratacharm
 
         text = shown
         x = columns(shown(@value[0...cursor]))
-        @left = follow(@left, x, area.width, columns(text) + 1)
+        @left = follow(@left, x, area.width, columns(text) + (focused ? 1 : 0)) # the cursor's cell
         frame.render_widget(paragraph(text), area)
         frame.set_cursor_position(area.x + x - @left, area.y) if focused
       end
@@ -144,7 +143,7 @@ module Ratacharm
 
       def paragraph(text)
         if @value.empty?
-          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.paragraph_text(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
         else
           RatatuiRuby::Widgets::Paragraph.new(text: from_column(text, @left), **focus_kwargs)
         end

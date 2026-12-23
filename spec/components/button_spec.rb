@@ -69,6 +69,7 @@ RSpec.describe Ratacharm::Components::Button do
       expect(screen_text(live, width: 6, height: 1)).to eq("42    \n")
       expect(screen_text(described_class.new(label: :save), width: 6, height: 1)).to eq("save  \n")
       expect(screen_text(described_class.new(label: nil), width: 6, height: 1)).to eq("      \n")
+      expect(screen_text(described_class.new(label: [:save, 42]), width: 6, height: 2)).to eq("save  \n42    \n")
     end
 
     # ratatui refused such a label (TypeError).

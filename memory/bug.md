@@ -15,21 +15,21 @@ Scenario, prova e correzione proposta di ogni riga sono in
 |---|---|---|---|---|
 | RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (ICH-417; plausibile, non riproducibile qui) |
 | RC-HOS-6 | low | Viewport conta i caratteri di controllo come colonne: righe vuote fantasma con wrap e scroll orizzontale oltre il testo | `components/viewport.rb:185` | aperto (ICH-401) |
-| RC-INP-6 | low | Form: un help: che non è una String fa sollevare TypeError al draw | `components/form.rb:260` | aperto (ICH-388) |
-| RC-INP-7 | low | Form: con un Select senza opzioni, invio non avanza né invia | `components/select.rb:133` | aperto (ICH-392) |
-| RC-INP-8 | low | Select chiuso perde lo stile di un'etichetta ListItem, contro il commento della classe | `components/select.rb:156` | aperto (ICH-393) |
-| RC-INP-9 | low | TextInput senza focus: un valore largo quanto il pane si vede senza il primo carattere | `components/text_input.rb:138` | aperto (ICH-396) |
-| RC-INP-10 | low | Nell'esempio del commento di Select il pane si chiama color ma il componente è color_select | `components/select.rb:26` | aperto (ICH-394) |
-| RC-INP-14 | low | Codice morto in Editing#follow: la guardia su size non scatta mai | `components/text_input.rb:70` | aperto (ICH-397) |
+| RC-INP-6 | low | Form: un help: che non è una String fa sollevare TypeError al draw | `components/form.rb:260` | aperto (ICH-388, PR #64) |
+| RC-INP-7 | low | Form: con un Select senza opzioni, invio non avanza né invia | `components/select.rb:133` | aperto (ICH-392, PR #64) |
+| RC-INP-8 | low | Select chiuso perde lo stile di un'etichetta ListItem, contro il commento della classe | `components/select.rb:156` | aperto (ICH-393, PR #64) |
+| RC-INP-9 | low | TextInput senza focus: un valore largo quanto il pane si vede senza il primo carattere | `components/text_input.rb:138` | aperto (ICH-396, PR #64) |
+| RC-INP-10 | low | Nell'esempio del commento di Select il pane si chiama color ma il componente è color_select | `components/select.rb:26` | aperto (ICH-394, PR #64) |
+| RC-INP-14 | low | Codice morto in Editing#follow: la guardia su size non scatta mai | `components/text_input.rb:70` | aperto (ICH-397, PR #64) |
 | RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto (ICH-399) |
 | RC-NAV-5 | low | Tree.new(nodes: nil) solleva NoMethodError; il Tree di Charming accetta nil | `components/tree.rb:171` | aperto (ICH-391) |
 | RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto (ICH-409) |
 | RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto (ICH-408) |
-| RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto (ICH-389) |
+| RC-OVL-9 | low | Sidebar: un title: non String (per esempio un Symbol) solleva TypeError a ogni draw | `components/sidebar.rb:31` | aperto (ICH-389, PR #64) |
 | RC-VIS-5 | low | Chart: etichette e lettura arrotondate a 2 decimali danno 0 per dati piccoli e '-0' per negativi piccoli | `components/chart.rb:148` | aperto (ICH-406) |
 | RC-VIS-7 | low | Timer, Stopwatch, Spinner, Gauge e Audio mostrano come testo gli escape di un'etichetta con lo stile di Charming | `components/timer.rb:43` | aperto (ICH-407) |
 | RC-VIS-8 | low | Chart: un valore solo, o una serie costante, oltre 2**53 non si disegna, perché l'allargamento di ±1 si perde nei Float | `components/chart.rb:189` | aperto (ICH-405) |
-| RC-VIS-9 | low | L'esempio nel commento di Paragraph usa Paragraph senza namespace e nel controller dà NameError | `components/paragraph.rb:17` | aperto (ICH-395) |
+| RC-VIS-9 | low | L'esempio nel commento di Paragraph usa Paragraph senza namespace e nel controller dà NameError | `components/paragraph.rb:17` | aperto (ICH-395, PR #64) |
 
 ## Limiti accettati
 

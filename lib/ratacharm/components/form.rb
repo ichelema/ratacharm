@@ -276,7 +276,7 @@ module Ratacharm
         return unless field[:help]
 
         help = clip(area, area.x + INPUT_INDENT, top + 1 + rows, area.width - INPUT_INDENT, 1)
-        paint(frame, Ansi.utf8(field[:help]), help, theme_style(:muted, {fg: :dark_gray}))
+        paint(frame, Ansi.paragraph_text(field[:help]), help, theme_style(:muted, {fg: :dark_gray}))
       end
 
       def paint(frame, text, rect, style = nil)

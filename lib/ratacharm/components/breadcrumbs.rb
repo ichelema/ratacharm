@@ -13,7 +13,7 @@ module Ratacharm
     # the item itself, not its label. Separators, other rows and the space
     # past the trail return nil. Columns are display widths, as drawn.
     #
-    #   slot(:crumbs) { Breadcrumbs.new(items: %w[Home Projects App]) }
+    #   slot(:crumbs) { Ratacharm::Components::Breadcrumbs.new(items: %w[Home Projects App]) }
     #   on_select :crumbs, :go_to
     #
     #   def go_to(item) = navigate(item.downcase.to_sym)

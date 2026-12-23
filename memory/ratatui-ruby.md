@@ -36,11 +36,20 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
 - Il contenuto delle celle perde i `\t` (`"a\tb"` diventa `"ab"`). `Ansi.text` li espande
   fino al tab stop successivo (ogni 8 colonne di display); chi passa stringhe proprie ai
   widget deve espanderli da sé.
-- Testo non UTF-8: `Widgets::List` disegna giusta una String ISO-8859-1 (`"Caffè"`), ma
-  solleva `TypeError` con un carattere senza mapping Unicode (`\x81\xAD` in Windows-31J) o con
-  una codifica senza convertitore in Ruby (Windows-1258); un Paragraph con la stessa riga
-  Windows-31J mostra una riga vuota. ratacharm passa il testo da `Ansi.utf8`, che dà sempre
-  UTF-8 valido (ICH-353, 2026-12-04).
+- Testo non UTF-8: `Widgets::List` e `Widgets::Paragraph` disegnano giusta una String che Ruby sa
+  convertire in UTF-8 (ISO-8859-1, Windows-1252, Shift_JIS, UTF-16). Non leggono una String con
+  byte non ASCII in BINARY o US-ASCII, con UTF-8 non valido (`"a\xFFb"`), con un carattere senza
+  mapping Unicode (`\x81\xAD` in Windows-31J) o in una codifica senza convertitore in Ruby
+  (Windows-1258): da sola solleva `TypeError`, come tra gli `items:` di una List; in un Array, un
+  Paragraph la salta in silenzio. ratacharm passa il testo da `Ansi.utf8`, che dà sempre UTF-8
+  valido (ICH-353, 2026-12-04; ogni caso riprovato il 2026-12-23).
+- `Widgets::Paragraph` solleva `TypeError` al draw anche se `text:` è un Symbol, un numero o un
+  altro oggetto; accetta `nil` (vuoto), `Text::Line`, `Text::Span`, una String che sa leggere e un
+  Array di Line, Span e String: nell'Array salta in silenzio ogni altro elemento, `nil` compreso.
+  `Ansi.paragraph_text` converte il testo di un'app, elementi di un Array compresi (decisione 27);
+  `Components::Paragraph` non lo usa e lascia passare gli Array come sono. Il titolo di
+  `Widgets::Block` prende invece il `to_s` di ogni oggetto, anche di una Line, che mostra il suo
+  `inspect` (ICH-388, 2026-12-23).
 - `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
   - solleva `NoMethodError` se `borders:` è un Symbol (`:all`), che il renderer accetta;
   - ignora la riga del titolo quando manca il bordo superiore.

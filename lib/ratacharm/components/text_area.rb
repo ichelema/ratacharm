@@ -104,7 +104,7 @@ module Ratacharm
         @height = area.height
         x = columns(current_line[0...cursor_col])
         @offset = follow(offset, cursor_row, @height, @lines.length)
-        @left = follow(@left, x, area.width, columns(current_line) + 1)
+        @left = follow(@left, x, area.width, columns(current_line) + (focused ? 1 : 0)) # the cursor's cell
         frame.render_widget(paragraph, area)
         frame.set_cursor_position(area.x + x - @left, area.y + cursor_row - offset) if focused
       end
@@ -113,7 +113,7 @@ module Ratacharm
 
       def paragraph
         if value.empty?
-          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.paragraph_text(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
         else
           visible = @lines[offset, @height].map { |line| from_column(line, @left) }
           RatatuiRuby::Widgets::Paragraph.new(text: visible.join("\n"), **focus_kwargs)

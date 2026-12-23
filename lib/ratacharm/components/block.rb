@@ -16,7 +16,7 @@ module Ratacharm
     # A child that sizes itself (Form) gives the Block a `height`: the child's
     # plus the frame rows.
     #
-    #   slot(:name) { Block.new(child: TextInput.new(placeholder: "name"), title: "Name") }
+    #   slot(:name) { Ratacharm::Components::Block.new(child: Ratacharm::Components::TextInput.new(placeholder: "name"), title: "Name") }
     #   on_submit :name, :save
     #   # view: name.draw(frame, panes(area)[:name]) with a 3-row pane
     class Block < Component
