@@ -266,13 +266,10 @@ RSpec.describe Ratacharm::Components::Tree do
   end
 
   describe "sibling labels that repeat" do
-    # +"src": two Strings, as YAML, JSON or the file system give them, not one frozen literal.
-    let(:twins) do
-      described_class.new(nodes: [
-        {label: +"src", children: [{label: +"lib", children: [{label: "a.rb"}]}]},
-        {label: +"src", children: [{label: +"lib", children: [{label: "b.rb"}]}]}
-      ])
-    end
+    let(:twins) { described_class.new(nodes: twin_nodes) }
+
+    # +"src": a new String every time, as YAML, JSON or the file system give it, not one frozen literal.
+    def twin_nodes = %w[a.rb b.rb].map { |leaf| {label: +"src", children: [{label: +"lib", children: [{label: leaf}]}]} }
 
     it "opens and closes each one on its own, with its children" do
       press(twins, :down, :right, :down, :right) # the second src, then its lib
@@ -290,6 +287,8 @@ RSpec.describe Ratacharm::Components::Tree do
       lines = described_class.new(nodes: [{label: line.call, children: [{label: "a.rb"}]}, {label: line.call, children: [{label: "b.rb"}]}])
       press(lines, :right)
       expect(labels(lines)).to eq([line.call, "a.rb", line.call])
+      lines.nodes = lines.nodes.map { |node| node.merge(label: line.call) }
+      expect(labels(lines)).to eq([line.call, "a.rb", line.call])
 
       zero = {label: 0.0, children: [{label: "c.rb"}]} # in Ruby false.hash == 0.0.hash
       mixed = described_class.new(nodes: [{label: false}, zero])
@@ -299,11 +298,11 @@ RSpec.describe Ratacharm::Components::Tree do
     end
 
     it "keeps each one's state across nodes= refreshes and goes left to its own parent" do
-      press(twins, :down, :right)
-      twins.nodes = twins.nodes.map(&:dup)
-      expect(labels(twins)).to eq(%w[src src lib])
+      press(twins, :down, :right, :down, :right)
+      twins.nodes = twin_nodes
+      expect(labels(twins)).to eq(%w[src src lib b.rb])
 
-      press(twins, :down, :left)
+      press(twins, :left, :left)
       expect(twins.selected_index).to eq(1)
     end
 
