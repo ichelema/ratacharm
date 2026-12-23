@@ -21,11 +21,17 @@ module WidgetsDemo
 
   class DemoView < Ratacharm::View
     HEADER = 2
+    MIN_WIDTH = 26 # the button and its margin
+    MIN_HEIGHT = 6 # down to the table's header and one planet
 
     # Button and input share a row, the tabs sit on the next one above the
     # viewport, so no pane overlaps another on a narrow terminal. Without room
     # the input has no pane: a 0-wide one would be an invisible Tab stop.
+    # On a terminal too small for the rest, the notice is the only pane: it has
+    # no component, so the hidden controls get no key and no click.
     def panes(area)
+      return {notice: area} if area.width < MIN_WIDTH || area.height < MIN_HEIGHT
+
       half = area.width / 2
       body = area.height - HEADER - 2
       {
@@ -39,6 +45,18 @@ module WidgetsDemo
 
     def draw(frame, area)
       rects = panes(area)
+      rects[:notice] ? draw_notice(frame, area) : draw_controls(frame, area, rects)
+      confirm&.draw(frame, area) # last: draws over everything
+    end
+
+    private
+
+    def draw_notice(frame, area)
+      text = "Terminal too small\nmin #{MIN_WIDTH}x#{MIN_HEIGHT} · q quits"
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), area)
+    end
+
+    def draw_controls(frame, area, rects)
       status = "clicks: #{clicks} · picked: #{picked || "-"} · #{hello || "…"}\n" \
         "q quits · d resets · tab focus · enter/click activate · wheel scrolls"
       frame.render_widget(
@@ -50,14 +68,13 @@ module WidgetsDemo
       tabs.draw(frame, rects[:tabs])
       table.draw(frame, rects[:table])
       viewport.draw(frame, rects[:viewport])
-      confirm&.draw(frame, area) # last: draws over everything
     end
   end
 
   class DemoController < Charming::Controller
     include Ratacharm::ControllerHelpers
 
-    focus_ring :demo_button, :name_input, :tabs, :table, :viewport
+    focus_ring :demo_button, :name_input, :tabs, :table, :viewport, :notice
 
     key "q", :quit
     key "d", :ask_reset

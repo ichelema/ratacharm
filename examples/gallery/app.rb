@@ -12,7 +12,7 @@
 # e empty state. Media: p plays a short beep, s stops it.
 # Run with: bundle exec ruby examples/gallery/app.rb
 require "ratacharm"
-require "tmpdir"
+require "tempfile"
 require "zlib"
 
 module GalleryDemo
@@ -31,13 +31,16 @@ module GalleryDemo
       chunk.call("IDAT", Zlib::Deflate.deflate(raw)) + chunk.call("IEND", "")
   end
 
-  # A 0.3 s 880 Hz beep as 16-bit mono PCM WAV (as in examples/audio), written on the first play.
+  # A 0.3 s 880 Hz beep as 16-bit mono PCM WAV (as in examples/audio), written on the first play
+  # to a file only this run has. @chime holds the Tempfile: Ruby deletes the file with it.
   def self.chime(seconds: 0.3, hz: 880, rate: 22_050)
-    @chime ||= File.join(Dir.tmpdir, "ratacharm-gallery-chime.wav").tap do |path|
+    @chime ||= Tempfile.new(["chime", ".wav"], binmode: true).tap do |file|
       data = Array.new((seconds * rate).to_i) { |i| (Math.sin(2 * Math::PI * hz * i / rate) * 12_000).round }.pack("s<*")
-      File.binwrite(path, "RIFF".b + [36 + data.bytesize].pack("V") + "WAVEfmt ".b +
+      file.write("RIFF".b + [36 + data.bytesize].pack("V") + "WAVEfmt ".b +
         [16, 1, 1, rate, rate * 2, 2, 16].pack("VvvVVvv") + "data".b + [data.bytesize].pack("V") + data)
+      file.close
     end
+    @chime.path
   end
 
   # The chrome every page shares: the route sidebar, a header with the
@@ -562,6 +565,13 @@ module GalleryDemo
     end
 
     def tab_picked(index) = report("TabBar: tab #{index + 1}")
+
+    # The page goes, on navigation or on quit. Windows does not delete a file
+    # in use: a player still running would leave the beep's behind.
+    def screen_exited
+      super # Shell closes the palette
+      player.stop if player.playing?
+    end
 
     private
 
