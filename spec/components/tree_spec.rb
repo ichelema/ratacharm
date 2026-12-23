@@ -151,6 +151,28 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(empty.selected_node).to eq({label: "a"})
   end
 
+  it "takes nodes: nil as an empty tree, as Charming does" do
+    none = described_class.new(nodes: nil)
+
+    expect(none.selected_node).to be_nil
+    expect(none.handle_key(key(:down))).to eq(result.handled)
+    expect(screen_text(none, width: 8, height: 2).strip).to be_empty
+  end
+
+  it "empties a full tree with nodes = nil, then takes nodes again" do
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # scrolled to n25-n30
+    long.nodes = nil
+    %i[down end right left enter page_up].each { |name| long.handle_key(key(name)) }
+
+    expect(long.handle_mouse(pane_mouse(0))).to be_nil
+    expect(long.handle_mouse(pane_mouse(0, button: 65))).to eq(result.handled)
+    expect([long.nodes, long.rows, long.selected_node]).to eq([nil, [], nil])
+    expect(screen_text(long.expand_all!, width: 10, height: 6).strip).to be_empty
+    long.nodes = [{label: "a"}]
+    expect(long.selected_node).to eq({label: "a"})
+  end
+
   it "moves the selection with the wheel, down and up" do
     expect(deep.handle_mouse(pane_mouse(0, button: 65))).to eq(result.handled)
     expect(deep.selected_node[:label]).to eq("b")
@@ -228,22 +250,67 @@ RSpec.describe Ratacharm::Components::Tree do
   end
 
   describe "sibling labels that repeat" do
-    it "keeps the selection on the expanded branch and goes left to its own parent" do
-      twins = described_class.new(nodes: [
-        {label: "src", children: [{label: "a.rb"}]},
-        {label: "src", children: [{label: "b.rb"}]}
+    let(:twins) do
+      described_class.new(nodes: [
+        {label: "src", children: [{label: "lib", children: [{label: "a.rb"}]}]},
+        {label: "src", children: [{label: "lib", children: [{label: "b.rb"}]}]}
       ])
-      twins.handle_key(key(:down))
-      twins.handle_key(key(:right)) # one label path: both open
-      expect(twins.selected_index).to eq(2)
-      twins.handle_key(key(:left)) # both close
-      twins.handle_key(key(:enter)) # both open again
-      expect(twins.selected_index).to eq(2)
+    end
 
-      twins.handle_key(key(:down))
-      expect(twins.selected_node[:label]).to eq("b.rb")
-      twins.handle_key(key(:left))
-      expect(twins.selected_index).to eq(2)
+    it "opens and closes each one on its own, with its children" do
+      %i[down right down right].each { |name| twins.handle_key(key(name)) } # the second src, then its lib
+      expect(labels(twins)).to eq(%w[src src lib b.rb])
+
+      %i[home enter].each { |name| twins.handle_key(key(name)) }
+      expect(labels(twins)).to eq(%w[src lib src lib b.rb])
+
+      twins.handle_mouse(pane_mouse(2))
+      expect(labels(twins)).to eq(%w[src lib src])
+    end
+
+    it "keeps each one's state across nodes= refreshes and goes left to its own parent" do
+      %i[down right].each { |name| twins.handle_key(key(name)) }
+      twins.nodes = twins.nodes.map(&:dup)
+      expect(labels(twins)).to eq(%w[src src lib])
+
+      %i[down left].each { |name| twins.handle_key(key(name)) }
+      expect(twins.selected_index).to eq(1)
+    end
+
+    it "does not count a sibling with an :id among them" do
+      twins.handle_key(key(:right))
+      twins.nodes = [{id: 1, label: "src", children: [{label: "c.rb"}]}, *twins.nodes]
+
+      expect(labels(twins)).to eq(%w[src src lib src])
+    end
+
+    it "keeps the selection on the row used when one node Hash is there twice" do
+      shared = {label: "src", children: [{label: "a.rb"}]}
+      same = described_class.new(nodes: [shared, shared])
+
+      same.handle_mouse(pane_mouse(1))
+      expect([labels(same), same.selected_index]).to eq([%w[src src a.rb], 1])
+    end
+
+    it "keeps the selection on the row used when two nodes share an :id and open together" do
+      shared = described_class.new(nodes: [
+        {id: 1, label: "src", children: [{label: "a.rb"}]},
+        {id: 1, label: "src", children: [{label: "b.rb"}]}
+      ])
+      shared.handle_key(key(:down))
+      shared.handle_key(key(:right))
+      expect([labels(shared), shared.selected_index]).to eq([%w[src a.rb src b.rb], 2])
+
+      shared.handle_key(key(:left))
+      expect([labels(shared), shared.selected_index]).to eq([%w[src src], 1])
+    end
+
+    it "keeps folders with the same path below different parents apart" do
+      folder = ->(leaf) { [{label: "lib", children: [{label: "x", children: [{label: leaf}]}]}] }
+      apart = described_class.new(nodes: [{label: "a", children: folder.call("a.rb")}, {label: "b", children: folder.call("b.rb")}])
+      %i[right down right down right end right down right].each { |name| apart.handle_key(key(name)) } # a, a/lib, a/lib/x, b, b/lib
+
+      expect(labels(apart)).to eq(%w[a lib x a.rb b lib x])
     end
 
     it "keys expansion by :id when nodes have one" do
@@ -256,6 +323,29 @@ RSpec.describe Ratacharm::Components::Tree do
       ids.nodes = nodes.call("renamed")
       expect(labels(ids)).to eq(["src", "renamed", "b.rb"])
     end
+
+    it "keeps the folders open below a node with an :id that changes its label" do
+      nodes = ->(label) { [{id: 1, label: label, children: [{label: "lib", children: [{label: "a.rb"}]}]}] }
+      renamed = described_class.new(nodes: nodes.call("src")).expand_all!
+
+      renamed.nodes = nodes.call("app")
+      expect(labels(renamed)).to eq(%w[app lib a.rb])
+    end
+  end
+
+  # SystemStackError when Tree walks the nodes with a recursive method. The spec compares labels
+  # only: Ruby's own ==, hash and inspect overflow on a Hash this deep.
+  it "draws and walks a tree 10,000 levels deep" do
+    chain = 9_999.downto(1).reduce({label: "leaf"}) { |child, depth| {label: "d#{depth}", children: [child]} }
+    deepest = described_class.new(nodes: [chain]).expand_all!
+    walk = ->(name) { deepest.handle_key(key(name)) && [deepest.selected_node[:label], deepest.rows.length] }
+
+    expect(walk.call(:end)).to eq(["leaf", 10_000])
+    expect(screen_text(deepest, width: 24, height: 5).lines.last).to start_with(">").and include(" leaf")
+    expect(walk.call(:left)).to eq(["d9999", 10_000])
+    expect(walk.call(:left)).to eq(["d9999", 9_999])
+    expect(walk.call(:enter)).to eq(["d9999", 10_000])
+    expect(walk.call(:home)).to eq(["d1", 10_000])
   end
 
   describe "drawing" do
