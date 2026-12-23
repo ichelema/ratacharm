@@ -380,6 +380,18 @@ RSpec.describe Ratacharm::Components::TextArea do
       end
     end
 
+    # ratatui skips what it cannot read in an Array: only "span" was drawn.
+    it "draws an Array placeholder one line per element, each via to_s, without the nils" do
+      span = RatatuiRuby::Text::Span.new(content: "span", style: {fg: :red})
+      placeholder = described_class.new(placeholder: [:a, nil, 1, [2], "caf\xC3\xA9".b, span]) # ENV, File.binread
+
+      expect(screen_text(placeholder, width: 6, height: 6).lines.map(&:rstrip)).to eq(["a", "1", "[2]", "café", "span", ""])
+      headless(6, 5) do
+        Ratacharm::Renderer.new.render(placeholder)
+        expect(RatatuiRuby.get_cell_at(0, 4).fg).to eq(:red)
+      end
+    end
+
     it "takes the placeholder and focus colors from the theme" do
       placeholder = described_class.new(placeholder: "notes", theme: nord)
       expect(cell_at(placeholder, 0, 0).fg).to eq(Ratacharm::Theme.style(nord, :muted).fg)
