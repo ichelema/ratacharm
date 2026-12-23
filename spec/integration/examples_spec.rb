@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require_relative "../support/foreign_tmpdir"
 
 # Boots every demo under examples/ headless and drives it a little, so the
 # examples cannot rot. Each file ends with `Ratacharm.run(App.new)`: the run is
 # intercepted to capture the application, then replayed through run_app.
 RSpec.describe "examples" do
+  include ForeignTmpdir
+
   def examples_dir = File.expand_path("../../examples", __dir__)
 
   def self.applications
@@ -228,6 +231,28 @@ RSpec.describe "examples" do
   it "audio: boots and renders the player indicator" do
     frames = run_example("audio")
 
-    expect(frames.first).to match(/[▶■]/)
+    expect(frames.first).to include("■ chime.wav")
+  end
+
+  it "audio: loads without writing a file, then plays one of its own next to another user's" do
+    played = []
+    player = instance_double(Charming::Audio::Player, available?: true, playing?: false)
+    allow(player).to receive(:play) do |path|
+      GC.start # a Tempfile nobody holds deletes its file
+      played << [path, File.binread(path)]
+    end
+    allow(Charming::Audio::Player).to receive(:new).and_return(player)
+    allow(Ratacharm).to receive(:run)
+
+    foreign_tmpdir do |dir|
+      load File.join(examples_dir, "audio", "app.rb") # example_app may have loaded it before
+      expect(Dir.children(dir)).to match_array(ForeignTmpdir::CHIMES)
+
+      # Shorter than IO's 8 KB buffer: a file left open would still be empty.
+      allow(AudioDemo).to receive(:build_wav).and_wrap_original { |build_wav| build_wav.call(seconds: 0.1) }
+      run_app(AudioDemo::Application.new, keystroke("p"), keystroke("p"))
+      expect(played.map(&:last)).to eq([AudioDemo.build_wav] * 2)
+      expect(played.map(&:first).uniq.length).to eq(1)
+    end
   end
 end

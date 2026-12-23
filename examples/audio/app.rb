@@ -6,7 +6,7 @@
 # the Audio component's ▶/■ indicator stays live via a timer, q quits.
 # Run with: bundle exec ruby examples/audio/app.rb
 require "ratacharm"
-require "tmpdir"
+require "tempfile"
 
 module AudioDemo
   # A 0.3 s 880 Hz beep as 16-bit mono PCM WAV, written by hand (no sound file ships with the gem).
@@ -15,8 +15,6 @@ module AudioDemo
     "RIFF".b + [36 + data.bytesize].pack("V") + "WAVEfmt ".b + [16, 1, 1, rate, rate * 2, 2, 16].pack("VvvVVvv") +
       "data".b + [data.bytesize].pack("V") + data
   end
-
-  CHIME = File.join(Dir.tmpdir, "ratacharm-chime.wav").tap { |path| File.binwrite(path, build_wav) }
 
   class ShowView < Ratacharm::View
     def draw(frame, area)
@@ -36,7 +34,7 @@ module AudioDemo
     key "p", :play_chime
     key "s", :stop_chime
     timer :audio_ui, every: 0.25, action: :refresh, autostart: false # keeps ▶/■ live while playing
-    slot(:audio) { Ratacharm::Components::Audio.new(player: player, label: File.basename(CHIME)) }
+    slot(:audio) { Ratacharm::Components::Audio.new(player: player, label: "chime.wav") }
 
     def show
       draw ShowView.new(audio: audio, available: player.available?)
@@ -45,7 +43,7 @@ module AudioDemo
     def play_chime
       return show unless player.available?
 
-      player.play(CHIME)
+      player.play(chime.path)
       start_timer(:audio_ui)
       show
     end
@@ -65,6 +63,15 @@ module AudioDemo
     # Runtime engine handle: build once in session, never per render.
     def player
       session[:player] ||= Charming::Audio::Player.new
+    end
+
+    # Written on the first play to a file only this run has; Ruby deletes it at
+    # exit, or as soon as nothing holds the Tempfile: the session does.
+    def chime
+      session[:chime] ||= Tempfile.new(["chime", ".wav"], binmode: true).tap do |file|
+        file.write(AudioDemo.build_wav)
+        file.close
+      end
     end
   end
 
