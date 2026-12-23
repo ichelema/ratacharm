@@ -239,6 +239,34 @@ RSpec.describe Ratacharm::Components::Select do
       end
     end
 
+    # The closed field drew the content without the item's style.
+    it "draws a ListItem label closed as its row of the open list: the item's style under its content's" do
+      plain = RatatuiRuby::Text::Span.new(content: "a")
+      contents = { # content => colors of the label and of the arrow
+        "a" => %i[red red],
+        plain.with(style: {fg: :green}) => %i[green red],
+        RatatuiRuby::Text::Line.new(spans: [plain]) => %i[red red],
+        RatatuiRuby::Text::Line.new(spans: [plain], style: {fg: :green}) => %i[green green]
+      }
+
+      contents.each do |content, (label_color, arrow_color)|
+        select = described_class.new(options: %w[x y], label: ->(_) { RatatuiRuby::Widgets::ListItem.new(content: content, style: {fg: :red, bg: :blue}) })
+        headless(8, 3) do
+          Ratacharm::Renderer.new.render(select)
+          expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: label_color, bg: :blue, modifiers: [])
+          expect(RatatuiRuby.get_cell_at(2, 0)).to have_attributes(symbol: "▾", fg: arrow_color, bg: :blue)
+          expect(RatatuiRuby.get_cell_at(7, 0).bg).to eq(:blue) # past the arrow, as in the list
+
+          select.focused = true
+          select.handle_key(key_event("enter"))
+          Ratacharm::Renderer.new.render(select)
+          expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: label_color, modifiers: include(:bold)) # the label's color, as a Span's
+          expect(RatatuiRuby.get_cell_at(2, 0).symbol).to eq("▴")
+          expect(RatatuiRuby.get_cell_at(2, 2)).to have_attributes(symbol: "a", fg: label_color, bg: :blue) # below the highlight
+        end
+      end
+    end
+
     # The field joined such a label to the UTF-8 arrow (incompatible encodings),
     # and ratatui's List refused it.
     it "draws and picks an option read in a C locale as UTF-8, closed and open" do
@@ -266,7 +294,7 @@ RSpec.describe Ratacharm::Components::Select do
     it "stays closed and selects nothing without options" do
       empty = described_class.new(options: [])
 
-      expect(empty.handle_key(key_event("enter"))).to eq(result.handled)
+      %w[enter space].each { |key| expect(empty.handle_key(key_event(key))).to be_nil } # a Form goes on with enter
       expect(empty).not_to be_open
       expect(empty.handle_mouse(pane_click(0))).to eq(result.handled)
       expect([empty.open?, empty.selected_option, empty.height]).to eq([false, nil, 1])

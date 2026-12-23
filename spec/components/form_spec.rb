@@ -161,6 +161,28 @@ RSpec.describe Ratacharm::Components::Form do
       expect(custom.values).to eq(mask: "hi", level: nil)
     end
 
+    # The Select answered handled without opening: enter never left its field.
+    it "goes on with enter from a Select without options, submitting after the last field, as Charming's Form" do
+      name = {name: :name, input: FormSpec::RC::TextInput.new(value: "Ada")}
+      last = described_class.new(fields: [name, {name: :tag, input: FormSpec::RC::Select.new(options: [])}])
+      expect(press(last, "enter", "enter")).to eq(result.submitted({name: "Ada", tag: nil}))
+
+      first = described_class.new(fields: [{name: :tag, input: FormSpec::RC::Select.new(options: [])}, name])
+      expect(press(first, "space")).to be_nil # like the other printable keys a field does not use
+      expect(first.active_index).to eq(0)
+      expect(press(first, "enter")).to eq(result.handled)
+      expect(first.active_index).to eq(1)
+    end
+
+    it "submits nothing for a required Select whose options went away under the open list" do
+      form = described_class.new(fields: [{name: :color, required: true, input: color}])
+      press(form, "enter")
+      color.options = []
+
+      expect(press(form, "enter")).to eq(result.handled)
+      expect(form.errors).to eq(color: "required")
+    end
+
     it "tabs through every kind of field, skipping notes, wrapping, and closing an open Select" do
       press(form, "tab")
       expect(form.active_index).to eq(2)
