@@ -58,6 +58,12 @@ module AudioDemo
       show
     end
 
+    # Every way out comes through here. Windows does not delete a file in use:
+    # a player still running would leave the beep's behind.
+    def screen_exited
+      player.stop if player.playing?
+    end
+
     private
 
     # Runtime engine handle: build once in session, never per render.

@@ -566,6 +566,13 @@ module GalleryDemo
 
     def tab_picked(index) = report("TabBar: tab #{index + 1}")
 
+    # The page goes, on navigation or on quit. Windows does not delete a file
+    # in use: a player still running would leave the beep's behind.
+    def screen_exited
+      super # Shell closes the palette
+      player.stop if player.playing?
+    end
+
     private
 
     # Runtime engine handle: built once in the session, never per render.
