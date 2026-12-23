@@ -5,9 +5,9 @@ module Ratacharm
     # Collapsible tree drawn as a flattened List (ratatui has no Tree widget).
     # Nodes are hashes: {label: "x", children: [...], value: anything} — only
     # :label is required; a label is text (its tabs expanded) or a styled
-    # ratatui Line/Span. nodes: is an Array, an object with to_a, or nil for an
-    # empty tree; a node must not contain itself, as the walk would never end
-    # and use up the memory.
+    # ratatui Line/Span. nodes: and children: take an Array, another Enumerable
+    # or nil for none; a node must not contain itself, as the walk would never
+    # end and use up the memory.
     #
     # Selection/scroll live in a ListState over the *visible* rows; expansion
     # is keyed by node[:id], else by the parent's key, the label and its
