@@ -14,8 +14,6 @@ Scenario, prova e correzione proposta di ogni riga sono in
 | ID | Gravità | Bug | File | Stato |
 |---|---|---|---|---|
 | RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (ICH-417; plausibile, non riproducibile qui) |
-| RC-HOS-6 | low | Viewport conta i caratteri di controllo come colonne: righe vuote fantasma con wrap e scroll orizzontale oltre il testo | `components/viewport.rb:185` | aperto (ICH-401, PR #66) |
-| RC-NAV-4 | low | Viewport follow: dopo un log svuotato o accorciato non segue più, anche se at_bottom? è true | `components/viewport.rb:141` | aperto (ICH-399, PR #66) |
 | RC-OVL-4 | low | Tab persi in Modal, Toast, HelpOverlay, EmptyState, Palette e nel titolo di Block; un tab nella StatusBar nasconde il segmento di destra | `components/modal.rb:72` | aperto (ICH-409) |
 | RC-OVL-5 | low | Block attorno a una View semplice è una fermata di Tab che non prende tasti | `components/block.rb:74` | aperto (ICH-408) |
 | RC-VIS-5 | low | Chart: etichette e lettura arrotondate a 2 decimali danno 0 per dati piccoli e '-0' per negativi piccoli | `components/chart.rb:148` | aperto (ICH-406) |
@@ -48,6 +46,10 @@ Scenario, prova e correzione proposta di ogni riga sono in
 - `keymap:`: gli hash personalizzati non sono supportati, solo `nil` per spegnere le lettere vim.
 - Viewport, differenze volute da Charming: End tiene la colonna, e il click non porta la riga in
   cima. Il primo `wrap:` di un documento CJK di 70k righe costa ~1,3 s.
+- Viewport (ICH-401, ICH-208): un glifo più largo dello spazio libero, per esempio in un pane di 1-2
+  colonne, non si vede e lascia il posto a quello dopo, perché ratatui lo salta. Un'emoji composta
+  divisa tra due Span si misura più stretta di come si disegna. Su 70k righe con un carattere di
+  controllo ciascuna la freccia destra costa ~125 ms invece di ~40.
 - Table: con righe di altezze diverse `page_down` può saltare una riga che ratatui non mostra
   insieme alla selezione (commento ponytail in `Table#page`).
 - `examples/audio` e `examples/gallery` (ICH-386): il beep si tronca all'uscita, e nella galleria
