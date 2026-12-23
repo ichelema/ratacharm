@@ -14,7 +14,7 @@ module Ratacharm
     # RatatuiRuby wrap, drops their leading whitespace; `wrap: false` clips.
     # No keys, no mouse.
     #
-    #   slot(:status) { Paragraph.new(text: -> { "#{jobs.count} jobs" }, token: :muted) }
+    #   slot(:status) { Ratacharm::Components::Paragraph.new(text: -> { "#{jobs.count} jobs" }, token: :muted) }
     class Paragraph < Component
       FALLBACKS = {muted: {fg: :dark_gray}, info: {fg: :cyan}, warn: {fg: :yellow}}.freeze
 

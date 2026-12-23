@@ -20,7 +20,7 @@ module Ratacharm
     # Themed parts built ahead of the render (a Charming Form's fields, the
     # List inside Filepicker or CommandPalette) need `theme:` from the caller.
     #
-    #   slot(:spinner) { Embed.new(Charming::Components::Spinner.new(style: :dots, label: "loading")) }
+    #   slot(:spinner) { Ratacharm::Components::Embed.new(Charming::Components::Spinner.new(style: :dots, label: "loading")) }
     #   timer :spin, every: 0.1, action: :spin
     #   def spin = spinner.tick && show
     class Embed < Component
