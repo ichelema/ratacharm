@@ -12,9 +12,9 @@ module Ratacharm
     # `on_select`); escape or a click on the field row closes; tab closes and
     # lets the focus move on. Clicks are left clicks: the other buttons do
     # nothing, open or closed. Without options nothing opens: a click is still
-    # handled, enter and space are not (nil). In a Form enter then moves on or
-    # submits, and space goes on to the app's key bindings; for a Select in a
-    # slot of its own nothing changes, as bindings run before it.
+    # handled, enter and space are not (nil), so in a Form enter moves on or
+    # submits and space goes on to the app's key bindings (which run before a
+    # Select in a slot of its own).
     #
     # While open, captures_text? is true: printable keys reach the dropdown
     # before key bindings and are swallowed ("q" can't quit under an open
@@ -177,9 +177,11 @@ module Ratacharm
       # row and under its content's.
       def field_widget
         label = selected_index ? @label.call(selected_option) : ""
-        return RatatuiRuby::Widgets::Paragraph.new(text: with_arrow(label), **focus_kwargs) unless label.is_a?(RatatuiRuby::Widgets::ListItem)
-
-        RatatuiRuby::Widgets::List.new(items: [label.with(content: with_arrow(label.content))], **focus_kwargs)
+        if label.is_a?(RatatuiRuby::Widgets::ListItem)
+          RatatuiRuby::Widgets::List.new(items: [label.with(content: with_arrow(label.content))], **focus_kwargs)
+        else
+          RatatuiRuby::Widgets::Paragraph.new(text: with_arrow(label), **focus_kwargs)
+        end
       end
 
       def with_arrow(label)
