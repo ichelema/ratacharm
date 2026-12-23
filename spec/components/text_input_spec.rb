@@ -313,6 +313,20 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(draw_with_cursor(input, width: 10)).to eq(["abcdef    \n", [6, 0]])
     end
 
+    # The cell was kept without the cursor too: the value showed as "bcdefghij ".
+    it "keeps a cell for the cursor only while focused, so a value as wide as the pane shows whole without the focus" do
+      input = described_class.new(value: "abcdefghij")
+
+      expect(screen_text(input, width: 10, height: 1)).to eq("abcdefghij\n")
+      expect(draw_with_cursor(input, width: 10)).to eq(["bcdefghij \n", [9, 0]])
+      input.focused = false
+      expect(screen_text(input, width: 10, height: 1)).to eq("abcdefghij\n")
+      input.handle_mouse(click_at(2)) # the c, as drawn
+      expect(input.cursor).to eq(2)
+
+      expect(screen_text(described_class.new(value: "abcdefghijkl"), width: 10, height: 1)).to eq("cdefghijkl\n")
+    end
+
     it "keeps every cell on its column when a wide character is cut at the left edge" do
       input = described_class.new(value: "日本語")
 

@@ -135,7 +135,7 @@ module Ratacharm
 
         text = shown
         x = columns(shown(@value[0...cursor]))
-        @left = follow(@left, x, area.width, columns(text) + 1)
+        @left = follow(@left, x, area.width, columns(text) + (focused ? 1 : 0)) # the cursor's cell
         frame.render_widget(paragraph(text), area)
         frame.set_cursor_position(area.x + x - @left, area.y) if focused
       end
