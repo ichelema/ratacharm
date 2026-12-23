@@ -285,6 +285,19 @@ RSpec.describe Ratacharm::Components::Tree do
       expect(labels(twins)).to eq(%w[src lib src])
     end
 
+    it "tells apart equal Line labels too, and takes labels that only share their hash as different" do
+      line = -> { RatatuiRuby::Text::Line.from_string("src") }
+      lines = described_class.new(nodes: [{label: line.call, children: [{label: "a.rb"}]}, {label: line.call, children: [{label: "b.rb"}]}])
+      press(lines, :right)
+      expect(labels(lines)).to eq([line.call, "a.rb", line.call])
+
+      zero = {label: 0.0, children: [{label: "c.rb"}]} # in Ruby false.hash == 0.0.hash
+      mixed = described_class.new(nodes: [{label: false}, zero])
+      press(mixed, :down, :right)
+      mixed.nodes = [zero]
+      expect(labels(mixed)).to eq([0.0, "c.rb"])
+    end
+
     it "keeps each one's state across nodes= refreshes and goes left to its own parent" do
       press(twins, :down, :right)
       twins.nodes = twins.nodes.map(&:dup)
