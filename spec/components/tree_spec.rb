@@ -251,6 +251,19 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(labels(seeded)).to eq(["src", "lib", "b.rb", "doc", "c.md"])
   end
 
+  it "keeps a folder open when siblings with other labels come, go or move" do
+    folder = {label: "a", children: [{label: "a1"}]}
+    moved = described_class.new(nodes: [folder, {label: "b"}])
+    press(moved, :right)
+
+    moved.nodes = [{label: "new"}, folder, {label: "b"}]
+    expect(labels(moved)).to eq(%w[new a a1 b])
+    moved.nodes = [{label: "b"}, {label: "new"}, folder]
+    expect(labels(moved)).to eq(%w[b new a a1])
+    moved.nodes = [folder]
+    expect(labels(moved)).to eq(%w[a a1])
+  end
+
   describe "sibling labels that repeat" do
     let(:twins) do
       described_class.new(nodes: [
