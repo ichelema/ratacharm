@@ -65,7 +65,12 @@ Per aprire un'issue nuova usa `/trinity:workflow:0_create-issue <descrizione>`.
 
 - **Scelta**: prendi il primo gruppo con issue aperte nella tabella «Gruppi di lavoro» di
   [memory/piano.md](memory/piano.md), con tutte le sue issue aperte. Le issue che lo bloccano
-  devono essere già in `master`.
+  devono essere già in `master`. Non leggere `piano.md` per intero: la tabella e le sue regole sono
+  in una sola sezione, e le altre si aprono solo quando servono.
+
+  ```bash
+  sed -n '/^## Gruppi di lavoro/,/^## Issue fuori/p' memory/piano.md
+  ```
 - **Inizio**: all'avvio di `2_work-issue`, leggi l'issue in Linear e, se viene dalla revisione
   completa, la sua sezione in `REPORT_REVIEW.md`. Poi fai il recall in Hindsight sul componente e
   sulla classe dell'issue (non farlo nel turno che propone solo `1_create-worktree`).
