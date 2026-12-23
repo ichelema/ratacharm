@@ -126,10 +126,11 @@ module Ratacharm
 
     # ratatui drops "\t": each one becomes spaces up to the next 8-column stop,
     # like a terminal. Returns the content and the display column after it.
+    # Text.width counts a column for a control character, which ratatui drops too.
     def expand_tabs(content, column)
       parts = content.split(/(\t)/).map do |part|
         part = " " * (8 - column % 8) if part == "\t"
-        column += RatatuiRuby::Text.width(part)
+        column += RatatuiRuby::Text.width(part.gsub(/[[:cntrl:]]/, ""))
         part
       end
       [parts.join, column]

@@ -89,6 +89,11 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("日本\tx")).to eq([[["日本    x", nil]]])
   end
 
+  # ratatui draws no control character, but Text.width counts a column for each one.
+  it "does not count control characters for a tab stop" do
+    expect(spans("a\0\b\tb\e[1m\0\tc")).to eq([[["a\0\b       b", nil], ["\0       c", [nil, nil, [:bold]]]]])
+  end
+
   # ratatui draws nothing for BINARY text, and split raised on stray bytes.
   it "reads binary text as UTF-8 and stray bytes as U+FFFD" do
     expect(spans("caf\xC3\xA9\n\e[1mok".b)).to eq([[["café", nil]], [["ok", [nil, nil, [:bold]]]]]) # File.binread, HTTP bodies
