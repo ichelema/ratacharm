@@ -71,6 +71,9 @@ bundle exec ruby examples/widgets/app.rb
 Windows + bundler: `bundle exec exe/app` fallisce ("not executable"), usa
 `bundle exec ruby exe/app`.
 
+`gem build` firma con la chiave in `~/.gem` e chiede la passphrase: senza terminale si ferma
+(Linux, 2026-12-22). Una spec non lo chiama; per una prova usa una `HOME` vuota nello scratchpad.
+
 ## Git
 
 - Remote `origin`: https://github.com/ichelema/ratacharm, privato, creato il 2026-10-26.

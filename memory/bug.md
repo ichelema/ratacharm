@@ -15,10 +15,10 @@ Scenario, prova e correzione proposta di ogni riga sono in
 |---|---|---|---|---|
 | RC-DEP-5 | low | "Result.changed non serve handler" regge solo finché Charming non usa il tipo riservato: con on_change, come Charming annuncia, sei componenti sollevano a ogni tasto | `README.md:189` | aperto (ICH-417; plausibile, non riproducibile qui) |
 | RC-ENV-6 | low | examples/animation: se il terminale ha 0 colonne all'avvio, la view solleva ArgumentError e lo schermo resta vuoto anche dopo il resize, finché non si preme un tasto | `examples/animation/app.rb:19` | aperto (ICH-387; prova solo dell'agente) |
-| RC-GEN-6 | low | I generatori scrivono in qualsiasi cartella con un *.gemspec: nel checkout di ratacharm, generate screen lascia 6 file e rompe la suite | `generators/screen_generator.rb:11` | aperto (ICH-381) |
-| RC-GEN-7 | low | L'app generata, impacchettata come gem, va in crash all'avvio: il gemspec esclude i .keep e Zeitwerk rifiuta app/components (fix di GEN-01 incompleto) | `generators/templates/app/root_file.template:15` | aperto (ICH-380) |
-| RC-GEN-10 | low | Seguendo il Quick start (root "home#show") e poi generate layout, la sidebar mostra "Home" due volte | `README.md:54` | aperto (ICH-385) |
-| RC-GEN-13 | low | Gli errori della CLI indicano ancora comandi `charming` ("Run `charming db:install sqlite3` first"): correzione di CLI-1 parziale | `cli.rb:26` | aperto (ICH-382) |
+| RC-GEN-6 | low | I generatori scrivono in qualsiasi cartella con un *.gemspec: nel checkout di ratacharm, generate screen lascia 6 file e rompe la suite | `generators/screen_generator.rb:11` | aperto (ICH-381, PR #62) |
+| RC-GEN-7 | low | L'app generata, impacchettata come gem, va in crash all'avvio: il gemspec esclude i .keep e Zeitwerk rifiuta app/components (fix di GEN-01 incompleto) | `generators/templates/app/root_file.template:15` | aperto (ICH-380, PR #62) |
+| RC-GEN-10 | low | Seguendo il Quick start (root "home#show") e poi generate layout, la sidebar mostra "Home" due volte | `README.md:54` | aperto (ICH-385, PR #62) |
+| RC-GEN-13 | low | Gli errori della CLI indicano ancora comandi `charming` ("Run `charming db:install sqlite3` first"): correzione di CLI-1 parziale | `cli.rb:26` | aperto (ICH-382, PR #62) |
 | RC-GEN-14 | low | examples/audio scrive /tmp/ratacharm-chime.wav con un nome fisso al caricamento: un secondo utente riceve Errno::EACCES | `examples/audio/app.rb:19` | aperto (ICH-386) |
 | RC-HOS-6 | low | Viewport conta i caratteri di controllo come colonne: righe vuote fantasma con wrap e scroll orizzontale oltre il testo | `components/viewport.rb:185` | aperto (ICH-401) |
 | RC-INP-6 | low | Form: un help: che non è una String fa sollevare TypeError al draw | `components/form.rb:260` | aperto (ICH-388) |

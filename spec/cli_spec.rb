@@ -19,6 +19,9 @@ RSpec.describe Ratacharm::CLI do
 
   def read(path) = File.read(File.join(app, path))
 
+  # Dotfiles (db/migrate/.keep) and empty directories count too.
+  def tree(dir) = Dir.glob("#{dir}/**/*", File::FNM_DOTMATCH).to_h { |path| [path, File.file?(path) && File.read(path)] }
+
   it "creates a Ratacharm app with new" do
     expect(cli("new", "demo")).to eq(0)
 
@@ -157,6 +160,35 @@ RSpec.describe Ratacharm::CLI do
       .and include('spec.add_dependency "sqlite3"')
     expect(read("lib/demo.rb")).to include('require_relative "../config/database"')
       .and include('File.expand_path("../app/models", __dir__)')
+
+    installed = tree(app)
+    expect(cli("db:install", "sqlite3", pwd: app)).to eq(0)
+    expect(tree(app)).to eq(installed)
+  end
+
+  # Charming takes any directory with a *.gemspec for an app: in ratacharm's own
+  # checkout `generate screen` left six files before it missed config/routes.rb,
+  # `generate component` exited with 0 and db:install left four files.
+  it "refuses to generate or to install the database outside an app's root, and writes nothing there" do
+    generators = [%w[screen home], %w[component counter], %w[view home], %w[controller settings], %w[layout], %w[model task],
+      %w[migration add_done_to_tasks], %w[screen], %w[bogus home]]
+    commands = generators.to_h { |args| [["generate", *args], "Run this generator from a Ratacharm app root\n"] }
+    commands[%w[db:install sqlite3]] = "Run this command from a Ratacharm app root\n"
+
+    [[], ["config/routes.rb"], ["app/controllers/application_controller.rb"]].each_with_index do |present, index|
+      dir = File.join(@tmp, "outside#{index}")
+      ["demo.gemspec", *present].each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        FileUtils.touch(File.join(dir, path))
+      end
+      before = tree(dir)
+
+      commands.each do |argv, message|
+        err.reopen(+"")
+        expect([argv, cli(*argv, pwd: dir), err.string]).to eq([argv, 1, message])
+      end
+      expect(tree(dir)).to eq(before)
+    end
   end
 
   it "generates the sidebar layout chrome once, without a focus ring" do
@@ -190,5 +222,20 @@ RSpec.describe Ratacharm::CLI do
     expect(cli("generate", pwd: app)).to eq(1)
     expect(err.string).to include("Usage: ratacharm generate screen NAME", "Usage: ratacharm generate TYPE")
     expect(err.string).not_to include("Usage: charming")
+  end
+
+  it "names itself in the commands and the app root Charming's errors suggest" do
+    cli("new", "demo")
+    expect(cli("generate", "migration", "add_done_to_tasks", pwd: app)).to eq(1)
+    expect(err.string).to eq("Database support is not configured. Run `ratacharm db:install sqlite3` first.\n")
+
+    # An empty config: activerecord is not in the bundle.
+    FileUtils.mkdir_p(File.join(@tmp, "config"))
+    File.write(File.join(@tmp, "config/database.rb"), "")
+    expect(cli("db:schema:load")).to eq(1)
+    expect(err.string).to include("Missing file: db/schema.rb. Run `ratacharm db:schema:dump` first.")
+    expect(cli("console")).to eq(1)
+    expect(err.string).to include("Run this command from a Ratacharm app root")
+    expect(err.string).not_to match(/`charming |Charming app/)
   end
 end

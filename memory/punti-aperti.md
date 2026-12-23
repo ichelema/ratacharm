@@ -56,25 +56,22 @@ nel progetto Linear Ratacharm.
 13. **`generators_spec` con `LANG=C`** (low). Con `LANG=C` e un `TMPDIR` non ASCII la prova
     end-to-end di `generators_spec` solleva `ArgumentError`, anche su `master` (visto con
     ICH-330).
-14. **Click sulla sidebar del layout generato** (low). ICH-383 (PR #14): la spec controlla i
-    pane del layout generato e non fa un click, perché le righe della sidebar cambiano con
-    ICH-385. Dopo ICH-385 un click sulla sidebar chiude il caso.
-15. **App generate con `--database`**. La suite controlla solo i file generati. Provata a mano
+14. **App generate con `--database`**. La suite controlla solo i file generati. Provata a mano
     il 2026-10-26 (gem in `vendor/bundle` dell'app): screen, modello, spec dell'app e avvio
     funzionano. Corretti gli assign con il nome di un metodo che una libreria aggiunge a
     `Object` (`presence`, vedi la voce 25 di
     [integrazione-charming.md](integrazione-charming.md)).
-16. **Possibile flake di `spec/generators_spec.rb:67`** (nomi d'app rifiutati, low). Il
-    2026-12-21, su `master` (`56df0a3`), è fallita 1 volta con `COVERAGE=1`: un nome non
+15. **Possibile flake di `spec/generators_spec.rb`** (nomi d'app rifiutati, «refuses an app name that is
+    a gem of the app…», low). Il 2026-12-21, su `master` (`56df0a3`), è fallita 1 volta con `COVERAGE=1`: un nome non
     ha dato il rifiuto atteso. Poi 0 su 38 suite complete (36 con `COVERAGE=1`) e
     0 su 1 da sola. Seed e nome dell'app non registrati, causa ignota. Alla prossima
     occorrenza salva il log intero: la spec suppone che `Socket`, `Json` e `Yaml` non siano
     costanti già caricate.
-17. **Flake di `spec/integration/hangup_spec.rb:218`** (stdin sul terminale dell'app, low). Il
+16. **Flake di `spec/integration/hangup_spec.rb:218`** (stdin sul terminale dell'app, low). Il
     2026-12-22, nel worktree di ICH-375, è fallita 1 volta sulla suite completa con
     `COVERAGE=1` (seed 60441, `gone_within?(2)` è false), poi 0 con lo stesso seed e 0 su 60 da
     sola, anche con la `lib` di `master`. Stessa famiglia del punto 7.
-18. **Tasto dopo SIGSTOP, resize andata e ritorno e SIGCONT** (low). Il 2026-12-22, in tmux, il
+17. **Tasto dopo SIGSTOP, resize andata e ritorno e SIGCONT** (low). Il 2026-12-22, in tmux, il
     primo tasto dopo questa sequenza non è stato letto subito, anche con la `lib` di prima della
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non

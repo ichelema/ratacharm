@@ -23,10 +23,14 @@ suite è in [handoff.md](../handoff.md). Struttura:
   indicate con `-I <copia>/lib`; un sopravvissuto riprova sulla suite intera. Esiti:
   `KILLED`, `SURVIVED`, `ERROR` (`from` assente o ripetuto, copia non caricata); un errore di
   sintassi nella copia conta come `KILLED (load error)`. Esce con 1 se un mutante non è
-  fermato. `ERROR … did not load` può voler dire che il kernel ha ucciso rspec per memoria:
-  un mutante che non esce da un ciclo vuole `Timeout` in ogni spec che lo percorre. Gira un
-  mutante per volta: in parallelo `spec/integration/hangup_spec.rb` può
-  fallire da sola. Esclude l'esempio `:e2e` di `spec/generators_spec.rb`, che fa
+  fermato. Non valuta i file che Ruby non carica con `require`, come i template dei generatori
+  (`ERROR … did not load`, ICH-380): provali a mano su una copia di `lib/`, con il comando in
+  fondo a questa voce, e prova anche la copia senza mutazioni: con `-I <copia>/lib` un processo
+  figlio stampa avvisi su stderr, e una spec che li confronta fallisce sempre. Con un file
+  `.rb` lo stesso `ERROR` può voler dire che il kernel ha ucciso rspec per memoria: un mutante
+  che non esce da un ciclo vuole `Timeout` in ogni spec che lo percorre. Gira un mutante per
+  volta: in parallelo `spec/integration/hangup_spec.rb` può fallire da sola. Esclude l'esempio
+  `:e2e` di `spec/generators_spec.rb`, che fa
   `bundle install --local` di un'app generata con la gem presa dalla copia, senza gemspec, e
   fallisce sempre. A mano: `bundle exec rspec -I <copia>/lib --tag '~e2e'` (in zsh `~e2e`
   senza virgolette diventa una cartella con nome).
