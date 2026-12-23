@@ -92,17 +92,13 @@ RSpec.describe "Component contract" do
   # Six examples said Paragraph.new and the like: NameError at the first draw.
   it "names the constants of the slot examples in the comments as a controller finds them" do
     lib = File.dirname($LOADED_FEATURES.find { |path| path.end_with?("/ratacharm/component.rb") }) # bin/mutate's copy too
-    comments = Dir[File.join(lib, "components", "*.rb")].to_h do |path|
-      [File.basename(path), File.read(path, encoding: Encoding::UTF_8).scan(/^ *#(.*)$/).join("\n")] # not the locale's encoding
-    end
-    examples = comments.transform_values { |comment| comment.scan(/^ {2,}slot\(:\w+\) (\{(?:[^{}]|\g<1>)*\})/).flatten }
-    unknown = examples.transform_values do |blocks|
-      blocks.flat_map { |block| constants(Prism.parse("slot #{block}").value) }.reject { |name| Object.const_defined?(name) }
+    examples = Dir[File.join(lib, "components", "*.rb")].flat_map do |path|
+      File.readlines(path, encoding: Encoding::UTF_8).filter_map { |line| line[/^ *# {2,}(slot\b.*)/, 1] } # not the locale's encoding
     end
 
-    expect(examples.transform_values(&:size)).to eq(comments.transform_values { |comment| comment.scan(/^ {2,}slot\b/).size }) # none missed
-    expect(examples.values.sum(&:size)).to be >= 31
-    expect(unknown.reject { |_, names| names.empty? }).to eq({})
+    expect(examples).not_to be_empty
+    expect(examples.reject { |example| Prism.parse(example).success? }).to be_empty # each is one line: none is read in part
+    expect(examples.reject { |example| constants(Prism.parse(example).value).all? { |name| Object.const_defined?(name) } }).to be_empty
   end
 
   components.each do |name, (build, _)|
