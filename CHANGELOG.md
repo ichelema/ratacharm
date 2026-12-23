@@ -10,7 +10,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 - When the focused pane leaves the screen and no new Tab stop comes with the same draw, the focus goes back to the pane that had it before, if that pane stayed on the screen, instead of the first pane (ICH-371).
 - The `:key` of a Tree row whose node has no `:id` is no longer the Array of labels from the root: pass `expanded?` a node's `:id` or the `:key` of a row in `rows`, as `expanded?(["src"])` now answers `false` (ICH-207).
-- The `nodes:` of a Tree are read with `Array()`, as in Charming: an object with `each` but no `to_a` now raises `NoMethodError`. Include `Enumerable` in it, or pass its Array (ICH-391).
+- The `nodes:` of a Tree and the `children:` of a node are read with `Array()`, as in Charming: an object with `each` but no `to_a` is now taken as one node, not as a list of nodes, and most often raises `NoMethodError` or `TypeError`. Include `Enumerable` in it, or pass its Array (ICH-391).
 - A Tree node that contains itself no longer raises `SystemStackError`: `Tree.new` and `nodes=` never return and use up the memory. Keep cycles out of `nodes:` (ICH-207).
 
 ### Fixed
