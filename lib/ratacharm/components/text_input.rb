@@ -67,7 +67,6 @@ module Ratacharm
         # Scroll offset keeping *position* inside a *size*-cell view, never
         # scrolled past *length* cells of content.
         def follow(offset, position, size, length)
-          size = [size, 1].max # a negative pane size would make the first clamp's min exceed its max
           offset.clamp(position - size + 1, position).clamp(0, [length - size, 0].max)
         end
       end
