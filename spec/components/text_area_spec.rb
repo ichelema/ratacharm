@@ -373,6 +373,13 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(cell_at(text, 0, 1)).to have_attributes(fg: :yellow, modifiers: include(:bold))
     end
 
+    # ratatui raised TypeError on a Symbol or a number, at every draw.
+    it "draws a placeholder of any type via to_s, and ratatui text as it is" do
+      {:notes => "notes", 42 => "42", nil => "", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |placeholder, text|
+        expect(screen_text(described_class.new(placeholder: placeholder), width: 6, height: 1).rstrip).to eq(text)
+      end
+    end
+
     it "takes the placeholder and focus colors from the theme" do
       placeholder = described_class.new(placeholder: "notes", theme: nord)
       expect(cell_at(placeholder, 0, 0).fg).to eq(Ratacharm::Theme.style(nord, :muted).fg)

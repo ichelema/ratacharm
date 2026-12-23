@@ -210,6 +210,15 @@ RSpec.describe Ratacharm::Components::Modal do
       expect(modal.message).to be(read)
     end
 
+    # ratatui raised TypeError on a Symbol or a number, at every draw.
+    it "draws a help of any type via to_s, and ratatui text as it is" do
+      {:hint => "hint", 42 => "42", RatatuiRuby::Text::Span.new(content: "span") => "span"}.each do |help, text|
+        screen = rows(screen_text(described_class.new(message: "Sure?", help: help), width: 50, height: 9))
+
+        expect(screen[5].delete("│ ")).to eq(text)
+      end
+    end
+
     it "wraps a long message and grows the box to fit it" do
       long = described_class.new(message: "Delete /home/user/projects/very/long/path/to/the/important/file.txt permanently?")
       screen = rows(screen_text(long, width: 50, height: 12))

@@ -113,7 +113,7 @@ module Ratacharm
 
       def paragraph
         if value.empty?
-          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.utf8(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
+          RatatuiRuby::Widgets::Paragraph.new(text: Ansi.paragraph_text(@placeholder), style: theme_style(:muted, {fg: :dark_gray}))
         else
           visible = @lines[offset, @height].map { |line| from_column(line, @left) }
           RatatuiRuby::Widgets::Paragraph.new(text: visible.join("\n"), **focus_kwargs)
