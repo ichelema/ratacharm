@@ -49,11 +49,16 @@ module Ratacharm
     end
 
     # *value* as the text of a ratatui Paragraph, which raises TypeError on a
-    # Symbol or a number: ratatui Lines and Spans, and arrays of them, stay as
-    # they are; anything else is its to_s, read by utf8.
+    # Symbol or a number and skips them inside an Array: a ratatui Line or Span
+    # stays as it is, anything else is its to_s, read by utf8. An Array is one
+    # line per element, without the nils.
     def paragraph_text(value)
+      value.is_a?(Array) ? value.compact.map { |element| paragraph_line(element) } : paragraph_line(value)
+    end
+
+    def paragraph_line(value)
       case value
-      when Array, RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then value
+      when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then value
       else utf8(value.to_s)
       end
     end

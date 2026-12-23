@@ -43,9 +43,10 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
   UTF-8 valido (ICH-353, 2026-12-04).
 - `Widgets::Paragraph` solleva `TypeError` al draw se `text:` è un Symbol, un numero o un altro
   oggetto; accetta String, `nil`, `Text::Line`, `Text::Span` e un Array di questi (un altro oggetto
-  dentro l'Array sparisce in silenzio). Il testo di un'app passa da `Ansi.paragraph_text`. Il titolo
-  di `Widgets::Block` prende invece il `to_s` di ogni oggetto, anche di una Line, che mostra il suo
-  `inspect` (ICH-388, 2026-12-23).
+  dentro l'Array, o una String letta come byte, sparisce in silenzio). `Ansi.paragraph_text`
+  converte il testo di un'app, elementi di un Array compresi (decisione 27); `Components::Paragraph`
+  non lo usa e lascia passare gli Array come sono. Il titolo di `Widgets::Block` prende invece il
+  `to_s` di ogni oggetto, anche di una Line, che mostra il suo `inspect` (ICH-388, 2026-12-23).
 - `Widgets::Block#inner(area)` (il metodo Ruby) differisce dal renderer Rust:
   - solleva `NoMethodError` se `borders:` è un Symbol (`:all`), che il renderer accetta;
   - ignora la riga del titolo quando manca il bordo superiore.

@@ -210,3 +210,9 @@ Ogni voce: data, decisione, motivazione. Le più recenti in fondo.
       `app/controllers/application_controller.rb` prima di ogni `generate` e di `db:install`. Sta
       nella CLI perché `ModuleNameCheck` non copre `component`, `layout` e `migration`; le classi
       dei generatori usate da Ruby restano senza controllo.
+27. **2026-12-23 — Array in `help:`, `title:` e `placeholder:`: ogni elemento è una riga** (scelta
+    dell'utente, finding della review della PR #64, ICH-388). Line e Span restano come sono, gli
+    altri elementi usano il loro `to_s` in UTF-8, `nil` resta ignorato: la regola della decisione
+    20. Vale anche per `label:` di Button, che usa lo stesso `Ansi.paragraph_text`. Caso
+    accettato: `help: [1, "y"]` ha una sola riga e mostra «1», non più «y». Scartati: il `to_s`
+    dell'Array intero, che mostra l'`inspect` di una Line, e il limite scritto solo nel commento.
