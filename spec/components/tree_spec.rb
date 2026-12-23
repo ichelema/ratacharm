@@ -51,6 +51,8 @@ RSpec.describe Ratacharm::Components::Tree do
 
   def key(name) = Charming::Events::KeyEvent.new(key: name)
 
+  def press(component, *names) = names.map { |name| component.handle_key(key(name)) }.last
+
   def pane_mouse(y, button: 0, x: 0) = Charming::Events::MouseEvent.new(button: button, x: x, y: y)
 
   def rect(x, y, width, height) = RatatuiRuby::Layout::Rect.new(x: x, y: y, width: width, height: height)
@@ -163,7 +165,7 @@ RSpec.describe Ratacharm::Components::Tree do
     long.handle_key(key(:end))
     screen_text(long, width: 10, height: 6) # scrolled to n25-n30
     long.nodes = nil
-    %i[down end right left enter page_up].each { |name| long.handle_key(key(name)) }
+    press(long, :down, :end, :right, :left, :enter, :page_up)
 
     expect(long.handle_mouse(pane_mouse(0))).to be_nil
     expect(long.handle_mouse(pane_mouse(0, button: 65))).to eq(result.handled)
@@ -258,10 +260,10 @@ RSpec.describe Ratacharm::Components::Tree do
     end
 
     it "opens and closes each one on its own, with its children" do
-      %i[down right down right].each { |name| twins.handle_key(key(name)) } # the second src, then its lib
+      press(twins, :down, :right, :down, :right) # the second src, then its lib
       expect(labels(twins)).to eq(%w[src src lib b.rb])
 
-      %i[home enter].each { |name| twins.handle_key(key(name)) }
+      press(twins, :home, :enter)
       expect(labels(twins)).to eq(%w[src lib src lib b.rb])
 
       twins.handle_mouse(pane_mouse(2))
@@ -269,16 +271,16 @@ RSpec.describe Ratacharm::Components::Tree do
     end
 
     it "keeps each one's state across nodes= refreshes and goes left to its own parent" do
-      %i[down right].each { |name| twins.handle_key(key(name)) }
+      press(twins, :down, :right)
       twins.nodes = twins.nodes.map(&:dup)
       expect(labels(twins)).to eq(%w[src src lib])
 
-      %i[down left].each { |name| twins.handle_key(key(name)) }
+      press(twins, :down, :left)
       expect(twins.selected_index).to eq(1)
     end
 
     it "does not count a sibling with an :id among them" do
-      twins.handle_key(key(:right))
+      press(twins, :right)
       twins.nodes = [{id: 1, label: "src", children: [{label: "c.rb"}]}, *twins.nodes]
 
       expect(labels(twins)).to eq(%w[src src lib src])
@@ -297,18 +299,17 @@ RSpec.describe Ratacharm::Components::Tree do
         {id: 1, label: "src", children: [{label: "a.rb"}]},
         {id: 1, label: "src", children: [{label: "b.rb"}]}
       ])
-      shared.handle_key(key(:down))
-      shared.handle_key(key(:right))
+      press(shared, :down, :right)
       expect([labels(shared), shared.selected_index]).to eq([%w[src a.rb src b.rb], 2])
 
-      shared.handle_key(key(:left))
+      press(shared, :left)
       expect([labels(shared), shared.selected_index]).to eq([%w[src src], 1])
     end
 
     it "keeps folders with the same path below different parents apart" do
       folder = ->(leaf) { [{label: "lib", children: [{label: "x", children: [{label: leaf}]}]}] }
       apart = described_class.new(nodes: [{label: "a", children: folder.call("a.rb")}, {label: "b", children: folder.call("b.rb")}])
-      %i[right down right down right end right down right].each { |name| apart.handle_key(key(name)) } # a, a/lib, a/lib/x, b, b/lib
+      press(apart, :right, :down, :right, :down, :right, :end, :right, :down, :right) # a, a/lib, a/lib/x, b, b/lib
 
       expect(labels(apart)).to eq(%w[a lib x a.rb b lib x])
     end
