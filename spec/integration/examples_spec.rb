@@ -303,4 +303,15 @@ RSpec.describe "examples" do
       expect(played.map(&:first).uniq.length).to eq(1)
     end
   end
+
+  it "audio: every way out stops a beep still playing, and only that" do
+    player = instance_double(Charming::Audio::Player, available?: true, playing?: true, stop: nil)
+    allow(Charming::Audio::Player).to receive(:new).and_return(player)
+    %w[q ctrl+c].each { |way_out| run_example("audio", keystroke(way_out), quit: false) }
+    expect(player).to have_received(:stop).twice
+
+    allow(player).to receive(:playing?).and_return(false)
+    run_example("audio")
+    expect(player).to have_received(:stop).twice
+  end
 end

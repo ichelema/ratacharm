@@ -283,6 +283,16 @@ RSpec.describe "examples/gallery" do
       expect(player).to have_received(:play).with("chime.wav").twice
     end
 
+    it "stops a beep still playing when the page goes, on quit and on navigation" do
+      player = instance_double(Charming::Audio::Player, available?: true, playing?: true, stop: nil)
+      allow(Charming::Audio::Player).to receive(:new).and_return(player)
+
+      media
+      expect(player).to have_received(:stop).once
+      expect(media(*keys("up", "enter"))).to include("Gallery › Overlays")
+      expect(player).to have_received(:stop).twice
+    end
+
     it "writes the beep to a file of its own, next to another user's" do
       GalleryDemo.instance_variable_set(:@chime, nil) # written once per process
       foreign_tmpdir do
