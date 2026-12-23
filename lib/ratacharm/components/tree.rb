@@ -70,7 +70,7 @@ module Ratacharm
       alias_method :cursor_index, :selected_index
 
       def selected_node
-        row = selected_index && rows[selected_index]
+        row = selected_row
         row && row[:node]
       end
 
@@ -138,6 +138,10 @@ module Ratacharm
       end
 
       private
+
+      def selected_row
+        selected_index && rows[selected_index]
+      end
 
       def page = @height ? [@height - 1, 1].max : PAGE
 
@@ -215,7 +219,7 @@ module Ratacharm
       # nodes sharing an :id): keep the selected row. Its key alone matches
       # both of those nodes, its node alone a Hash that is in the tree twice.
       def keep_selection
-        kept = selected_index && rows[selected_index]
+        kept = selected_row
         yield
         index = kept && rows.index { |row| row[:key] == kept[:key] && row[:node].equal?(kept[:node]) }
         index ? @state.select(index) : clamp
@@ -227,7 +231,7 @@ module Ratacharm
       end
 
       def activate
-        row = selected_index && rows[selected_index]
+        row = selected_row
         return nil unless row
 
         return toggle(row[:key]) if branch?(row[:node])
@@ -236,7 +240,7 @@ module Ratacharm
       end
 
       def expand_selected
-        row = selected_index && rows[selected_index]
+        row = selected_row
         return nil unless row && branch?(row[:node])
 
         keep_selection { @expanded.add(row[:key]) }
