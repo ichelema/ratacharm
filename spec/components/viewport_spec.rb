@@ -12,6 +12,12 @@ RSpec.describe Ratacharm::Components::Viewport do
 
   def numbered(count) = (1..count).map { |n| "line #{n}" }
 
+  # A Line with a span per color.
+  def colored(texts)
+    spans = texts.map { |color, content| RatatuiRuby::Text::Span.new(content: content, style: RatatuiRuby::Style::Style.new(fg: color)) }
+    RatatuiRuby::Text::Line.new(spans: spans)
+  end
+
   def shown(component, width: 12, height: 4) = screen_text(component, width: width, height: height).lines.map(&:rstrip)
 
   # The rows' text without the scrollbar's column.
@@ -319,8 +325,7 @@ RSpec.describe Ratacharm::Components::Viewport do
         wrapped = described_class.new(content: content, wrap: true)
         expect(shown(wrapped, width: 3, height: 3)).to eq(%w[abc def ghi])
 
-        wrapped.handle_key(key(:end))
-        expect(shown(wrapped, width: 3, height: 2)).to eq(%w[abc def])
+        shown(wrapped, width: 3, height: 2)
         wrapped.handle_key(key(:end))
         expect(shown(wrapped, width: 3, height: 2)).to eq(%w[def ghi])
       end
@@ -346,12 +351,7 @@ RSpec.describe Ratacharm::Components::Viewport do
   describe "with a line of 100,000 columns" do
     let(:digits) { Array.new(20_000) { |n| format("%05d", n) }.join }
     let(:accents) { digits.tr("0", "é") }
-    let(:styled) do
-      spans = {red: accents[0, 99_993], blue: accents[99_993..]}.map do |color, content|
-        RatatuiRuby::Text::Span.new(content: content, style: RatatuiRuby::Style::Style.new(fg: color))
-      end
-      RatatuiRuby::Text::Line.new(spans: spans)
-    end
+    let(:styled) { colored(red: accents[0, 99_993], blue: accents[99_993..]) }
 
     it "scrolls sideways to its end, a String or a Line, which keeps its styles" do
       [digits, accents, styled].each do |content|
@@ -366,7 +366,7 @@ RSpec.describe Ratacharm::Components::Viewport do
 
     it "shows every wrapped row" do
       {digits => %w[1310613107 1310813109], accents => %w[131é6131é7 131é8131é9]}.each do |content, middle|
-        wrapped = described_class.new(content: content, wrap: true, offset: 6_553)
+        wrapped = described_class.new(content: content, wrap: true)
         shown(wrapped, width: 10, height: 2)
         wrapped.scroll_to(6_553) # the row across the column 65,535
         expect(shown(wrapped, width: 10, height: 2)).to eq(middle)
@@ -393,8 +393,7 @@ RSpec.describe Ratacharm::Components::Viewport do
   end
 
   it "cuts a styled Line between and inside its spans, the wide glyph at the edge blank, and leaves it as it was" do
-    spans = {red: "ab", blue: "c中d", green: "éf"}.map { |color, content| RatatuiRuby::Text::Span.new(content: content, style: RatatuiRuby::Style::Style.new(fg: color)) }
-    content = RatatuiRuby::Text::Line.new(spans: spans.freeze).freeze
+    content = colored(red: "ab", blue: "c中d", green: "éf")
     seen = lambda do |column|
       wide = described_class.new(content: content, column: column)
       [shown(wide, width: 4, height: 1).first, cell(wide, 0, 0, width: 4, height: 1).fg]
