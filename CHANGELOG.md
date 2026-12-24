@@ -49,4 +49,4 @@ All notable changes to ratacharm are listed here. The format follows
 - A Chart shows values under 1 with four significant digits, on the axes and in the readout: 0.0012 no longer reads as "0", nor -0.004 as "-0". 0.125 reads "0.125", it was "0.13" (ICH-406).
 - A Chart with an `x_bounds:` or `y_bounds:` value that is NaN, infinite or 1e300 or more in size takes the data's bound on that side instead of showing the error screen (ICH-201).
 - The bars of a Chart whose `y_bounds:` start past 2**53 are no longer joined by a line along the axis (ICH-201).
-- A ratatui `Widgets::Canvas` or `Widgets::Chart` that a view draws with a bound of 1e300 or more in size no longer hangs the app until SIGKILL: the canvas shows its background only, the chart its axes only. So do NaN and infinite bounds (ICH-584).
+- A ratatui `Widgets::Canvas` or `Widgets::Chart` that a view draws with a bound of 1e300 or more in size no longer hangs the app until SIGKILL: the canvas shows its background only, the chart its axes only. So do NaN and infinite bounds, and bounds in reverse order, which hung on a NaN coordinate (ICH-584).

@@ -17,12 +17,14 @@ Una view che disegna sul frame del Renderer passa sempre da `ClippedFrame`. Chi 
 Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKILL):
 `Widgets::Canvas` e `Widgets::Chart` con un limite finito enorme (`[0, 5e306]` in un Canvas,
 `[0, 5e307]` in un Chart; la soglia dipende dal pane): `Painter#get_point` dà `usize::MAX` e il
-ciclo della Line non finisce. Contano solo i limiti: con limiti normali una forma o un campione
-enorme, infinito o NaN non blocca, ma si può disegnare nel posto sbagliato. NaN e Infinity nei
-limiti non bloccano. Con un limite che non ha `abs < 1e300` (falso anche per NaN e infiniti):
+ciclo della Line non finisce. Bloccano anche i limiti in ordine inverso (`[100, 0]`) con una
+coordinata NaN: ogni punto è fuori, e `cohen_sutherland::clip_line` non esce dal ciclo. Con limiti
+normali, uguali compresi, una forma o un campione enorme, infinito o NaN non blocca, ma si può
+disegnare nel posto sbagliato. NaN e Infinity nei limiti non bloccano. Con un limite che non ha
+`abs < 1e300` (falso anche per NaN e infiniti):
 
 - `ClippedFrame#safe` toglie le forme al Canvas grezzo e i dataset al Chart grezzo, anche dentro
-  Block, Layout, Overlay e Center (ICH-584);
+  Block, Layout, Overlay e Center (ICH-584); fa lo stesso con i limiti in ordine inverso;
 - `Components::Canvas` disegna solo lo sfondo e ignora il mouse (ICH-335, ICH-585);
 - `Components::Chart` usa su quel lato il limite dei dati (ICH-201), e scarta i campioni fuori
   soglia (CD-04). Se il lato rimasto supera i dati (`[5, Infinity]` con dati da 1 a 3) il grafico

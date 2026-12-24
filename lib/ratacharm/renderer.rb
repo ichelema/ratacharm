@@ -113,8 +113,8 @@ module Ratacharm
     def safe(widget)
       case widget
       when *GAUGES then return clamp_ratio(widget)
-      when RatatuiRuby::Widgets::Canvas then return safe_plot(widget, :shapes, widget.x_bounds + widget.y_bounds)
-      when RatatuiRuby::Widgets::Chart then return safe_plot(widget, :datasets, widget.x_axis.bounds + widget.y_axis.bounds)
+      when RatatuiRuby::Widgets::Canvas then return safe_plot(widget, :shapes, widget.x_bounds, widget.y_bounds)
+      when RatatuiRuby::Widgets::Chart then return safe_plot(widget, :datasets, widget.x_axis.bounds, widget.y_axis.bounds)
       end
 
       field = CONTAINERS.find { |container, _| widget.is_a?(container) }&.last
@@ -124,8 +124,10 @@ module Ratacharm
       widget.with(field => children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children))
     end
 
-    def safe_plot(widget, field, bounds)
-      return widget if bounds.all? { |bound| ClippedFrame.plottable?(bound) }
+    # On bounds in reverse order ratatui draws no line either, but its clipping
+    # loop never ends on a NaN coordinate.
+    def safe_plot(widget, field, *bounds)
+      return widget if bounds.all? { |low, high| ClippedFrame.plottable?(low) && ClippedFrame.plottable?(high) && low <= high }
 
       widget.with(field => [])
     end

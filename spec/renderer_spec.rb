@@ -217,7 +217,9 @@ RSpec.describe Ratacharm::ClippedFrame do
       [[0.0, 1.0], [0.0, 1e300]],
       [[0.0, 1.0], [-1e300, 0.0]],
       [[Float::NAN, 1.0], [0.0, 1.0]],
-      [[0.0, 1.0], [0.0, Float::INFINITY]]
+      [[0.0, 1.0], [0.0, Float::INFINITY]],
+      [[100.0, 0.0], [0.0, 1.0]],
+      [[0.0, 1.0], [5.0, 3.0]]
     ].each do |bounds|
       it "keeps the canvas without its shapes with bounds #{bounds}" do
         expect(handed(canvas(*bounds))).to eq(canvas(*bounds).with(shapes: []))
@@ -228,10 +230,26 @@ RSpec.describe Ratacharm::ClippedFrame do
       end
     end
 
-    it "hands both over unchanged with bounds under 1e300" do
-      bounds = [[-9.9e299, 9.9e299], [-9.9e299, 9.9e299]]
+    it "hands both over unchanged with bounds under 1e300, equal ones included" do
+      [[[-9.9e299, 9.9e299], [-9.9e299, 9.9e299]], [[2.0, 2.0], [2.0, 2.0]]].each do |bounds|
+        [canvas(*bounds), chart(*bounds)].each { |widget| expect(handed(widget)).to eq(widget) }
+      end
+    end
 
-      [canvas(*bounds), chart(*bounds)].each { |widget| expect(handed(widget)).to eq(widget) }
+    # Every point is out of bounds in reverse order, so ratatui draws no line, but
+    # with a NaN coordinate its clipping loop never ends.
+    it "returns from a NaN coordinate on bounds in reverse order, in Components::Canvas too" do
+      line = widgets::Shape::Line.new(x1: 10, y1: 10, x2: Float::NAN, y2: 10, color: :red)
+      drawn = [
+        widgets::Canvas.new(shapes: [line], x_bounds: [100, 0]),
+        Ratacharm::Components::Canvas.new(shapes: [line], y_bounds: [100, 0]),
+        chart([0, 1], [5, 3]).with(datasets: [widgets::Dataset.new(name: "d", data: [[0, 1], [1, Float::NAN]])])
+      ]
+      expect(drawn.map { |widget| handed(widget) }).to match([have_attributes(shapes: []), have_attributes(shapes: []), have_attributes(datasets: [])])
+
+      blank = "          \n" * 5
+      expect(drawn.map { |widget| draw_text(width: 10, height: 5) { |clipped, area| clipped.render_widget(widget, area) } })
+        .to eq([blank, blank, "b│        \n │        \na│        \n └────────\n a       b\n"])
     end
 
     it "covers those inside Block, Layout, Overlay and Center" do
