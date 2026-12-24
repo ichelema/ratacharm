@@ -70,6 +70,12 @@ module Ratacharm
       RatatuiRuby::Widgets::Center => :child
     }.freeze
 
+    # Whether ratatui can plot on a bound: from 1e300 on in size its canvas math
+    # can overflow, and a line never ends (100% CPU, signals ignored). False for
+    # NaN and infinities too. Read as the Float ratatui gets: 10**300 is under
+    # 1e300 as an Integer only.
+    def self.plottable?(bound) = bound.abs.to_f < 1e300
+
     def initialize(frame)
       @frame = frame
     end
@@ -107,8 +113,8 @@ module Ratacharm
     def safe(widget)
       case widget
       when *GAUGES then return clamp_ratio(widget)
-      when RatatuiRuby::Widgets::Canvas then return plottable(widget, :shapes, widget.x_bounds + widget.y_bounds)
-      when RatatuiRuby::Widgets::Chart then return plottable(widget, :datasets, widget.x_axis.bounds + widget.y_axis.bounds)
+      when RatatuiRuby::Widgets::Canvas then return safe_plot(widget, :shapes, widget.x_bounds + widget.y_bounds)
+      when RatatuiRuby::Widgets::Chart then return safe_plot(widget, :datasets, widget.x_axis.bounds + widget.y_axis.bounds)
       end
 
       field = CONTAINERS.find { |container, _| widget.is_a?(container) }&.last
@@ -118,11 +124,10 @@ module Ratacharm
       widget.with(field => children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children))
     end
 
-    # On bounds of 1e300 or more ratatui's canvas math can overflow, and a line
-    # never ends (100% CPU, signals ignored): nothing is plotted there, nor on NaN
-    # and infinite bounds, where the abs test is false too.
-    def plottable(widget, field, bounds)
-      (bounds.all? { |bound| bound.abs < 1e300 }) ? widget : widget.with(field => [])
+    def safe_plot(widget, field, bounds)
+      return widget if bounds.all? { |bound| ClippedFrame.plottable?(bound) }
+
+      widget.with(field => [])
     end
 
     def clamp_ratio(widget)
