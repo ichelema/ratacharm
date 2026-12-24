@@ -11,7 +11,7 @@ module Ratacharm
     # cursor on a point that exists.
     #
     # Bounds default to the data's range (bars include 0, a single value is
-    # widened by 1 on each side, by 1% from 2**53 on, no data gives 0..1) and
+    # widened by 1 on each side, by about 1% from 2**53 on, no data gives 0..1) and
     # labels to the two bounds, so the axes always show; `x_labels: []` hides
     # the x axis. A given bound that is NaN, infinite or 1e300 or more in size
     # gives way to the data's on that side.
@@ -196,10 +196,17 @@ module Ratacharm
         values << 0 if axis == 1 && datasets.any? { |set| kind(set) == :bar }
         low, high = values.minmax
         return [0, 1] unless low
-        return [low, high] if low.to_f < high.to_f
 
-        margin = (low.abs < 2**53) ? 1 : low.abs * 0.01
-        [low - margin, high + margin]
+        (low.to_f < high.to_f) ? [low, high] : widen(low, high)
+      end
+
+      # By 1 on each side, or from 2**53 on by 1%, cut to four digits: with all
+      # those of the value ratatui would cut the labels.
+      def widen(low, high)
+        return [low - 1, high + 1] if low.abs < 2**53
+
+        margin = low.abs * 0.01
+        [low - margin, high + margin].map { |bound| format("%.4g", bound).to_f }
       end
 
       # ratatui's Chart#layout: the x labels and the x axis take a row each off
