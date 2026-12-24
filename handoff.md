@@ -33,7 +33,3 @@ lavoro sono in [CLAUDE.md](CLAUDE.md), la memoria del progetto in
 
 - Facoltativa: anticipare ICH-818 (medium), oggi nel gruppo 22. Con `NO_COLOR` spariscono
   grassetto e negativo, e con loro il segno del focus. Senza risposta vale l'ordine della tabella.
-- Facoltativa: aprire un'issue per i punti 18 e 19 di
-  [memory/punti-aperti.md](memory/punti-aperti.md), trovati con il gruppo 7. Il 18 (medium) è il
-  testo arabo e khmer che si disegna più largo della sua misura; il 19 (low) è il doppio a capo di
-  una riga lunga non ASCII nel Viewport. Senza risposta restano lì.

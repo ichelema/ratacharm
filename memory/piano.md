@@ -102,6 +102,7 @@ quando il gruppo è vuoto.
 | 23 | Cartella dell'app | ICH-825, ICH-826 | Generatori ed eseguibile che dipendono dal percorso o dalla cartella corrente |
 | 24 | Slot senza pane | ICH-827 | Da sola: cambia il focus in `controller_helpers.rb`; la regola è la decisione 28 |
 | 25 | Testo dei componenti | ICH-829, ICH-830, ICH-831 | ICH-830 comprende il caso corretto da ICH-829; ICH-830 e ICH-831 toccano `contract_spec.rb` |
+| 26 | Larghezza del testo | ICH-834, ICH-835 | Stesso `viewport.rb`; ICH-834 tocca anche Toast, Badge, Tabs, Breadcrumbs, Progressbar, HelpOverlay, TextInput ed `Ansi.expand_tabs` |
 
 - Un'issue che si blocca (non si riproduce, o chiede una scelta lunga) esce dal gruppo e le altre
   proseguono.
@@ -210,6 +211,11 @@ ognuna è in «Gruppi di lavoro», che prevale sulla fase indicata qui.
   - ICH-830 (label Improvement): la spec di contratto sul testo. Sette mutanti su 73 rompono
     List, Table, Tree o Form e oggi passano la suite.
   - ICH-831 (label Documentation): gli esempi non di slot nei commenti usano nomi senza prefisso.
+- ICH-834 (dal gruppo 7, medium): `Text.width` dà al testo arabo e khmer meno colonne di quelle
+  disegnate. Viewport, Toast, Badge e HelpOverlay perdono dei glifi, Tabs e Breadcrumbs sbagliano
+  il click. La somma dei grafemi di Ruby basta per l'arabo, non per il khmer.
+- ICH-835 (dal gruppo 7, low, label Performance): con `wrap: true` il Viewport ricalcola gli a capo
+  due volte a ogni draw quando le righe superano il pane solo dopo l'a capo.
 
 ## Classi con un punto comune
 

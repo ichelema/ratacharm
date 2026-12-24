@@ -128,6 +128,9 @@ ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widge
 - ratatui non disegna i caratteri di controllo (`char::is_control`, lo stesso insieme di
   `[[:cntrl:]]` in Ruby), ma `RatatuiRuby::Text.width` conta una colonna per ognuno: toglili prima
   di misurare (ICH-401).
+- `RatatuiRuby::Text.width` di una stringa intera può dare meno colonne di quelle disegnate: «لا» e
+  «ក្ក» misurano 1 e ratatui ne disegna 2. La somma sui grafemi di Ruby è giusta per l'arabo, non per
+  il khmer, che Ruby tiene in un grafema solo e ratatui divide in due celle (ICH-834, 2026-12-24).
 - `Widgets::Paragraph` ignora la parte orizzontale di `scroll:` per una Line con allineamento
   diverso da Left, e la passa come u16. Il Viewport taglia quindi le righe in Ruby e non usa
   `scroll:` (ICH-208).
