@@ -61,8 +61,8 @@ module Ratacharm
     # ratatui asserts 0 <= ratio <= 1 for these and panics the same way, so a
     # stray ratio (rounding, a task overshooting its total, 0/0) is clamped.
     GAUGES = [RatatuiRuby::Widgets::Gauge, RatatuiRuby::Widgets::LineGauge].freeze
-    # ratatui draws these children itself, so a gauge among them never reaches
-    # render_widget: they are clamped on the way in.
+    # ratatui draws these children itself, so a gauge, canvas or chart among them
+    # never reaches render_widget: they are made safe on the way in.
     CONTAINERS = {
       RatatuiRuby::Widgets::Block => :children,
       RatatuiRuby::Layout::Layout => :children,
@@ -105,13 +105,24 @@ module Ratacharm
     end
 
     def safe(widget)
-      return clamp_ratio(widget) if GAUGES.any? { |gauge| widget.is_a?(gauge) }
+      case widget
+      when *GAUGES then return clamp_ratio(widget)
+      when RatatuiRuby::Widgets::Canvas then return plottable(widget, :shapes, widget.x_bounds + widget.y_bounds)
+      when RatatuiRuby::Widgets::Chart then return plottable(widget, :datasets, widget.x_axis.bounds + widget.y_axis.bounds)
+      end
 
       field = CONTAINERS.find { |container, _| widget.is_a?(container) }&.last
       return widget unless field
 
       children = widget.public_send(field)
       widget.with(field => children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children))
+    end
+
+    # On bounds of 1e300 or more ratatui's canvas math can overflow, and a line
+    # never ends (100% CPU, signals ignored): nothing is plotted there, nor on NaN
+    # and infinite bounds, where the abs test is false too.
+    def plottable(widget, field, bounds)
+      (bounds.all? { |bound| bound.abs < 1e300 }) ? widget : widget.with(field => [])
     end
 
     def clamp_ratio(widget)
