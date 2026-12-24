@@ -76,3 +76,7 @@ nel progetto Linear Ratacharm.
     PR #56. Causa probabile: crossterm ha il SIGWINCH in coda e lo restituisce insieme al tasto,
     che resta non letto fino al byte seguente, come nel limite di ICH-589 del README. Non
     controllato con una spec; il README non nomina questo caso.
+18. **Click in Chart con x a poche centinaia di ns** (low). Con timestamp in ns oltre 2**53 e punti
+    a circa 100 ns, un click sul secondo punto può scegliere il primo: `Chart#nearest` usa la
+    differenza tra Integer, ratatui quella tra Float (118 contro 256 con `t + 1873` e `t + 1991`).
+    C'era già prima del gruppo 8 (2026-12-24).

@@ -15,13 +15,20 @@ Una view che disegna sul frame del Renderer passa sempre da `ClippedFrame`. Chi 
 `RatatuiRuby.draw` da solo non ha queste protezioni.
 
 Blocco (peggio di un panic: 100% CPU, nessun segnale arriva a Ruby, serve SIGKILL):
-`Widgets::Chart` con un campione finito oltre ~1e303 (dipende dal pane), perché
-`Painter#get_point` va in overflow a Infinity. `Components::Chart` scarta i campioni con
-`abs >= 1e300` (CD-04). Lo stesso blocco viene da `Widgets::Canvas` con un limite finito
-enorme (`[0, 5e306]`, `[-1e307, 1e307]`): `Painter#get_point` dà `usize::MAX` e il ciclo
-della Line non finisce. NaN e Infinity nei limiti non bloccano. `Components::Canvas` non
-passa forme a ratatui quando un limite non ha `abs < 1e300`, disegna solo lo sfondo e
-ignora il mouse (ICH-335, ICH-585). I limiti passano da `Float()` come nel widget.
+`Widgets::Canvas` e `Widgets::Chart` con un limite finito enorme (`[0, 5e306]` in un Canvas,
+`[0, 5e307]` in un Chart; la soglia dipende dal pane): `Painter#get_point` dà `usize::MAX` e il
+ciclo della Line non finisce. Contano solo i limiti: con limiti normali una forma o un campione
+enorme, infinito o NaN non blocca, ma si può disegnare nel posto sbagliato. NaN e Infinity nei
+limiti non bloccano. Con un limite che non ha `abs < 1e300` (falso anche per NaN e infiniti):
+
+- `ClippedFrame#safe` toglie le forme al Canvas grezzo e i dataset al Chart grezzo, anche dentro
+  Block, Layout, Overlay e Center (ICH-584);
+- `Components::Canvas` disegna solo lo sfondo e ignora il mouse (ICH-335, ICH-585);
+- `Components::Chart` usa su quel lato il limite dei dati (ICH-201), e scarta i campioni fuori
+  soglia (CD-04). Se il lato rimasto supera i dati (`[5, Infinity]` con dati da 1 a 3) il grafico
+  resta vuoto, senza errori.
+
+Il confronto va fatto sul Float: `10**300 < 1e300` è vero, `(10**300).to_f < 1e300` no.
 
 ## Errori Ruby e limiti
 
