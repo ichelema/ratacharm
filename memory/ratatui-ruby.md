@@ -26,9 +26,10 @@ disegnare nel posto sbagliato. NaN e Infinity nei limiti non bloccano. Con un li
 - `ClippedFrame#safe` toglie le forme al Canvas grezzo e i dataset al Chart grezzo, anche dentro
   Block, Layout, Overlay e Center (ICH-584); fa lo stesso con i limiti in ordine inverso;
 - `Components::Canvas` disegna solo lo sfondo e ignora il mouse (ICH-335, ICH-585);
-- `Components::Chart` usa su quel lato il limite dei dati (ICH-201), e scarta i campioni fuori
-  soglia (CD-04). Se nessun dato supera il limite rimasto (`[5, Infinity]` con dati da 1 a 3),
-  allarga quel limite come un valore solo: asse da 5 a 6.
+- `Components::Chart` usa su quel lato il limite predefinito (ICH-201), e scarta i campioni fuori
+  soglia (CD-04). Se il limite predefinito non supera quello rimasto (`[5, Infinity]` con dati da
+  1 a 3), allarga quello rimasto come un valore solo: asse da 5 a 6. Il predefinito di una serie
+  costante è già allargato: `[5, 5]` con `[5.5, Infinity]` dà un asse da 5.5 a 6.
 
 Il confronto va fatto sul Float: `10**300 < 1e300` è vero, `(10**300).to_f < 1e300` no.
 
