@@ -27,8 +27,8 @@ disegnare nel posto sbagliato. NaN e Infinity nei limiti non bloccano. Con un li
   Block, Layout, Overlay e Center (ICH-584); fa lo stesso con i limiti in ordine inverso;
 - `Components::Canvas` disegna solo lo sfondo e ignora il mouse (ICH-335, ICH-585);
 - `Components::Chart` usa su quel lato il limite dei dati (ICH-201), e scarta i campioni fuori
-  soglia (CD-04). Se il lato rimasto supera i dati (`[5, Infinity]` con dati da 1 a 3) il grafico
-  resta vuoto, senza errori.
+  soglia (CD-04). Se nessun dato supera il limite rimasto (`[5, Infinity]` con dati da 1 a 3),
+  allarga quel limite come un valore solo: asse da 5 a 6.
 
 Il confronto va fatto sul Float: `10**300 < 1e300` è vero, `(10**300).to_f < 1e300` no.
 
