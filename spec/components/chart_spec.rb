@@ -271,6 +271,12 @@ RSpec.describe Ratacharm::Components::Chart do
         end
       end
 
+      it "takes the default bound of a constant series, widened already" do
+        constant = ->(bounds) { screen_text(described_class.new(series: [5, 5], y_bounds: bounds), width: 30, height: 8) }
+
+        expect(constant.call([5.5, Float::INFINITY])).to eq(constant.call([5.5, 6]))
+      end
+
       it "highlights the cursor and takes clicks" do
         chart = described_class.new(series: [1, 2, 3], kind: :scatter, marker: :dot, x_bounds: [-1e307, 1e307], y_bounds: [0, 1e307])
 
