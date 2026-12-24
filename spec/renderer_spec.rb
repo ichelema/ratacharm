@@ -188,6 +188,83 @@ RSpec.describe Ratacharm::ClippedFrame do
     expect([output.lines.map(&:rstrip), status.exitstatus]).to eq([["███full ██"] * 4 + ["none ░░░░░", "   nan", "plain"], 0])
   end
 
+  # On bounds of 1e300 or more ratatui's canvas math can overflow, and the draw
+  # never returns: only SIGKILL ends the app. The widget that reaches ratatui is
+  # checked on a fake frame first, so the old behavior fails instead of hanging.
+  describe "a raw Canvas or Chart with bounds ratatui cannot plot" do
+    let(:frame) { double(area: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 10, height: 5)) }
+
+    def canvas(x_bounds, y_bounds)
+      line = widgets::Shape::Line.new(x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, color: :red)
+      widgets::Canvas.new(shapes: [line], x_bounds: x_bounds, y_bounds: y_bounds, background_color: :blue)
+    end
+
+    def chart(x_bounds, y_bounds)
+      axes = [x_bounds, y_bounds].map { |bounds| widgets::Axis.new(bounds: bounds, labels: %w[a b]) }
+      widgets::Chart.new(datasets: [widgets::Dataset.new(name: "d", data: [[0, 0], [1, 1]])], x_axis: axes[0], y_axis: axes[1])
+    end
+
+    def handed(widget)
+      received = nil
+      allow(frame).to receive(:render_widget) { |drawn, _| received = drawn }
+      described_class.new(frame).render_widget(widget, frame.area)
+      received
+    end
+
+    [
+      [[0.0, 5e306], [0.0, 1.0]],
+      [[-5e306, 0.0], [0.0, 1.0]],
+      [[0.0, 1.0], [0.0, 1e300]],
+      [[0.0, 1.0], [-1e300, 0.0]],
+      [[Float::NAN, 1.0], [0.0, 1.0]],
+      [[0.0, 1.0], [0.0, Float::INFINITY]]
+    ].each do |bounds|
+      it "keeps the canvas without its shapes with bounds #{bounds}" do
+        expect(handed(canvas(*bounds))).to eq(canvas(*bounds).with(shapes: []))
+      end
+
+      it "keeps the chart without its datasets with bounds #{bounds}" do
+        expect(handed(chart(*bounds))).to eq(chart(*bounds).with(datasets: []))
+      end
+    end
+
+    it "hands both over unchanged with bounds under 1e300" do
+      bounds = [[-9.9e299, 9.9e299], [-9.9e299, 9.9e299]]
+
+      [canvas(*bounds), chart(*bounds)].each { |widget| expect(handed(widget)).to eq(widget) }
+    end
+
+    it "covers those inside Block, Layout, Overlay and Center" do
+      wrap = lambda do |child|
+        [
+          widgets::Block.new(children: [child]),
+          RatatuiRuby::Layout::Layout.new(constraints: [RatatuiRuby::Layout::Constraint.fill], children: [child]),
+          widgets::Overlay.new(layers: [child]),
+          widgets::Center.new(child: child)
+        ]
+      end
+
+      [[canvas([0.0, 5e306], [0.0, 1.0]), {shapes: []}], [chart([0.0, 1.0], [0.0, 5e307]), {datasets: []}]].each do |widget, emptied|
+        wrap.call(widget).zip(wrap.call(widget.with(**emptied))).each { |container, safe| expect(handed(container)).to eq(safe) }
+      end
+    end
+
+    it "draws the canvas background and the chart axes, and returns" do
+      line = widgets::Shape::Line.new(x1: 0.0, y1: 0.0, x2: 5e306, y2: 1.0, color: :red)
+      huge_canvas = canvas([0.0, 5e306], [0.0, 1.0]).with(shapes: [line])
+      huge_chart = chart([0.0, 1.0], [0.0, 5e307]).with(datasets: [widgets::Dataset.new(name: "d", data: [[0, 0], [1, 5e307]])])
+      expect(handed(huge_canvas).shapes).to eq([])
+      expect(handed(huge_chart).datasets).to eq([])
+
+      headless(10, 5) do
+        Ratacharm::Renderer.new.render(->(clipped) { clipped.render_widget(huge_canvas, clipped.area) })
+        expect(RatatuiRuby.get_cell_at(9, 4)).to have_attributes(symbol: " ", bg: :blue)
+      end
+      expect(draw_text(width: 10, height: 5) { |clipped, area| clipped.render_widget(huge_chart, area) })
+        .to eq("b│        \n │        \na│        \n └────────\n a       b\n")
+    end
+  end
+
   it "hands ratatui containers without gauges unchanged" do
     raw = double(area: RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 4, height: 1), render_widget: nil)
     block = widgets::Block.new(children: [widgets::Paragraph.new(text: "a"), RatatuiRuby::Layout::Layout.new(children: [widgets::Center.new(child: widgets::Clear.new)])])
