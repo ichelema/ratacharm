@@ -67,7 +67,7 @@ module Ratacharm
       # The cursor starts on the first point when points arrive. NaN, infinite
       # and huge (1e300 or more) samples are left out: ratatui cannot place them.
       def datasets=(datasets)
-        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| drawable?(value) } }) }
+        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| ClippedFrame.plottable?(value) } }) }
         @cursor = points.empty? ? nil : (@cursor || 0).clamp(0, points.size - 1)
       end
 
@@ -144,11 +144,6 @@ module Ratacharm
         RatatuiRuby::Widgets::Paragraph.new(text: RatatuiRuby::Text::Span.new(content: text, style: cursor_style), alignment: :right)
       end
 
-      # False for NaN and infinities too. On bounds of 1e300 or more ratatui's
-      # canvas math can overflow and the draw never returns. Read as the Float
-      # ratatui gets: 10**300 is under 1e300 as an Integer only.
-      def drawable?(value) = value.abs.to_f < 1e300
-
       # Two decimals from 1 on (3 → "3", 2.0 → "2", 1.234 → "1.23"), four
       # significant digits under it (0.00123 → "0.00123"); + 0.0 turns -0.0 into 0.0.
       def format_number(value)
@@ -189,9 +184,9 @@ module Ratacharm
       # the class comment).
       def range(bounds, axis)
         return data_range(axis) unless bounds
-        return bounds if bounds.all? { |bound| drawable?(bound) }
+        return bounds if bounds.all? { |bound| ClippedFrame.plottable?(bound) }
 
-        bounds.zip(data_range(axis)).map { |bound, own| drawable?(bound) ? bound : own }
+        bounds.zip(data_range(axis)).map { |bound, own| ClippedFrame.plottable?(bound) ? bound : own }
       end
 
       # Compared as the Floats ratatui gets: from 2**53 on two Integers can be
