@@ -263,6 +263,14 @@ RSpec.describe Ratacharm::Components::Chart do
         end
       end
 
+      # The axis came out in reverse order, or empty with a point on its only value.
+      {[5, Float::INFINITY] => [5, 6], [3, 1e307] => [3, 4], [Float::NAN, 0] => [-1, 0], [-1e307, 1] => [0, 1],
+       [1e17, Float::INFINITY] => [1e17, 1.01e17], [Float::NAN, -1e17] => [-1.01e17, -1e17]}.each do |given, axis|
+        it "keeps the other bound and an axis in order for #{given}, with no data past it" do
+          expect([drawn(x_bounds: given), drawn(y_bounds: given)]).to eq([drawn(x_bounds: axis), drawn(y_bounds: axis)])
+        end
+      end
+
       it "highlights the cursor and takes clicks" do
         chart = described_class.new(series: [1, 2, 3], kind: :scatter, marker: :dot, x_bounds: [-1e307, 1e307], y_bounds: [0, 1e307])
 

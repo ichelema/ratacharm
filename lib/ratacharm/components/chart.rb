@@ -11,10 +11,11 @@ module Ratacharm
     # cursor on a point that exists.
     #
     # Bounds default to the data's range (bars include 0, a single value is
-    # widened by 1 on each side, by about 1% from 2**53 on, no data gives 0..1) and
-    # labels to the two bounds, so the axes always show; `x_labels: []` hides
-    # the x axis. A given bound that is NaN, infinite or 1e300 or more in size
-    # gives way to the data's on that side.
+    # widened by 1 on each side, by about 1% from 2**53 on, no data gives 0..1)
+    # and labels to the two bounds, so the axes always show; `x_labels: []`
+    # hides the x axis. A given bound that is NaN, infinite or 1e300 or more in
+    # size gives way to the data's on that side, or to the other one widened
+    # like a single value when no data is past it.
     #
     # handle_key: left/right or h/l move the cursor, home/end jump to the
     # first/last point → Result.changed([x, y]), which needs no handler
@@ -186,7 +187,11 @@ module Ratacharm
         return data_range(axis) unless bounds
         return bounds if bounds.all? { |bound| ClippedFrame.plottable?(bound) }
 
-        bounds.zip(data_range(axis)).map { |bound, own| ClippedFrame.plottable?(bound) ? bound : own }
+        low, high = bounds.zip(data_range(axis)).map { |bound, own| ClippedFrame.plottable?(bound) ? bound : own }
+        return [low, high] if low.to_f < high.to_f
+
+        # No data past the good bound: the axis starts, or ends, there.
+        ClippedFrame.plottable?(bounds[0]) ? [low, widen(low, low)[1]] : [widen(high, high)[0], high]
       end
 
       # Compared as the Floats ratatui gets: from 2**53 on two Integers can be
