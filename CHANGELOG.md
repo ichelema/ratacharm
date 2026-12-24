@@ -45,3 +45,8 @@ All notable changes to ratacharm are listed here. The format follows
 - A Tree thousands of levels deep (10,000 and more) draws and moves instead of raising `SystemStackError` (ICH-207).
 - Two sibling nodes of a Tree with the same label and no `:id` open and close on their own. After a `nodes=` that adds, removes or reorders such siblings the open state stays with the position: give them an `:id` to keep it with the node (ICH-207).
 - The folders open below a Tree node with an `:id` stay open when that node changes its label (ICH-207).
+- A Chart with a single value or a constant series from 2**53 on (a timestamp in nanoseconds, 1e17) draws its points and its cursor, between two different labels, instead of an empty plot: there the axis is widened by about 1% of the value on each side, not by 1, so that the labels stay short (ICH-405).
+- A Chart shows values under 1 with four significant digits, on the axes and in the readout: 0.0012 no longer reads as "0", nor -0.004 as "-0". 0.125 reads "0.125", it was "0.13" (ICH-406).
+- A Chart with an `x_bounds:` or `y_bounds:` value that is NaN, infinite or 1e300 or more in size takes the default bound on that side instead of showing the error screen. When that is not past the other bound, as in `[5, Float::INFINITY]` over values from 1 to 3, the axis goes from 5 to 6 (ICH-201).
+- The bars of a Chart whose `y_bounds:` start past 2**53 are no longer joined by a line along the axis (ICH-201).
+- A ratatui `Widgets::Canvas` or `Widgets::Chart` that a view draws with a bound of 1e300 or more in size no longer hangs the app until SIGKILL: the canvas shows its background only, the chart its axes only. So do NaN and infinite bounds, and bounds in reverse order, which hung on a NaN coordinate (ICH-584).

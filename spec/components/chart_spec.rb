@@ -94,6 +94,11 @@ RSpec.describe Ratacharm::Components::Chart do
       expect([chart.datasets, far.datasets]).to eq([[{data: [[0, 1], [2, 3]]}], [{data: [[0, 2]]}]])
       expect(rows(screen_text(chart, width: 30, height: 8)).first).to eq("                          0, 1")
     end
+
+    # 10**300 is under 1e300 as an Integer, not as the Float ratatui gets.
+    it "reads the samples as Floats at the threshold" do
+      expect(described_class.new(series: [9.9e299, 1e300, 10**300, -1e300, 2]).datasets).to eq([{data: [[0, 9.9e299], [4, 2]]}])
+    end
   end
 
   describe "keys" do
@@ -154,6 +159,18 @@ RSpec.describe Ratacharm::Components::Chart do
       ])
     end
 
+    # The base under the axis was the axis itself as a Float: a line joined the bars.
+    it "stands bars alone on an axis that starts past 2**53" do
+      chart = described_class.new(series: [3e17, 2e17, 4e17], kind: :bar, marker: :block, y_bounds: [1e17, 4e17])
+
+      expect(rows(screen_text(chart, width: 30, height: 7)).slice(1..4)).to eq([
+        "4.0e+17│                     █",
+        "       │█                    █",
+        "       │█          █         █",
+        "1.0e+17│█          █         █"
+      ])
+    end
+
     it "stands bars on 0 beside a line too, whichever dataset comes first, and leaves the x axis alone" do
       bars = {data: [[2, 3], [3, 4]], kind: :bar}
       line = {data: [[2, 4], [3, 3]]}
@@ -184,6 +201,94 @@ RSpec.describe Ratacharm::Components::Chart do
         .to eq(["            ", "1│          ", "0│          ", " └──────────", " 0         1"])
     end
 
+    # From 2**53 on, value - 1 and value + 1 can be the same Float: with equal
+    # bounds ratatui drew nothing and the cursor stayed out.
+    [1_730_000_000_000_000_000, 2**53, -(2**53), 1e17, -1e17].each do |value|
+      it "draws a lone point at x = #{value} in the middle, under the cursor" do
+        chart = described_class.new(datasets: [{data: [[value, 5]]}], kind: :scatter, marker: :dot, x_labels: [])
+
+        expect(rows(screen_text(chart, width: 13, height: 4)).drop(1)).to eq(["6│           ", " │     •     ", "4│           "])
+        cells(chart, width: 13, height: 4) { |cell| expect(cell.call(7, 2)).to have_attributes(symbol: "•", modifiers: include(:reversed)) }
+      end
+    end
+
+    it "draws a constant series past 2**53 between two different labels" do
+      drawn = [1e17, -1e17].map { |value| rows(screen_text(described_class.new(series: [value, value]), width: 30, height: 6)) }
+
+      expect(drawn.map { |lines| lines[1..3] }).to eq([
+        ["1.01e+17│                     ", "        │⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤", "9.9e+16 │                     "],
+        ["-9.9e+16 │                    ", "         │⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤", "-1.01e+17│                    "]
+      ])
+    end
+
+    # With all the digits of the value the labels were cut, and read as other numbers.
+    it "keeps the labels around a long value past 2**53 short" do
+      nanoseconds = [1_734_567_890_123_456_789, -1_734_567_890_123_456_789].map do |x|
+        rows(screen_text(described_class.new(datasets: [{data: [[x, 5]]}]), width: 30, height: 5)).last.split
+      end
+      constant = rows(screen_text(described_class.new(series: [123_456_789_012_345_678] * 2), width: 30, height: 6))
+
+      expect(nanoseconds).to eq([%w[1.717e+18 1.752e+18], %w[-1.752e+18 -1.717e+18]])
+      expect(constant.values_at(1, 3).map { |row| row[/\A[^│ ]+/] }).to eq(%w[1.247e+17 1.222e+17])
+    end
+
+    it "widens two Integers that are the same Float like a single value" do
+      chart = described_class.new(datasets: [{data: [[2**53, 1], [2**53 + 1, 2]]}], kind: :scatter, marker: :dot, x_labels: [])
+
+      expect(rows(screen_text(chart, width: 13, height: 4)).drop(1)).to eq(["2│     •     ", " │           ", "1│     •     "])
+    end
+
+    it "widens by 1 on each side up to 2**53" do
+      last_rows = [1_730_000_000, 2**53 - 1].map do |x|
+        rows(screen_text(described_class.new(datasets: [{data: [[x, 5]]}]), width: 60, height: 5)).last.split
+      end
+
+      expect(last_rows).to eq([%w[1729999999 1730000001], %w[9007199254740990 9007199254740992]])
+    end
+
+    # The cursor cell came out as Infinity or NaN: FloatDomainError, or
+    # ArgumentError on a NaN bound.
+    describe "with a bound that is NaN, infinite or 1e300 or more in size" do
+      def drawn(**bounds) = screen_text(described_class.new(series: [1, 2, 3], **bounds), width: 30, height: 8)
+
+      [[0, 1e307], [0, 1e300], [0, 10**300], [0, Float::INFINITY], [0, Float::NAN]].each do |bounds|
+        it "ends the y axis at the data and keeps its start for y_bounds #{bounds.map(&:to_f)}" do
+          expect(drawn(y_bounds: bounds)).to eq(drawn(y_bounds: [0, 3]))
+        end
+      end
+
+      [[-1e307, 1e307], [-1.7e308, 1.7e308], [Float::NAN, -Float::INFINITY]].each do |bounds|
+        it "spans the data for x_bounds #{bounds}" do
+          expect(drawn(x_bounds: bounds)).to eq(drawn)
+        end
+      end
+
+      # The axis came out in reverse order, or empty with a point on its only value.
+      {[5, Float::INFINITY] => [5, 6], [3, 1e307] => [3, 4], [Float::NAN, 0] => [-1, 0], [-1e307, 1] => [0, 1],
+       [1e17, Float::INFINITY] => [1e17, 1.01e17], [Float::NAN, -1e17] => [-1.01e17, -1e17]}.each do |given, axis|
+        it "keeps the other bound and an axis in order for #{given}, with no data past it" do
+          expect([drawn(x_bounds: given), drawn(y_bounds: given)]).to eq([drawn(x_bounds: axis), drawn(y_bounds: axis)])
+        end
+      end
+
+      it "takes the default bound of a constant series, widened already" do
+        constant = ->(bounds) { screen_text(described_class.new(series: [5, 5], y_bounds: bounds), width: 30, height: 8) }
+
+        expect(constant.call([5.5, Float::INFINITY])).to eq(constant.call([5.5, 6]))
+      end
+
+      it "highlights the cursor and takes clicks" do
+        chart = described_class.new(series: [1, 2, 3], kind: :scatter, marker: :dot, x_bounds: [-1e307, 1e307], y_bounds: [0, 1e307])
+
+        cells(chart, width: 12, height: 6) { |cell| expect(cell.call(2, 2)).to have_attributes(symbol: "•", modifiers: include(:reversed)) }
+        expect(chart.handle_mouse(pane_click(11, 1))).to eq(result.selected([2, 3]))
+      end
+
+      it "keeps bounds under 1e300" do
+        expect(drawn(y_bounds: [-9.9e299, 9.9e299]).lines.values_at(1, 5).map { |row| row[/\A[^│ ]+/] }).to eq(["9.9e+299", "-9.9e+299"])
+      end
+    end
+
     it "takes bounds, labels and titles, formatting numbers compactly" do
       chart = described_class.new(series: [1, 2], x_bounds: [0, 4], y_bounds: [0, 10], x_labels: %w[a b c],
         y_labels: %w[lo hi], x_title: "t", y_title: "v")
@@ -206,6 +311,31 @@ RSpec.describe Ratacharm::Components::Chart do
 
       expect(drawn.first).to eq("        0, 2")
       expect(drawn.values_at(1, 3).map { |row| row[0, 2] }).to eq(["3│", "2│"])
+    end
+
+    # Rounded to two decimals they read "0", or "-0".
+    it "shows values under 1 with four significant digits, on the axis and in the readout" do
+      chart = described_class.new(series: [0.0012, 0.0034, 0.0021])
+      chart.handle_key(key(:right))
+      drawn = rows(screen_text(chart, width: 30, height: 6))
+
+      expect(drawn.first).to end_with(" 1, 0.0034")
+      expect(drawn.values_at(1, 3).map { |row| row[/\A[^│]+/] }).to eq(["0.0034", "0.0012"])
+    end
+
+    it "never shows a negative zero" do
+      drawn = [[-0.004, 0.003], [-0.0, 1]].map { |series| rows(screen_text(described_class.new(series: series), width: 30, height: 6)) }
+
+      expect(drawn.map(&:first)).to match([end_with(" 0, -0.004"), end_with(" 0, 0")])
+      expect(drawn.map { |lines| lines.values_at(1, 3).map { |row| row[/\A[^│ ]+/] } }).to eq([["0.003", "-0.004"], ["1", "0"]])
+    end
+
+    it "keeps two decimals from 1 on" do
+      readouts = [0.9995, 0.12346, 1.23456, -1.23456, -0.9995, 0.00001234].map do |value|
+        rows(screen_text(described_class.new(series: [value]), width: 30, height: 6)).first[/0, (.*)/, 1]
+      end
+
+      expect(readouts).to eq(%w[0.9995 0.1235 1.23 -1.23 -0.9995 1.234e-05])
     end
 
     # The cursor cell divided by the width of the range: FloatDomainError.

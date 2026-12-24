@@ -61,14 +61,20 @@ module Ratacharm
     # ratatui asserts 0 <= ratio <= 1 for these and panics the same way, so a
     # stray ratio (rounding, a task overshooting its total, 0/0) is clamped.
     GAUGES = [RatatuiRuby::Widgets::Gauge, RatatuiRuby::Widgets::LineGauge].freeze
-    # ratatui draws these children itself, so a gauge among them never reaches
-    # render_widget: they are clamped on the way in.
+    # ratatui draws these children itself, so a gauge, canvas or chart among them
+    # never reaches render_widget: they are made safe on the way in.
     CONTAINERS = {
       RatatuiRuby::Widgets::Block => :children,
       RatatuiRuby::Layout::Layout => :children,
       RatatuiRuby::Widgets::Overlay => :layers,
       RatatuiRuby::Widgets::Center => :child
     }.freeze
+
+    # Whether ratatui can plot on a bound: from 1e300 on in size its canvas math
+    # can overflow, and a line never ends (100% CPU, signals ignored). False for
+    # NaN and infinities too. Read as the Float ratatui gets: 10**300 is under
+    # 1e300 as an Integer only.
+    def self.plottable?(bound) = bound.abs.to_f < 1e300
 
     def initialize(frame)
       @frame = frame
@@ -105,13 +111,25 @@ module Ratacharm
     end
 
     def safe(widget)
-      return clamp_ratio(widget) if GAUGES.any? { |gauge| widget.is_a?(gauge) }
+      case widget
+      when *GAUGES then return clamp_ratio(widget)
+      when RatatuiRuby::Widgets::Canvas then return safe_plot(widget, :shapes, widget.x_bounds, widget.y_bounds)
+      when RatatuiRuby::Widgets::Chart then return safe_plot(widget, :datasets, widget.x_axis.bounds, widget.y_axis.bounds)
+      end
 
       field = CONTAINERS.find { |container, _| widget.is_a?(container) }&.last
       return widget unless field
 
       children = widget.public_send(field)
       widget.with(field => children.is_a?(Array) ? children.map { |child| safe(child) } : safe(children))
+    end
+
+    # On bounds in reverse order ratatui draws no line either, but its clipping
+    # loop never ends on a NaN coordinate.
+    def safe_plot(widget, field, *bounds)
+      return widget if bounds.all? { |low, high| ClippedFrame.plottable?(low) && ClippedFrame.plottable?(high) && low <= high }
+
+      widget.with(field => [])
     end
 
     def clamp_ratio(widget)

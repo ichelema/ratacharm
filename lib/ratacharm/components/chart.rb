@@ -11,8 +11,11 @@ module Ratacharm
     # cursor on a point that exists.
     #
     # Bounds default to the data's range (bars include 0, a single value is
-    # widened by 1 on each side, no data gives 0..1) and labels to the two
-    # bounds, so the axes always show; `x_labels: []` hides the x axis.
+    # widened by 1 on each side, by about 1% from 2**53 on, no data gives 0..1)
+    # and labels to the two bounds, so the axes always show; `x_labels: []`
+    # hides the x axis. A given bound that is NaN, infinite or 1e300 or more in
+    # size gives way to the default one on that side, or, when that is not past
+    # the other bound, to the other bound widened like a single value.
     #
     # handle_key: left/right or h/l move the cursor, home/end jump to the
     # first/last point → Result.changed([x, y]), which needs no handler
@@ -63,11 +66,9 @@ module Ratacharm
       end
 
       # The cursor starts on the first point when points arrive. NaN, infinite
-      # and huge (1e300 or more) samples are left out (the abs test is false
-      # for all three): ratatui cannot place them, and on huge ones its canvas
-      # math overflows and the draw never returns.
+      # and huge (1e300 or more) samples are left out: ratatui cannot place them.
       def datasets=(datasets)
-        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| value.abs < 1e300 } }) }
+        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| ClippedFrame.plottable?(value) } }) }
         @cursor = points.empty? ? nil : (@cursor || 0).clamp(0, points.size - 1)
       end
 
@@ -144,15 +145,18 @@ module Ratacharm
         RatatuiRuby::Widgets::Paragraph.new(text: RatatuiRuby::Text::Span.new(content: text, style: cursor_style), alignment: :right)
       end
 
-      # 3 → "3", 2.0 → "2", 0.125 → "0.13".
-      def format_number(value) = value.round(2).to_s.delete_suffix(".0")
+      # Two decimals from 1 on (3 → "3", 2.0 → "2", 1.234 → "1.23"), four
+      # significant digits under it (0.00123 → "0.00123"); + 0.0 turns -0.0 into 0.0.
+      def format_number(value)
+        (value.abs < 1) ? format("%.4g", value + 0.0) : value.round(2).to_s.delete_suffix(".0")
+      end
 
       # ponytail: RatatuiRuby 1.5 maps only :scatter and :line onto ratatui's
       # graph types, so :bar is a line zigzagging through its base: under the
       # plot (clipped away) when the y range starts at 0 or above, else y = 0,
       # which then shows as a zero line; pass graph_type :bar once it maps.
       def widget_datasets(y_range)
-        base = (y_range[0] >= 0) ? y_range[0] - 1 : 0
+        base = (y_range[0] >= 0) ? -1 : 0
         datasets.map do |set|
           data = (kind(set) == :bar) ? set[:data].flat_map { |x, y| [[x, base], [x, y], [x, base]] } : set[:data]
           RatatuiRuby::Widgets::Dataset.new(
@@ -177,16 +181,37 @@ module Ratacharm
         frame.render_widget(RatatuiRuby::Widgets::Block.new(borders: [], style: cursor_style), cell)
       end
 
-      # Explicit bounds, else the data's range (see the class comment).
+      # Explicit bounds where ratatui can draw them, else the data's range (see
+      # the class comment).
       def range(bounds, axis)
-        return bounds if bounds
+        return data_range(axis) unless bounds
+        return bounds if bounds.all? { |bound| ClippedFrame.plottable?(bound) }
 
+        low, high = bounds.zip(data_range(axis)).map { |bound, own| ClippedFrame.plottable?(bound) ? bound : own }
+        return [low, high] if low.to_f < high.to_f
+
+        # The default bound is not past the good one: the axis starts, or ends, there.
+        ClippedFrame.plottable?(bounds[0]) ? [low, widen(low, low)[1]] : [widen(high, high)[0], high]
+      end
+
+      # Compared as the Floats ratatui gets: from 2**53 on two Integers can be
+      # the same one, and a margin of 1 can vanish.
+      def data_range(axis)
         values = datasets.flat_map { |set| set[:data].map { |point| point[axis] } }
         values << 0 if axis == 1 && datasets.any? { |set| kind(set) == :bar }
         low, high = values.minmax
         return [0, 1] unless low
 
-        (low == high) ? [low - 1, high + 1] : [low, high]
+        (low.to_f < high.to_f) ? [low, high] : widen(low, high)
+      end
+
+      # By 1 on each side, or from 2**53 on by 1%, cut to four digits: with all
+      # those of the value ratatui would cut the labels.
+      def widen(low, high)
+        return [low - 1, high + 1] if low.abs < 2**53
+
+        margin = low.abs * 0.01
+        [low - margin, high + margin].map { |bound| format("%.4g", bound).to_f }
       end
 
       # ratatui's Chart#layout: the x labels and the x axis take a row each off

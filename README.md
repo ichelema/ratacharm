@@ -152,6 +152,10 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
 - Ratacharm components and views passed to `render_widget` draw themselves.
 - Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped, also inside the
   children of Block, Layout, Overlay and Center: ratatui panics on them.
+- A `Widgets::Canvas` or `Widgets::Chart`, also inside those four, draws only
+  its background or its axes when a bound is NaN, infinite or 1e300 or more in
+  size, or when two bounds are in reverse order: on such bounds ratatui can loop
+  forever.
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text read as bytes still
@@ -643,6 +647,10 @@ Charming already has the fix:
   `Charming::UI::Background.assume = :light` for light terminals.
 - `Components::Modal` scrolls a message at most 65,535 rows down (ratatui's
   scroll is a u16): the rows past 65,535 plus the box's height stay out of reach.
+- In a narrow pane ratatui cuts the axis labels of a `Chart`, which can then read
+  as other numbers: the y labels get at most a third of the width, so at 24
+  columns `1.752e+18` shows as `1.752e+1`. Pass shorter `x_labels:` and
+  `y_labels:`, or a wider pane.
 - On Windows, bundler cannot run `exe/` files directly: use
   `bundle exec ruby exe/NAME`.
 - On Windows, crossterm reports AltGr as ctrl+alt, so ctrl+alt with a visible
