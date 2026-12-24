@@ -152,6 +152,10 @@ The frame is a `Ratacharm::ClippedFrame`, with RatatuiRuby's frame interface:
 - Ratacharm components and views passed to `render_widget` draw themselves.
 - Gauge and LineGauge ratios outside 0..1 (or NaN) are clamped, also inside the
   children of Block, Layout, Overlay and Center: ratatui panics on them.
+- A `Widgets::Canvas` or `Widgets::Chart`, also inside those four, draws only
+  its background or its axes when a bound is NaN, infinite or 1e300 or more in
+  size, or when two bounds are in reverse order: on such bounds ratatui can loop
+  forever.
 
 String bodies (Charming's welcome and error screens, Charming string views)
 still work: their ANSI styling becomes ratatui spans. Text read as bytes still
