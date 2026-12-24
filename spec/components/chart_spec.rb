@@ -221,6 +221,17 @@ RSpec.describe Ratacharm::Components::Chart do
       ])
     end
 
+    # With all the digits of the value the labels were cut, and read as other numbers.
+    it "keeps the labels around a long value past 2**53 short" do
+      nanoseconds = [1_734_567_890_123_456_789, -1_734_567_890_123_456_789].map do |x|
+        rows(screen_text(described_class.new(datasets: [{data: [[x, 5]]}]), width: 30, height: 5)).last.split
+      end
+      constant = rows(screen_text(described_class.new(series: [123_456_789_012_345_678] * 2), width: 30, height: 6))
+
+      expect(nanoseconds).to eq([%w[1.717e+18 1.752e+18], %w[-1.752e+18 -1.717e+18]])
+      expect(constant.values_at(1, 3).map { |row| row[/\A[^│ ]+/] }).to eq(%w[1.247e+17 1.222e+17])
+    end
+
     it "widens two Integers that are the same Float like a single value" do
       chart = described_class.new(datasets: [{data: [[2**53, 1], [2**53 + 1, 2]]}], kind: :scatter, marker: :dot, x_labels: [])
 
