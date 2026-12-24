@@ -11,8 +11,10 @@ module Ratacharm
     # cursor on a point that exists.
     #
     # Bounds default to the data's range (bars include 0, a single value is
-    # widened by 1 on each side, no data gives 0..1) and labels to the two
-    # bounds, so the axes always show; `x_labels: []` hides the x axis.
+    # widened by 1 on each side, by 1% from 2**53 on, no data gives 0..1) and
+    # labels to the two bounds, so the axes always show; `x_labels: []` hides
+    # the x axis. A given bound that is NaN, infinite or 1e300 or more in size
+    # gives way to the data's on that side.
     #
     # handle_key: left/right or h/l move the cursor, home/end jump to the
     # first/last point → Result.changed([x, y]), which needs no handler
@@ -63,11 +65,9 @@ module Ratacharm
       end
 
       # The cursor starts on the first point when points arrive. NaN, infinite
-      # and huge (1e300 or more) samples are left out (the abs test is false
-      # for all three): ratatui cannot place them, and on huge ones its canvas
-      # math overflows and the draw never returns.
+      # and huge (1e300 or more) samples are left out: ratatui cannot place them.
       def datasets=(datasets)
-        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| value.abs < 1e300 } }) }
+        @datasets = datasets.map { |set| set.merge(data: set[:data].select { |point| point.all? { |value| drawable?(value) } }) }
         @cursor = points.empty? ? nil : (@cursor || 0).clamp(0, points.size - 1)
       end
 
@@ -144,15 +144,23 @@ module Ratacharm
         RatatuiRuby::Widgets::Paragraph.new(text: RatatuiRuby::Text::Span.new(content: text, style: cursor_style), alignment: :right)
       end
 
-      # 3 → "3", 2.0 → "2", 0.125 → "0.13".
-      def format_number(value) = value.round(2).to_s.delete_suffix(".0")
+      # False for NaN and infinities too. On bounds of 1e300 or more ratatui's
+      # canvas math can overflow and the draw never returns. Read as the Float
+      # ratatui gets: 10**300 is under 1e300 as an Integer only.
+      def drawable?(value) = value.abs.to_f < 1e300
+
+      # Two decimals from 1 on (3 → "3", 2.0 → "2", 1.234 → "1.23"), four
+      # significant digits under it (0.00123 → "0.00123"); + 0.0 turns -0.0 into 0.0.
+      def format_number(value)
+        (value.abs < 1) ? format("%.4g", value + 0.0) : value.round(2).to_s.delete_suffix(".0")
+      end
 
       # ponytail: RatatuiRuby 1.5 maps only :scatter and :line onto ratatui's
       # graph types, so :bar is a line zigzagging through its base: under the
       # plot (clipped away) when the y range starts at 0 or above, else y = 0,
       # which then shows as a zero line; pass graph_type :bar once it maps.
       def widget_datasets(y_range)
-        base = (y_range[0] >= 0) ? y_range[0] - 1 : 0
+        base = (y_range[0] >= 0) ? -1 : 0
         datasets.map do |set|
           data = (kind(set) == :bar) ? set[:data].flat_map { |x, y| [[x, base], [x, y], [x, base]] } : set[:data]
           RatatuiRuby::Widgets::Dataset.new(
@@ -177,16 +185,26 @@ module Ratacharm
         frame.render_widget(RatatuiRuby::Widgets::Block.new(borders: [], style: cursor_style), cell)
       end
 
-      # Explicit bounds, else the data's range (see the class comment).
+      # Explicit bounds where ratatui can draw them, else the data's range (see
+      # the class comment).
       def range(bounds, axis)
-        return bounds if bounds
+        return data_range(axis) unless bounds
+        return bounds if bounds.all? { |bound| drawable?(bound) }
 
+        bounds.zip(data_range(axis)).map { |bound, own| drawable?(bound) ? bound : own }
+      end
+
+      # Compared as the Floats ratatui gets: from 2**53 on two Integers can be
+      # the same one, and a margin of 1 can vanish.
+      def data_range(axis)
         values = datasets.flat_map { |set| set[:data].map { |point| point[axis] } }
         values << 0 if axis == 1 && datasets.any? { |set| kind(set) == :bar }
         low, high = values.minmax
         return [0, 1] unless low
+        return [low, high] if low.to_f < high.to_f
 
-        (low == high) ? [low - 1, high + 1] : [low, high]
+        margin = (low.abs < 2**53) ? 1 : low.abs * 0.01
+        [low - margin, high + margin]
       end
 
       # ratatui's Chart#layout: the x labels and the x axis take a row each off
