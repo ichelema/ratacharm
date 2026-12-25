@@ -404,6 +404,13 @@ RSpec.describe Ratacharm::Components::Select do
       expect(rows(screen_text(select, width: 12, height: 2))).to eq(["NewYork ▴", "> NewYork"])
     end
 
+    # The arrow was pushed to nil.
+    it "draws a Line label without spans as an empty one" do
+      select = described_class.new(options: ["x"], label: ->(_) { RatatuiRuby::Text::Line.new(spans: nil) })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq([" ▾"])
+    end
+
     # ratatui drew an empty row for it in the list.
     it "draws the to_s of a ListItem's content in the open list, as on the field" do
       select = described_class.new(options: [:red], label: ->(option) { RatatuiRuby::Widgets::ListItem.new(content: option) })

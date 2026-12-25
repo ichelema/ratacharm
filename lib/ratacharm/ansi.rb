@@ -140,14 +140,15 @@ module Ratacharm
     # *text* for a place where ratatui draws one row (a title, a List row, a tab
     # of Tabs): a String, read by utf8, a Line or a Span with its tabs expanded.
     # A "\n" starts no new row there, so the column goes on after it, as it does
-    # from a span of a Line to the next. Anything else comes back as is.
+    # from a span of a Line to the next. Anything else comes back as is. A
+    # Line without spans (nil) gets an empty list of them.
     def expand_row(text)
       case text
       when String
         text = utf8(text)
         text.include?("\t") ? expand_tabs(text, 0).first : text
       when RatatuiRuby::Text::Span then expand_spans([text]).first
-      when RatatuiRuby::Text::Line then text.spans ? text.with(spans: expand_spans(text.spans)) : text
+      when RatatuiRuby::Text::Line then text.with(spans: expand_spans(text.spans || []))
       else text
       end
     end

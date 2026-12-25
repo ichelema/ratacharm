@@ -123,15 +123,20 @@ RSpec.describe Ratacharm::Ansi do
       )
     end
 
-    # ratatui takes Strings among the spans, a nil for none, and any content by its to_s.
+    # ratatui takes Strings among the spans and any content by its to_s.
     it "takes every Line and Span ratatui draws" do
       utf16 = text::Span.new(content: "a\tb".encode("UTF-16LE"))
 
       expect(described_class.expand_row(text::Line.new(spans: ["ab\t", text::Span.new(content: "c")]))).to eq(text::Line.new(spans: ["ab      ", text::Span.new(content: "c")]))
       expect(described_class.expand_row(utf16).content).to eq("a       b")
-      [text::Line.new(spans: nil), text::Line.new, text::Span.new(content: nil), text::Span.new(content: 42)].each do |styled|
+      [text::Line.new, text::Span.new(content: nil), text::Span.new(content: 42)].each do |styled|
         expect(described_class.expand_row(styled)).to eq(styled)
       end
+    end
+
+    # ratatui draws both as an empty Line, but a caller reads the spans.
+    it "gives a Line without spans an empty list of them" do
+      expect(described_class.expand_row(text::Line.new(spans: nil, alignment: :right))).to eq(text::Line.new(spans: [], alignment: :right))
     end
 
     it "leaves a Line without tabs and any other object as they are" do

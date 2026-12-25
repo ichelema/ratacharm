@@ -217,6 +217,17 @@ RSpec.describe Ratacharm::Components::Tabs do
     expect(bar.selected_title).to eq("next")
   end
 
+  # ratatui draws it as an empty title; the click raised NoMethodError, and so did the scroll of a narrow pane.
+  it "takes a Line title without spans as an empty one" do
+    bar = described_class.new(titles: [RatatuiRuby::Text::Line.new(spans: nil), "next"], selected_index: 1)
+
+    # drawn: "  "(0..1) |(2) " next "(3..8)
+    expect(screen_text(bar, width: 9, height: 1)).to eq("  | next \n")
+    expect(bar.handle_mouse(click_at(2))).to be_nil
+    expect(bar.handle_mouse(click_at(1))).to eq(result.handled)
+    expect(bar.selected_index).to eq(0)
+  end
+
   it "draws a title read in a C locale as UTF-8, and hit-tests it as drawn" do
     read = described_class.new(titles: [String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII), "next"]) # File.read in a C locale
 
