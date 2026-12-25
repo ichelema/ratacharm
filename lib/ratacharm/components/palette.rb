@@ -147,7 +147,7 @@ module Ratacharm
           @state.select(@highlight)
           frame.render_stateful_widget(
             RatatuiRuby::Widgets::List.new(
-              items: rows.map { |command| Ansi.utf8(command[:label].to_s) },
+              items: rows.map { |command| Ansi.expand_row(command[:label].to_s) },
               highlight_symbol: "▸ ", highlight_style: theme_style(:selected)
             ),
             list, @state

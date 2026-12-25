@@ -9,7 +9,8 @@ module Ratacharm
     # callables returning one, re-read on every draw. Charming's StatusBar lays
     # out the row, so segments sit where Charming puts them: where they collide
     # the right one wins over the center, the center over the left, and a wide
-    # character cut at the boundary becomes a space.
+    # character cut at the boundary becomes a space. A tab goes to the next
+    # 8-column stop, counted from the start of its segment.
     #
     # `hints:` fills the center when no center is given: [key, description]
     # pairs drawn as "key description" (a callable may return nil for none).
@@ -40,7 +41,7 @@ module Ratacharm
         # segment drawn over it; an empty Style leaves the bar style to ratatui.
         segments = Charming::Components::StatusBar.new(
           width: row.width, left: segment(@left), center: segment(@center), right: segment(@right),
-          hints: (resolve(@hints) || nil)&.map { |key, description| [Ansi.utf8(key.to_s), Ansi.utf8(description.to_s)] }, # false: no hints, like nil
+          hints: (resolve(@hints) || nil)&.map { |key, description| [expanded(key), expanded(description)] }, # false: no hints, like nil
           style: Charming::UI::Style.new
         ).render
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(segments), style: theme_style(:footer, FALLBACK)), row)
@@ -50,8 +51,17 @@ module Ratacharm
 
       def resolve(value) = value.respond_to?(:call) ? value.call : value
 
-      # Charming measures the segments and raises on byte reads: they read as UTF-8 first.
-      def segment(value) = Ansi.utf8(resolve(value).to_s)
+      def segment(value) = expanded(resolve(value))
+
+      # Charming measures the segments and raises on byte reads: they read as UTF-8
+      # first. It takes a tab as one column, and Ansi.text would then push the rest
+      # of the row out: the tabs are spaces already, their stops counted without the
+      # escapes.
+      def expanded(value)
+        Ansi.utf8(value.to_s).split("\t", -1).reduce do |left, right|
+          "#{left}#{" " * (8 - RatatuiRuby::Text.width(Ansi.visible(Ansi.strip(left))) % 8)}#{right}"
+        end.to_s
+      end
     end
   end
 end

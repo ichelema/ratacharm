@@ -62,7 +62,7 @@ module Ratacharm
 
       def styled(text, token)
         style = theme_style(token, FALLBACKS[token])
-        Ansi.utf8(text.to_s).split("\n").map do |line|
+        Ansi.expand_rows(text.to_s).split("\n").map do |line|
           RatatuiRuby::Text::Line.new(spans: [RatatuiRuby::Text::Span.new(content: line, style: style)])
         end
       end

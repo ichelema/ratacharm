@@ -93,7 +93,7 @@ module Ratacharm
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, box)
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
-            text: message, style: theme_style(:text),
+            text: drawn, style: theme_style(:text),
             block: RatatuiRuby::Widgets::Block.new(border_type: :rounded, border_style: border_style, padding: [1, 1, 0, 0])
           ),
           box
@@ -102,10 +102,12 @@ module Ratacharm
 
       private
 
+      def drawn = Ansi.expand_rows(message)
+
       # The box at the anchored corner of *area*, clipped to it.
       def anchored(area)
-        lines = message.split("\n")
-        text_width = @width || lines.map { |line| RatatuiRuby::Text.width(line) }.max || 0
+        lines = drawn.split("\n")
+        text_width = @width || lines.map { |line| RatatuiRuby::Text.width(Ansi.visible(line)) }.max || 0
         width = [text_width + CHROME, area.width].min
         height = [lines.size + 2, area.height].min
         right, bottom = ANCHORS.fetch(@anchor)

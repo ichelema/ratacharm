@@ -229,6 +229,22 @@ RSpec.describe Ratacharm::Components::Palette do
       expect(screen_text(stray, width: 60, height: 9)).to include("│▸ a\u{FFFD}b ").and not_include("tea")
     end
 
+    it "draws a tab in a label as spaces and keeps searching the label as it was given" do
+      command = {label: "Go\thome", value: :home}
+      tabbed = described_class.new(commands: [command, {label: "Quit", value: :quit}])
+
+      expect(rows(screen_text(tabbed, width: 60, height: 9))[3]).to eq("    │▸ Go      home#{" " * 36}│")
+
+      type_into(tabbed, "gohome")
+      expect(tabbed.filtered).to eq([command])
+      expect(tabbed.handle_key(key_event("enter"))).to have_attributes(kind: :selected, value: equal(command))
+
+      spaced = described_class.new(commands: [command])
+      type_into(spaced, "go h")
+      expect(spaced.filtered).to be_empty
+      expect(screen_text(spaced, width: 60, height: 9)).to include("No commands found")
+    end
+
     it "swaps contents with reset(commands:, placeholder:, height:) and starts over" do
       type_into(palette, "q")
       palette.reset(commands: [{label: "Nord"}, {label: "Dracula"}], placeholder: "Search themes", height: 1)

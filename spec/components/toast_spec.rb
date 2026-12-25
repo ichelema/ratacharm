@@ -398,6 +398,15 @@ RSpec.describe Ratacharm::Components::Toast do
       expect(toast.rect(RatatuiRuby::Layout::Rect.new).to_ary).to eq([0, 0, 0, 0])
     end
 
+    # ratatui drops "\t", and Text.width counts it and every control character as one column.
+    it "measures the box on the text with its tabs expanded and its control characters left out" do
+      expect(described_class.new(message: "a\tb").rect(area).width).to eq(13)
+      expect(described_class.new(message: "ab\t").rect(area).width).to eq(12) # the final tab keeps its spaces
+      expect(described_class.new(message: "ab\r\ncd").rect(area).width).to eq(6)
+      expect(described_class.new(message: "a\tb\r\nc").rect(area).width).to eq(described_class.new(message: "a\tb\nc").rect(area).width)
+      expect(described_class.new(message: "a\tb").message).to eq("a\tb")
+    end
+
     it "anchors to the corners of the area's part at non-negative coordinates, as the draw does" do
       past = RatatuiRuby::Layout::Rect.new(x: -5, y: -1, width: 20, height: 10)
 
@@ -440,6 +449,24 @@ RSpec.describe Ratacharm::Components::Toast do
         "╭──────╮",
         "│ a lo │",
         "╰──────╯"
+      ])
+    end
+
+    it "draws a tab as spaces to the next 8-column stop on every line" do
+      expect(rows(over_backdrop(described_class.new(message: "a\tb")))).to eq([
+        "xxxxxxx╭───────────╮",
+        "xxxxxxx│ a       b │",
+        "xxxxxxx╰───────────╯",
+        "xxxxxxxxxxxxxxxxxxxx"
+      ])
+
+      two = described_class.new(message: "abc\nx\ty")
+      expect(rows(over_backdrop(two, height: 5))).to eq([
+        "xxxxxxx╭───────────╮",
+        "xxxxxxx│ abc       │",
+        "xxxxxxx│ x       y │",
+        "xxxxxxx╰───────────╯",
+        "xxxxxxxxxxxxxxxxxxxx"
       ])
     end
 
