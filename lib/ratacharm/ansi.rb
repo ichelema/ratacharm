@@ -50,18 +50,16 @@ module Ratacharm
 
     # *value* as the text of a ratatui Paragraph, which raises TypeError on a
     # Symbol or a number and skips them inside an Array: a ratatui Line or Span
-    # stays as it is, anything else is its to_s, read by utf8. An Array is one
-    # line per element, without the nils.
+    # stays as it is, anything else is its to_s, read by utf8, with its tabs
+    # expanded. An Array is one line per element, without the nils.
     def paragraph_text(value)
-      value.is_a?(Array) ? value.compact.map { |element| paragraph_line(element) } : paragraph_line(value)
+      return value if styled?(value)
+      return expand_rows(value.to_s) unless value.is_a?(Array)
+
+      value.compact.map { |element| styled?(element) ? element : expand_row(element.to_s) }
     end
 
-    def paragraph_line(value)
-      case value
-      when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then value
-      else utf8(value.to_s)
-      end
-    end
+    def styled?(value) = value.is_a?(RatatuiRuby::Text::Line) || value.is_a?(RatatuiRuby::Text::Span)
 
     # Ruby has no table to UTF-8 from a few encodings (Windows-1258, EUC-TW,
     # MacJapanese…): their ASCII stays, every other character is U+FFFD. UTF-7
@@ -132,12 +130,55 @@ module Ratacharm
           part = " " * (8 - column % 8)
           column += part.length
         else
-          column += RatatuiRuby::Text.width(visible(part))
+          column += width(part)
         end
         part
       end
       [parts.join, column]
     end
+
+    # *text* for a place where ratatui draws one row (a title, a List row, a tab
+    # of Tabs): a String, read by utf8, a Line or a Span with its tabs expanded.
+    # A "\n" starts no new row there, so the column goes on after it, as it does
+    # from a span of a Line to the next. Anything else comes back as is, and so
+    # does a text without tabs: a list draws every row again on every frame. A
+    # Line without spans (nil) gets an empty list of them.
+    def expand_row(text)
+      case text
+      when String
+        text = utf8(text)
+        text.include?("\t") ? expand_tabs(text, 0).first : text
+      when RatatuiRuby::Text::Span then expand_spans([text]).first
+      when RatatuiRuby::Text::Line
+        spans = expand_spans(text.spans || [])
+        spans.equal?(text.spans) ? text : text.with(spans: spans)
+      else text
+      end
+    end
+
+    # A String for a place where ratatui draws a row per line (a Paragraph, a
+    # Table cell), read by utf8: the tab stops start again on every line.
+    def expand_rows(string)
+      string = utf8(string)
+      string.include?("\t") ? string.split("\n", -1).map { |line| expand_tabs(line, 0).first }.join("\n") : string
+    end
+
+    # The spans of a Line (ratatui takes Strings among them) with their tabs expanded.
+    def expand_spans(spans)
+      contents = spans.map { |span| span_text(span) }
+      return spans unless contents.any? { |content| content.include?("\t") }
+
+      column = 0
+      spans.zip(contents).map do |span, content|
+        content, column = expand_tabs(content, column)
+        span.is_a?(RatatuiRuby::Text::Span) ? span.with(content: content) : content
+      end
+    end
+
+    def span_text(span) = utf8((span.is_a?(RatatuiRuby::Text::Span) ? span.content : span).to_s)
+
+    # The columns ratatui draws *text* on.
+    def width(text) = RatatuiRuby::Text.width(visible(text))
 
     # The text without its control characters: Text.width counts a column for
     # each one, but ratatui draws none. Copied only when it has one, as a

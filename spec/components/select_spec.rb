@@ -308,6 +308,132 @@ RSpec.describe Ratacharm::Components::Select do
     end
   end
 
+  describe "tabs and newlines" do
+    # ratatui drops "\t": the field and the open list joined the words.
+    it "expands a tab in a String or ListItem label to the next 8-column stop, in the field and the list" do
+      [->(option) { option }, ->(option) { RatatuiRuby::Widgets::ListItem.new(content: option) }].each do |label|
+        select = described_class.new(options: ["a\tb"], label: label)
+
+        expect(rows(screen_text(select, width: 12, height: 1))).to eq(["a       b ▾"])
+        select.handle_key(key_event("enter"))
+        expect(rows(screen_text(select, width: 12, height: 2))).to eq(["a       b ▴", "> a       b"])
+      end
+    end
+
+    # column => [symbol, fg, bg] of the cells with a symbol on pane row *y*.
+    def painted(select, y)
+      headless(12, 3) do
+        Ratacharm::Renderer.new.render(select)
+        cells = (0...12).to_h { |x| [x, RatatuiRuby.get_cell_at(x, y)] }.reject { |_, cell| cell.symbol == " " }
+        cells.transform_values { |cell| [cell.symbol, cell.fg, cell.bg] }
+      end
+    end
+
+    # The field, then the label's row in the open list, off the highlight that would paint over it.
+    def closed_and_open(label)
+      select = described_class.new(options: [label, "next"], label: :itself.to_proc)
+      field = painted(select, 0)
+      %w[enter down].each { |name| select.handle_key(key_event(name)) }
+      [field, painted(select, 1)]
+    end
+
+    it "expands a tab in a Span label and keeps its style, closed and open" do
+      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
+
+      expect(closed_and_open(span)).to eq([
+        {0 => ["a", :green, nil], 8 => ["b", :green, nil], 10 => ["▾", nil, nil]},
+        {2 => ["a", :green, nil], 10 => ["b", :green, nil]}
+      ])
+    end
+
+    it "expands a tab in a ListItem's Span content, with the item's style under it" do
+      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
+      item = RatatuiRuby::Widgets::ListItem.new(content: span, style: {fg: :red, bg: :blue})
+
+      expect(closed_and_open(item)).to eq([
+        {0 => ["a", :green, :blue], 8 => ["b", :green, :blue], 10 => ["▾", :red, :blue]},
+        {2 => ["a", :green, :blue], 10 => ["b", :green, :blue]}
+      ])
+    end
+
+    it "carries the tab column from one span of a Line to the next, keeping the styles" do
+      line = RatatuiRuby::Text::Line.new(spans: [
+        RatatuiRuby::Text::Span.new(content: "ab", style: {fg: :red}),
+        RatatuiRuby::Text::Span.new(content: "\tb", style: {fg: :blue})
+      ])
+
+      expect(closed_and_open(line)).to eq([
+        {0 => ["a", :red, nil], 1 => ["b", :red, nil], 8 => ["b", :blue, nil], 10 => ["▾", nil, nil]},
+        {2 => ["a", :red, nil], 3 => ["b", :red, nil], 10 => ["b", :blue, nil]}
+      ])
+    end
+
+    # A Paragraph shows only the first row of a newline and loses the arrow,
+    # and ratatui's List joins the words.
+    it "joins newlines in a String label as spaces, in the field and the open list" do
+      {
+        "New\nYork" => "New York",
+        "a\r\nb" => "a b",
+        "main\n" => "main",
+        "New\nYork".encode("UTF-16LE") => "New York",
+        "New\nYork\tx" => "New York        x" # the newline is joined before the tabs are expanded
+      }.each do |raw, drawn|
+        select = described_class.new(options: [raw])
+
+        expect(rows(screen_text(select, width: 20, height: 1))).to eq(["#{drawn} ▾"])
+        select.handle_key(key_event("enter"))
+        expect(rows(screen_text(select, width: 20, height: 2))).to eq(["#{drawn} ▴", "> #{drawn}"])
+      end
+    end
+
+    it "joins newlines in a ListItem's content as spaces, closed and open" do
+      item = RatatuiRuby::Widgets::ListItem.new(content: "New\nYork")
+      select = described_class.new(options: ["x"], label: ->(_) { item })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["New York ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["New York ▴", "> New York"])
+    end
+
+    # ratatui drops the line break of a Span: the words join, and the arrow stays.
+    it "leaves the line break of a Span label to ratatui" do
+      select = described_class.new(options: ["x"], label: ->(_) { RatatuiRuby::Text::Span.new(content: "New\nYork") })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["NewYork ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["NewYork ▴", "> NewYork"])
+    end
+
+    # The arrow was pushed to nil.
+    it "draws a Line label without spans as an empty one" do
+      select = described_class.new(options: ["x"], label: ->(_) { RatatuiRuby::Text::Line.new(spans: nil) })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq([" ▾"])
+    end
+
+    # ratatui drew an empty row for it in the list.
+    it "draws the to_s of a ListItem's content in the open list, as on the field" do
+      select = described_class.new(options: [:red], label: ->(option) { RatatuiRuby::Widgets::ListItem.new(content: option) })
+
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["red ▴", "> red"])
+    end
+
+    # The pane height and clicks follow the option rows, not the label's lines.
+    it "keeps the height and row clicks with a multi-line label, picking the original option" do
+      options = [{name: "New\nYork"}, {name: "Paris"}]
+      select = described_class.new(options: options, label: ->(option) { option[:name] })
+
+      expect(select.height).to eq(1)
+      expect(select.handle_mouse(pane_click(0))).to eq(result.handled)
+      expect(select.height).to eq(3)
+      expect(select.handle_mouse(pane_click(1))).to have_attributes(kind: :selected, value: equal(options[0]))
+
+      select.handle_mouse(pane_click(0))
+      expect(select.handle_mouse(pane_click(2))).to have_attributes(kind: :selected, value: equal(options[1]))
+    end
+  end
+
   describe "drawing" do
     it "draws the closed field, then the option list below it" do
       expect(rows(screen_text(select, width: 10, height: 4))).to eq(["red ▾", "", "", ""])

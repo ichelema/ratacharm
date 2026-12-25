@@ -104,6 +104,22 @@ RSpec.describe Ratacharm::Components::HelpOverlay do
       ])
     end
 
+    # ratatui drops "\t": the key column must be measured on the expanded key.
+    it "expands tabs in the title, the keys and the descriptions, measuring the key column as drawn" do
+      tabbed = described_class.new(bindings: {"a\tb" => "Go", "q" => "Quit\tnow"}, title: "a\tb")
+      screen = rows(screen_text(tabbed, width: 50, height: 6))
+
+      expect(screen[1]).to eq("   ╭a       b#{"─" * 33}╮")
+      expect(screen[2]).to eq("   │ a       b  Go#{" " * 27} │")
+      expect(screen[3]).to eq("   │ q#{" " * 10}Quit    now#{" " * 18} │")
+    end
+
+    it "counts the tab stops of the title past a line break, which starts no new row there" do
+      help = described_class.new(bindings: {"q" => "Quit"}, title: "a\nb\tc")
+
+      expect(rows(screen_text(help, width: 50, height: 5))[1]).to eq("   ╭ab      c#{"─" * 33}╮")
+    end
+
     # ratatui raised EncodingError (invalid byte sequence in UTF-8) on such a title or key.
     it "draws a title, keys and descriptions read in a C locale or as bytes as UTF-8" do
       read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale

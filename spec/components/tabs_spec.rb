@@ -136,6 +136,98 @@ RSpec.describe Ratacharm::Components::Tabs do
     expect(tabbed.selected_index).to eq(1)
   end
 
+  it "draws a tab in a Span title as spaces to the next 8-column stop, and hit-tests it as drawn" do
+    span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :red})
+    bar = described_class.new(titles: [span, "next"], selected_index: 1)
+
+    # drawn: " a       b "(0..10) |(11) " next "(12..17)
+    expect(screen_text(bar, width: 18, height: 1)).to eq(" a       b | next \n")
+    expect(bar.handle_mouse(click_at(10))).to eq(result.handled)
+    expect(bar.selected_title).to equal(span)
+    expect(bar.handle_mouse(click_at(11))).to be_nil
+    expect(bar.handle_mouse(click_at(12))).to eq(result.handled)
+    expect(bar.selected_title).to eq("next")
+
+    headless(18, 1) do
+      Ratacharm::Renderer.new.render(bar)
+      expect(RatatuiRuby.get_cell_at(1, 0)).to have_attributes(symbol: "a", fg: :red)
+      expect(RatatuiRuby.get_cell_at(9, 0)).to have_attributes(symbol: "b", fg: :red)
+    end
+  end
+
+  it "draws a tab in the second span of a Line title from the first span's width, and hit-tests it as drawn" do
+    line = RatatuiRuby::Text::Line.new(spans: [
+      RatatuiRuby::Text::Span.new(content: "ab", style: {fg: :red}),
+      RatatuiRuby::Text::Span.new(content: "\tb", style: {fg: :blue})
+    ])
+    bar = described_class.new(titles: [line, "next"], selected_index: 1)
+
+    # drawn: " ab      b "(0..10) |(11) " next "(12..17)
+    expect(screen_text(bar, width: 18, height: 1)).to eq(" ab      b | next \n")
+    expect(bar.handle_mouse(click_at(10))).to eq(result.handled)
+    expect(bar.selected_title).to equal(line)
+    expect(bar.handle_mouse(click_at(11))).to be_nil
+    expect(bar.handle_mouse(click_at(12))).to eq(result.handled)
+    expect(bar.selected_title).to eq("next")
+
+    headless(18, 1) do
+      Ratacharm::Renderer.new.render(bar)
+      expect(RatatuiRuby.get_cell_at(1, 0)).to have_attributes(symbol: "a", fg: :red)
+      expect(RatatuiRuby.get_cell_at(2, 0)).to have_attributes(symbol: "b", fg: :red)
+      expect(RatatuiRuby.get_cell_at(9, 0)).to have_attributes(symbol: "b", fg: :blue)
+    end
+  end
+
+  # Text.width counts a newline or control character, ratatui draws none: clicks after it fell one column short.
+  it "measures a newline or control character in a title as not drawn, and hit-tests it as drawn" do
+    span = RatatuiRuby::Text::Span.new(content: "a\nb")
+    ["a\nb", "a\0b", span, span.with(content: "a\nb".encode("UTF-16LE"))].each do |title|
+      bar = described_class.new(titles: [title, "next"])
+
+      # drawn: " ab "(0..3) |(4) " next "(5..10)
+      expect(screen_text(bar, width: 11, height: 1)).to eq(" ab | next \n")
+      expect(bar.handle_mouse(click_at(3))).to eq(result.handled)
+      expect(bar.selected_title).to equal(title)
+      expect(bar.handle_mouse(click_at(4))).to be_nil
+      expect(bar.handle_mouse(click_at(5))).to eq(result.handled)
+      expect(bar.selected_title).to eq("next")
+    end
+  end
+
+  it "scrolls a narrow pane to a tabbed title by its drawn width, keeping it whole in the window" do
+    span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :red})
+    bar = described_class.new(titles: ["aa", span, "cc"], selected_index: 1)
+
+    # " aa " does not fit before the expanded title: the window starts at it,
+    # " a       b "(0..10) |(11), with no separator after "aa".
+    expect(screen_text(bar, width: 12, height: 1)).to eq(" a       b |\n")
+    expect(bar.handle_mouse(click_at(10))).to eq(result.handled)
+    expect(bar.selected_title).to equal(span)
+  end
+
+  # The click raised NoMethodError.
+  it "draws a Line title with a String among its spans, with its tabs expanded, and hit-tests it as drawn" do
+    line = RatatuiRuby::Text::Line.new(spans: ["ab", RatatuiRuby::Text::Span.new(content: "\tc")])
+    bar = described_class.new(titles: [line, "next"])
+
+    # drawn: " ab      c "(0..10) |(11) " next "(12..17)
+    expect(screen_text(bar, width: 18, height: 1)).to eq(" ab      c | next \n")
+    expect(bar.handle_mouse(click_at(11))).to be_nil
+    expect(bar.handle_mouse(click_at(12))).to eq(result.handled)
+    expect(bar.selected_title).to eq("next")
+  end
+
+  # ratatui draws it as an empty title; the click raised NoMethodError, and so did the scroll of a narrow pane.
+  it "takes a Line title without spans as an empty one" do
+    bar = described_class.new(titles: [RatatuiRuby::Text::Line.new(spans: nil), "next"], selected_index: 1)
+
+    # drawn: "  "(0..1) |(2) " next "(3..8)
+    expect(screen_text(bar, width: 9, height: 1)).to eq("  | next \n")
+    expect(bar.handle_mouse(click_at(2))).to be_nil
+    expect(bar.handle_mouse(click_at(1))).to eq(result.handled)
+    expect(bar.selected_index).to eq(0)
+  end
+
   it "draws a title read in a C locale as UTF-8, and hit-tests it as drawn" do
     read = described_class.new(titles: [String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII), "next"]) # File.read in a C locale
 

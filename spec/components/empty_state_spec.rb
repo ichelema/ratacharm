@@ -44,6 +44,13 @@ RSpec.describe Ratacharm::Components::EmptyState do
     end
   end
 
+  it "expands tabs on every line of the message, loading message, error and help" do
+    expect(rows(described_class.new(message: "a\tb"), width: 21, height: 1)).to eq(["      a       b"])
+    expect(rows(described_class.new(loading: true, loading_message: "x\ty"), width: 21, height: 1)).to eq(["      x       y"])
+    expect(rows(described_class.new(error: "a\tb\nc\td"), width: 21, height: 2)).to eq(["      a       b", "      c       d"])
+    expect(rows(described_class.new(error: "boom", help: "h\tth"), width: 22, height: 2)).to eq(["         boom", "      h       th"])
+  end
+
   # The old code raised ArgumentError (invalid byte sequence in US-ASCII) splitting the text.
   it "draws text read in a C locale or as bytes as UTF-8" do
     read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale

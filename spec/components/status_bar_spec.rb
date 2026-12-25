@@ -96,6 +96,59 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect([first.fg, first.modifiers]).to match([:red, contain_exactly(:bold, :reversed)])
   end
 
+  # Charming measures "\t" as one column, then Ansi.text expands it and pushes the rest of the row out.
+  it "expands tabs in the segments before Charming lays out the row" do
+    expect(row(described_class.new(left: "a\tb", right: "R"), 30)).to eq("a       b#{" " * 20}R")
+    expect(row(described_class.new(center: "a\tb"), 30)).to eq("#{" " * 10}a       b#{" " * 11}")
+    expect(row(described_class.new(right: "a\tb"), 30)).to eq("#{" " * 21}a       b")
+    expect(row(described_class.new(left: "12345678\t\tb", right: "R"), 30)).to eq("12345678#{" " * 16}b#{" " * 4}R")
+    expect(row(described_class.new(right: "R\t"), 30)).to eq("#{" " * 22}R#{" " * 7}") # the last tab keeps its spaces
+  end
+
+  it "expands tabs in hints from the key's and the description's own column" do
+    bar = described_class.new(left: "L", hints: [["a\tb", "d\te"]])
+
+    expect(row(bar, 30)).to eq("L    a       b d       e#{" " * 6}")
+  end
+
+  it "counts no columns for SGR escapes before a tab, keeping the color on the text before it" do
+    bar = described_class.new(left: "\e[31ma\e[0m\tb", right: "R")
+
+    expect(row(bar, 30)).to eq("a       b#{" " * 20}R")
+    drawn = cells(bar, width: 30).first
+    expect(drawn[0].fg).to eq(:red)
+    expect([drawn[8].char, drawn[8].fg]).to eq(["b", nil])
+  end
+
+  it "counts no columns for an OSC 8 link before a tab" do
+    bar = described_class.new(left: "\e]8;;http://x\e\\ab\e]8;;\e\\\tc", right: "R")
+
+    expect(row(bar, 30)).to eq("ab      c#{" " * 20}R")
+  end
+
+  # Charming drops a line break and ratatui a NUL: neither takes a column.
+  it "counts no columns for control characters before a tab" do
+    expect(row(described_class.new(left: "a\nb\tc", right: "R"), 30)).to eq("ab      c#{" " * 20}R")
+    expect(row(described_class.new(left: "a\0\tb", right: "R"), 30)).to eq("a       b#{" " * 20}R")
+  end
+
+  # The spaces of the tab ended an escape cut off before it, which took the text after them;
+  # Charming counts the "(B" of a tput sgr0, and drops the "\n" that ends an escape.
+  it "keeps the text after an escape that is no color, and the right segment in place" do
+    {
+      "a\e\tb" => "a       b",
+      "a\e[31\tb" => "a[31    b",
+      "a\e(\tb" => "a(      b",
+      "a\e(B\tb" => "a       b",
+      "a\e(Bb" => "ab",
+      "a\e\nb" => "ab"
+    }.each do |left, drawn|
+      expect(row(described_class.new(left: left, right: "R"), 30)).to eq("#{drawn.ljust(29)}R")
+    end
+    expect(row(described_class.new(center: "\e(Bab", right: "\e(BR"), 30)).to eq("#{" " * 14}ab#{" " * 13}R")
+    expect(row(described_class.new(hints: [["q\e(B", "quit\e(B"]], right: "R"), 30)).to eq("#{" " * 12}q quit#{" " * 11}R")
+  end
+
   it "fills its row, gaps included, with the bar style: reversed without a theme, :footer with one" do
     bar = described_class.new(left: "a", right: "b")
     expect(cells(bar, width: 6).first.map(&:modifiers)).to all(eq([:reversed]))

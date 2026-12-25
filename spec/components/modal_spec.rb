@@ -191,6 +191,33 @@ RSpec.describe Ratacharm::Components::Modal do
       ])
     end
 
+    # ratatui drops "\t".
+    it "expands tabs in a message on each line, in the title and in the help" do
+      tabbed = described_class.new(message: "abc\nx\ty", title: "A\tB", help: "H\tI")
+      screen = rows(screen_text(tabbed, width: 50, height: 12))
+
+      expect(screen[2]).to eq("   ╭A       B#{"─" * 33}╮")
+      expect(screen[4]).to eq("   │#{" " * 20}abc#{" " * 19}│")
+      expect(screen[5]).to eq("   │#{" " * 17}x       y#{" " * 16}│")
+      expect(screen[7]).to eq("   │#{" " * 17}H       I#{" " * 16}│")
+    end
+
+    it "counts the tab stops of the title past a line break, which starts no new row there" do
+      modal = described_class.new(message: "m", title: "a\nb\tc")
+
+      expect(rows(screen_text(modal, width: 50, height: 7))[0]).to eq("   ╭ab      c#{"─" * 33}╮")
+    end
+
+    # The raw line fits in the box's 20 columns: only its expanded text wraps it.
+    it "wraps a message after expanding its tabs, growing the box to fit both words" do
+      wrapped = described_class.new(message: "aaaaaaaa\tbbbbbbbb", width: 22, help: "ok")
+      screen = rows(screen_text(wrapped, width: 50, height: 12))
+
+      expect(screen.count { |row| row.include?("│") }).to eq(6) # two message rows + padding, gap and help
+      expect(screen[4]).to eq("#{" " * 14}│      aaaaaaaa      │")
+      expect(screen[5]).to eq("#{" " * 14}│      bbbbbbbb      │")
+    end
+
     # ratatui refused such a message (TypeError), title or help; the old code never drew them.
     it "draws a message, title and help read in a C locale or as bytes as UTF-8" do
       read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale
