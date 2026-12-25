@@ -122,13 +122,11 @@ module Ratacharm
       # Spans), with tabs expanded (ratatui drops "\t").
       def drawn(text) = Ansi.expand_row(STYLED.include?(text.class) ? text : text.to_s)
 
-      # Display columns (wide characters count 2) of a title or the separator, as
-      # drawn: ratatui skips the control characters.
+      # Display columns (wide characters count 2) of a title or the separator, as drawn.
       def text_width(text)
         text = drawn(text)
         spans = text.is_a?(RatatuiRuby::Text::Line) ? text.spans : [text]
-        content = spans.map { |span| Ansi.utf8((span.is_a?(String) ? span : span.content).to_s) }.join
-        RatatuiRuby::Text.width(Ansi.visible(content))
+        Ansi.width(spans.map { |span| Ansi.span_text(span) }.join)
       end
     end
   end

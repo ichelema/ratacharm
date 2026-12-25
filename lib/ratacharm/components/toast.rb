@@ -107,7 +107,7 @@ module Ratacharm
       # The box at the anchored corner of *area*, clipped to it.
       def anchored(area)
         lines = drawn.split("\n")
-        text_width = @width || lines.map { |line| RatatuiRuby::Text.width(Ansi.visible(line)) }.max || 0
+        text_width = @width || lines.map { |line| Ansi.width(line) }.max || 0
         width = [text_width + CHROME, area.width].min
         height = [lines.size + 2, area.height].min
         right, bottom = ANCHORS.fetch(@anchor)

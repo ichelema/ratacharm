@@ -59,7 +59,7 @@ module Ratacharm
       # escapes.
       def expanded(value)
         Ansi.utf8(value.to_s).split("\t", -1).reduce do |left, right|
-          "#{left}#{" " * (8 - RatatuiRuby::Text.width(Ansi.visible(Ansi.strip(left))) % 8)}#{right}"
+          "#{left}#{" " * (8 - Ansi.width(Ansi.strip(left)) % 8)}#{right}"
         end.to_s
       end
     end

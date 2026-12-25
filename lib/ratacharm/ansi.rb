@@ -23,7 +23,6 @@ module Ratacharm
       25 => %i[slow_blink rapid_blink], 27 => %i[reversed], 28 => %i[hidden], 29 => %i[crossed_out]
     }.freeze
     EXTENDED = {38 => :fg, 48 => :bg, 58 => :underline_color}.freeze
-    STYLED = [RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
 
     module_function
 
@@ -54,12 +53,13 @@ module Ratacharm
     # stays as it is, anything else is its to_s, read by utf8, with its tabs
     # expanded. An Array is one line per element, without the nils.
     def paragraph_text(value)
-      case value
-      when *STYLED then value
-      when Array then value.compact.map { |element| (STYLED.any? { |type| element.is_a?(type) }) ? element : expand_row(element.to_s) }
-      else expand_rows(value.to_s)
-      end
+      return value if styled?(value)
+      return expand_rows(value.to_s) unless value.is_a?(Array)
+
+      value.compact.map { |element| styled?(element) ? element : expand_row(element.to_s) }
     end
+
+    def styled?(value) = value.is_a?(RatatuiRuby::Text::Line) || value.is_a?(RatatuiRuby::Text::Span)
 
     # Ruby has no table to UTF-8 from a few encodings (Windows-1258, EUC-TW,
     # MacJapanese…): their ASCII stays, every other character is U+FFFD. UTF-7
@@ -130,7 +130,7 @@ module Ratacharm
           part = " " * (8 - column % 8)
           column += part.length
         else
-          column += RatatuiRuby::Text.width(visible(part))
+          column += width(part)
         end
         part
       end
@@ -161,7 +161,7 @@ module Ratacharm
 
     # The spans of a Line (ratatui takes Strings among them) with their tabs expanded.
     def expand_spans(spans)
-      contents = spans.map { |span| utf8((span.is_a?(RatatuiRuby::Text::Span) ? span.content : span).to_s) }
+      contents = spans.map { |span| span_text(span) }
       return spans unless contents.any? { |content| content.include?("\t") }
 
       column = 0
@@ -170,6 +170,11 @@ module Ratacharm
         span.is_a?(RatatuiRuby::Text::Span) ? span.with(content: content) : content
       end
     end
+
+    def span_text(span) = utf8((span.is_a?(RatatuiRuby::Text::Span) ? span.content : span).to_s)
+
+    # The columns ratatui draws *text* on.
+    def width(text) = RatatuiRuby::Text.width(visible(text))
 
     # The text without its control characters: Text.width counts a column for
     # each one, but ratatui draws none. Copied only when it has one, as a
