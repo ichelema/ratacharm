@@ -132,6 +132,23 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect(row(described_class.new(left: "a\0\tb", right: "R"), 30)).to eq("a       b#{" " * 20}R")
   end
 
+  # The spaces of the tab ended an escape cut off before it, which took the text after them;
+  # Charming counts the "(B" of a tput sgr0, and drops the "\n" that ends an escape.
+  it "keeps the text after an escape that is no color, and the right segment in place" do
+    {
+      "a\e\tb" => "a       b",
+      "a\e[31\tb" => "a[31    b",
+      "a\e(\tb" => "a(      b",
+      "a\e(B\tb" => "a       b",
+      "a\e(Bb" => "ab",
+      "a\e\nb" => "ab"
+    }.each do |left, drawn|
+      expect(row(described_class.new(left: left, right: "R"), 30)).to eq("#{drawn.ljust(29)}R")
+    end
+    expect(row(described_class.new(center: "\e(Bab", right: "\e(BR"), 30)).to eq("#{" " * 14}ab#{" " * 13}R")
+    expect(row(described_class.new(hints: [["q\e(B", "quit\e(B"]], right: "R"), 30)).to eq("#{" " * 12}q quit#{" " * 11}R")
+  end
+
   it "fills its row, gaps included, with the bar style: reversed without a theme, :footer with one" do
     bar = described_class.new(left: "a", right: "b")
     expect(cells(bar, width: 6).first.map(&:modifiers)).to all(eq([:reversed]))

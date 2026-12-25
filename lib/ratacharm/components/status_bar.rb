@@ -24,6 +24,8 @@ module Ratacharm
     # gets the app theme from ControllerHelpers#draw.
     class StatusBar < Component
       FALLBACK = {modifiers: [:reversed]}.freeze
+      # Every escape, one cut off included; the group is an SGR.
+      ESCAPES = /#{Ansi::SGR_SPLIT}|#{Ansi::OTHER_ESCAPES}|\e/
 
       def initialize(left: "", center: "", right: "", hints: nil, **assigns)
         super(**assigns)
@@ -56,9 +58,10 @@ module Ratacharm
       # Charming measures the segments and raises on byte reads: they read as UTF-8
       # first. It takes a tab as one column, and Ansi.text would then push the rest
       # of the row out: the tabs are spaces already, their stops counted without the
-      # escapes.
+      # escapes. Of these only the SGRs are left: Charming counts some of the others
+      # as text, and one cut off would take the spaces next to it as its end.
       def expanded(value)
-        Ansi.utf8(value.to_s).split("\t", -1).reduce do |left, right|
+        Ansi.utf8(value.to_s).gsub(ESCAPES) { $1 }.split("\t", -1).reduce do |left, right|
           "#{left}#{" " * (8 - Ansi.width(Ansi.strip(left)) % 8)}#{right}"
         end.to_s
       end
