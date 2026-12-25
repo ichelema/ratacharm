@@ -142,7 +142,7 @@ RSpec.describe Ratacharm::Ansi do
     it "leaves a Line without tabs and any other object as they are" do
       line = text::Line.new(spans: [text::Span.new(content: "caf\xC3\xA9".b)])
 
-      expect(described_class.expand_row(line)).to eq(line) # still BINARY
+      expect(described_class.expand_row(line)).to equal(line) # a list builds no new Line for it on every frame
       expect(described_class.expand_row(nil)).to be_nil
       expect(described_class.expand_row(:title)).to eq(:title)
     end

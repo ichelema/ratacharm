@@ -203,7 +203,9 @@ module Ratacharm
       # Split only then: every option is drawn again on every frame.
       def label_text(label)
         case label
-        when RatatuiRuby::Widgets::ListItem then label.with(content: label_text(label.content))
+        when RatatuiRuby::Widgets::ListItem
+          content = label_text(label.content)
+          content.equal?(label.content) ? label : label.with(content: content)
         when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then Ansi.expand_row(label)
         else
           text = Ansi.utf8(label.to_s)
