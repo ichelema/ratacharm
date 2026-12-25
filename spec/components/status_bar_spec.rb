@@ -102,6 +102,7 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect(row(described_class.new(center: "a\tb"), 30)).to eq("#{" " * 10}a       b#{" " * 11}")
     expect(row(described_class.new(right: "a\tb"), 30)).to eq("#{" " * 21}a       b")
     expect(row(described_class.new(left: "12345678\t\tb", right: "R"), 30)).to eq("12345678#{" " * 16}b#{" " * 4}R")
+    expect(row(described_class.new(right: "R\t"), 30)).to eq("#{" " * 22}R#{" " * 7}") # the last tab keeps its spaces
   end
 
   it "expands tabs in hints from the key's and the description's own column" do

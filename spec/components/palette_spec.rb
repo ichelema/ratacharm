@@ -245,6 +245,12 @@ RSpec.describe Ratacharm::Components::Palette do
       expect(screen_text(spaced, width: 60, height: 9)).to include("No commands found")
     end
 
+    it "counts the tab stops of a label past a line break, which starts no new row in the list" do
+      broken = described_class.new(commands: [{label: "a\nb\tc"}])
+
+      expect(screen_text(broken, width: 60, height: 9)).to include("│▸ ab      c ")
+    end
+
     it "swaps contents with reset(commands:, placeholder:, height:) and starts over" do
       type_into(palette, "q")
       palette.reset(commands: [{label: "Nord"}, {label: "Dracula"}], placeholder: "Search themes", height: 1)

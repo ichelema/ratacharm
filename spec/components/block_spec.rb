@@ -128,6 +128,11 @@ RSpec.describe Ratacharm::Components::Block do
       expect(rows(screen_text(live, width: 12, height: 4)).first).to eq("╭a       b─╮")
     end
 
+    # A title is one row: ratatui drops its "\n", and the tab stop counts from the start of the row.
+    it "counts the tab stops of a title past a line break" do
+      expect(rows(screen_text(described_class.new(child: list, title: "a\nb\tc"), width: 12, height: 4)).first).to eq("╭ab      c─╮")
+    end
+
     # ratatui raised EncodingError on such a title.
     it "draws a title read in a C locale or as bytes as UTF-8" do
       child = Ratacharm::Components::TextInput.new(value: "hi")

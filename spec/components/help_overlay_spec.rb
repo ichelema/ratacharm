@@ -114,6 +114,12 @@ RSpec.describe Ratacharm::Components::HelpOverlay do
       expect(screen[3]).to eq("   │ q#{" " * 10}Quit    now#{" " * 18} │")
     end
 
+    it "counts the tab stops of the title past a line break, which starts no new row there" do
+      help = described_class.new(bindings: {"q" => "Quit"}, title: "a\nb\tc")
+
+      expect(rows(screen_text(help, width: 50, height: 5))[1]).to eq("   ╭ab      c#{"─" * 33}╮")
+    end
+
     # ratatui raised EncodingError (invalid byte sequence in UTF-8) on such a title or key.
     it "draws a title, keys and descriptions read in a C locale or as bytes as UTF-8" do
       read = String.new("caf\xC3\xA9", encoding: Encoding::US_ASCII) # File.read in a C locale

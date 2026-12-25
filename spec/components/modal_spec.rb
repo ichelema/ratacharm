@@ -202,6 +202,12 @@ RSpec.describe Ratacharm::Components::Modal do
       expect(screen[7]).to eq("   │#{" " * 17}H       I#{" " * 16}│")
     end
 
+    it "counts the tab stops of the title past a line break, which starts no new row there" do
+      modal = described_class.new(message: "m", title: "a\nb\tc")
+
+      expect(rows(screen_text(modal, width: 50, height: 7))[0]).to eq("   ╭ab      c#{"─" * 33}╮")
+    end
+
     # The raw line fits in the box's 20 columns: only its expanded text wraps it.
     it "wraps a message after expanding its tabs, growing the box to fit both words" do
       wrapped = described_class.new(message: "aaaaaaaa\tbbbbbbbb", width: 22, help: "ok")
