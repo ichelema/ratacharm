@@ -8,8 +8,8 @@ module Ratacharm
     # `selected_index`/`selected_title` on the next show (auto_render
     # repaints). Enter → Result.selected(selected_index), which needs an
     # `on_select :tabs, :action` while the bar is on the focus ring.
-    # Refresh the titles with `titles=`: styled Lines/Spans draw as they are,
-    # anything else as its to_s (Symbols too, as in Charming).
+    # Refresh the titles with `titles=`: styled Lines/Spans keep their style,
+    # anything else draws as its to_s (Symbols too, as in Charming).
     #
     # Divider and paddings are pinned so the mouse hit-test geometry matches
     # what ratatui draws: " title " segments joined by the separator (default
@@ -117,21 +117,18 @@ module Ratacharm
         nil
       end
 
-      # A title or the separator as handed to ratatui: styled Lines/Spans as
-      # they are, anything else as its to_s (RatatuiRuby draws only Strings,
-      # Lines and Spans) read as UTF-8 (Ansi.utf8), with tabs expanded
-      # (ratatui drops "\t").
-      def drawn(text)
-        return text if STYLED.include?(text.class)
+      # A title or the separator as handed to ratatui: a styled Line/Span or
+      # anything else as its to_s (RatatuiRuby draws only Strings, Lines and
+      # Spans), with tabs expanded (ratatui drops "\t").
+      def drawn(text) = Ansi.expand_row(STYLED.include?(text.class) ? text : text.to_s)
 
-        text = Ansi.utf8(text.to_s)
-        text.include?("\t") ? Ansi.expand_tabs(text, 0).first : text
-      end
-
-      # Display columns (wide characters count 2) of a title or the separator, as drawn.
+      # Display columns (wide characters count 2) of a title or the separator, as
+      # drawn: ratatui skips the control characters.
       def text_width(text)
         text = drawn(text)
-        text.is_a?(String) ? RatatuiRuby::Text.width(text) : text.width
+        spans = text.is_a?(RatatuiRuby::Text::Line) ? text.spans : [text]
+        content = spans.map { |span| Ansi.utf8((span.is_a?(String) ? span : span.content).to_s) }.join
+        RatatuiRuby::Text.width(Ansi.visible(content))
       end
     end
   end

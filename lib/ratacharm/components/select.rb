@@ -5,8 +5,9 @@ module Ratacharm
     # Dropdown select. Closed it renders one row ("value ▾"); enter/space or a
     # click opens the option list below the field (above it on the screen's
     # last rows, see `rect`). `label:` maps an
-    # option to its text (default to_s; any object draws via to_s, a ratatui
-    # Line/Span/ListItem keeps its style, open or closed). Open:
+    # option to its text (default to_s; any object draws via to_s, its line
+    # breaks as spaces, a ratatui Line/Span/ListItem keeps its style, open or
+    # closed). Open:
     # up/down (k/j) move the highlight, home/end jump, the wheel scrolls;
     # enter or a click picks (→ Result.selected(option), routed via
     # `on_select`); escape or a click on the field row closes; tab closes and
@@ -176,7 +177,7 @@ module Ratacharm
       # the open list: a ListItem draws as a row of it, its style on the whole
       # row and under its content's.
       def field_widget
-        label = selected_index ? @label.call(selected_option) : ""
+        label = selected_index ? option_text(selected_option) : ""
         if label.is_a?(RatatuiRuby::Widgets::ListItem)
           RatatuiRuby::Widgets::List.new(items: [label.with(content: with_arrow(label.content))], **focus_kwargs)
         else
@@ -189,15 +190,22 @@ module Ratacharm
         case label
         when RatatuiRuby::Text::Line then label.push_span(RatatuiRuby::Text::Span.new(content: arrow))
         when RatatuiRuby::Text::Span then RatatuiRuby::Text::Line.new(spans: [label, RatatuiRuby::Text::Span.new(content: arrow)])
-        else "#{Ansi.utf8(label.to_s)}#{arrow}"
+        else "#{label}#{arrow}"
         end
       end
 
-      # ratatui's List takes only text: any other label goes through to_s,
-      # read as UTF-8 (Ansi.utf8), as on the field; styled labels draw as they are.
-      def option_text(option)
-        label = @label.call(option)
-        List::STYLED.include?(label.class) ? label : Ansi.utf8(label.to_s)
+      # The label of *option* as the field and the open list draw it.
+      def option_text(option) = label_text(@label.call(option))
+
+      # ratatui draws text only: any label but a styled one goes through to_s,
+      # read as UTF-8 (Ansi.utf8). It has one row: on the field a Paragraph would
+      # cut it at a line break, arrow included, and the list would join its lines.
+      def label_text(label)
+        case label
+        when RatatuiRuby::Widgets::ListItem then label.with(content: label_text(label.content))
+        when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then Ansi.expand_row(label)
+        else Ansi.expand_row(Ansi.utf8(label.to_s).lines(chomp: true).join(" "))
+        end
       end
     end
   end

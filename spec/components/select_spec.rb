@@ -308,6 +308,147 @@ RSpec.describe Ratacharm::Components::Select do
     end
   end
 
+  describe "tabs and newlines" do
+    # ratatui drops "\t": the field and the open list joined the words.
+    it "expands a tab in a String or ListItem label to the next 8-column stop, in the field and the list" do
+      [->(option) { option }, ->(option) { RatatuiRuby::Widgets::ListItem.new(content: option) }].each do |label|
+        select = described_class.new(options: ["a\tb"], label: label)
+
+        expect(rows(screen_text(select, width: 12, height: 1))).to eq(["a       b ▾"])
+        select.handle_key(key_event("enter"))
+        expect(rows(screen_text(select, width: 12, height: 2))).to eq(["a       b ▴", "> a       b"])
+      end
+    end
+
+    it "expands a tab in a Span label and keeps its style, closed and open" do
+      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
+      select = described_class.new(options: ["a\tb", "next"], label: ->(option) { (option == "next") ? option : span })
+
+      headless(12, 1) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :green)
+        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :green)
+      end
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["a       b ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 3))).to eq(["a       b ▴", "> a       b", "  next"])
+      select.handle_key(key_event("down")) # the styled row is unselected, showing its own style
+
+      headless(12, 3) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :green)
+        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :green)
+      end
+    end
+
+    it "expands a tab in a ListItem's Span content, with the item's style under it" do
+      item = RatatuiRuby::Widgets::ListItem.new(
+        content: RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green}),
+        style: {fg: :red, bg: :blue}
+      )
+      select = described_class.new(options: ["a\tb", "next"], label: ->(option) { (option == "next") ? option : item })
+
+      headless(12, 1) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :green, bg: :blue)
+        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :green, bg: :blue)
+        expect(RatatuiRuby.get_cell_at(10, 0)).to have_attributes(symbol: "▾", fg: :red, bg: :blue)
+      end
+      select.handle_key(key_event("enter"))
+      select.handle_key(key_event("down"))
+
+      headless(12, 3) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :green, bg: :blue)
+        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :green, bg: :blue)
+      end
+    end
+
+    it "carries the tab column from one span of a Line to the next, keeping the styles" do
+      line = RatatuiRuby::Text::Line.new(spans: [
+        RatatuiRuby::Text::Span.new(content: "ab", style: {fg: :red}),
+        RatatuiRuby::Text::Span.new(content: "\tb", style: {fg: :blue})
+      ])
+      select = described_class.new(options: ["ab\tb", "next"], label: ->(option) { (option == "next") ? option : line })
+
+      headless(12, 1) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :red)
+        expect(RatatuiRuby.get_cell_at(1, 0)).to have_attributes(symbol: "b", fg: :red)
+        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :blue)
+      end
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["ab      b ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 3))).to eq(["ab      b ▴", "> ab      b", "  next"])
+      select.handle_key(key_event("down"))
+
+      headless(12, 3) do
+        Ratacharm::Renderer.new.render(select)
+        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :red)
+        expect(RatatuiRuby.get_cell_at(3, 1)).to have_attributes(symbol: "b", fg: :red)
+        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :blue)
+      end
+    end
+
+    # A Paragraph shows only the first row of a newline and loses the arrow,
+    # and ratatui's List joins the words.
+    it "joins newlines in a String label as spaces, in the field and the open list" do
+      {
+        "New\nYork" => "New York",
+        "a\r\nb" => "a b",
+        "main\n" => "main",
+        "New\nYork".encode("UTF-16LE") => "New York",
+        "New\nYork\tx" => "New York        x" # the newline is joined before the tabs are expanded
+      }.each do |raw, drawn|
+        select = described_class.new(options: [raw])
+
+        expect(rows(screen_text(select, width: 20, height: 1))).to eq(["#{drawn} ▾"])
+        select.handle_key(key_event("enter"))
+        expect(rows(screen_text(select, width: 20, height: 2))).to eq(["#{drawn} ▴", "> #{drawn}"])
+      end
+    end
+
+    it "joins newlines in a ListItem's content as spaces, closed and open" do
+      item = RatatuiRuby::Widgets::ListItem.new(content: "New\nYork")
+      select = described_class.new(options: ["x"], label: ->(_) { item })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["New York ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["New York ▴", "> New York"])
+    end
+
+    # ratatui drops the line break of a Span: the words join, and the arrow stays.
+    it "leaves the line break of a Span label to ratatui" do
+      select = described_class.new(options: ["x"], label: ->(_) { RatatuiRuby::Text::Span.new(content: "New\nYork") })
+
+      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["NewYork ▾"])
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["NewYork ▴", "> NewYork"])
+    end
+
+    # ratatui drew an empty row for it in the list.
+    it "draws the to_s of a ListItem's content in the open list, as on the field" do
+      select = described_class.new(options: [:red], label: ->(option) { RatatuiRuby::Widgets::ListItem.new(content: option) })
+
+      select.handle_key(key_event("enter"))
+      expect(rows(screen_text(select, width: 12, height: 2))).to eq(["red ▴", "> red"])
+    end
+
+    # The pane height and clicks follow the option rows, not the label's lines.
+    it "keeps the height and row clicks with a multi-line label, picking the original option" do
+      options = [{name: "New\nYork"}, {name: "Paris"}]
+      select = described_class.new(options: options, label: ->(option) { option[:name] })
+
+      expect(select.height).to eq(1)
+      expect(select.handle_mouse(pane_click(0))).to eq(result.handled)
+      expect(select.height).to eq(3)
+      expect(select.handle_mouse(pane_click(1))).to have_attributes(kind: :selected, value: equal(options[0]))
+
+      select.handle_mouse(pane_click(0))
+      expect(select.handle_mouse(pane_click(2))).to have_attributes(kind: :selected, value: equal(options[1]))
+    end
+  end
+
   describe "drawing" do
     it "draws the closed field, then the option list below it" do
       expect(rows(screen_text(select, width: 10, height: 4))).to eq(["red ▾", "", "", ""])
