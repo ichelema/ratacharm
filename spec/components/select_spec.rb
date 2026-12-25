@@ -320,48 +320,40 @@ RSpec.describe Ratacharm::Components::Select do
       end
     end
 
-    it "expands a tab in a Span label and keeps its style, closed and open" do
-      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
-      select = described_class.new(options: ["a\tb", "next"], label: ->(option) { (option == "next") ? option : span })
-
-      headless(12, 1) do
-        Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :green)
-        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :green)
-      end
-      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["a       b ▾"])
-      select.handle_key(key_event("enter"))
-      expect(rows(screen_text(select, width: 12, height: 3))).to eq(["a       b ▴", "> a       b", "  next"])
-      select.handle_key(key_event("down")) # the styled row is unselected, showing its own style
-
+    # column => [symbol, fg, bg] of the cells with a symbol on pane row *y*.
+    def painted(select, y)
       headless(12, 3) do
         Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :green)
-        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :green)
+        cells = (0...12).to_h { |x| [x, RatatuiRuby.get_cell_at(x, y)] }.reject { |_, cell| cell.symbol == " " }
+        cells.transform_values { |cell| [cell.symbol, cell.fg, cell.bg] }
       end
     end
 
+    # The field, then the label's row in the open list, off the highlight that would paint over it.
+    def closed_and_open(label)
+      select = described_class.new(options: [label, "next"], label: :itself.to_proc)
+      field = painted(select, 0)
+      %w[enter down].each { |name| select.handle_key(key_event(name)) }
+      [field, painted(select, 1)]
+    end
+
+    it "expands a tab in a Span label and keeps its style, closed and open" do
+      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
+
+      expect(closed_and_open(span)).to eq([
+        {0 => ["a", :green, nil], 8 => ["b", :green, nil], 10 => ["▾", nil, nil]},
+        {2 => ["a", :green, nil], 10 => ["b", :green, nil]}
+      ])
+    end
+
     it "expands a tab in a ListItem's Span content, with the item's style under it" do
-      item = RatatuiRuby::Widgets::ListItem.new(
-        content: RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green}),
-        style: {fg: :red, bg: :blue}
-      )
-      select = described_class.new(options: ["a\tb", "next"], label: ->(option) { (option == "next") ? option : item })
+      span = RatatuiRuby::Text::Span.new(content: "a\tb", style: {fg: :green})
+      item = RatatuiRuby::Widgets::ListItem.new(content: span, style: {fg: :red, bg: :blue})
 
-      headless(12, 1) do
-        Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :green, bg: :blue)
-        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :green, bg: :blue)
-        expect(RatatuiRuby.get_cell_at(10, 0)).to have_attributes(symbol: "▾", fg: :red, bg: :blue)
-      end
-      select.handle_key(key_event("enter"))
-      select.handle_key(key_event("down"))
-
-      headless(12, 3) do
-        Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :green, bg: :blue)
-        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :green, bg: :blue)
-      end
+      expect(closed_and_open(item)).to eq([
+        {0 => ["a", :green, :blue], 8 => ["b", :green, :blue], 10 => ["▾", :red, :blue]},
+        {2 => ["a", :green, :blue], 10 => ["b", :green, :blue]}
+      ])
     end
 
     it "carries the tab column from one span of a Line to the next, keeping the styles" do
@@ -369,25 +361,11 @@ RSpec.describe Ratacharm::Components::Select do
         RatatuiRuby::Text::Span.new(content: "ab", style: {fg: :red}),
         RatatuiRuby::Text::Span.new(content: "\tb", style: {fg: :blue})
       ])
-      select = described_class.new(options: ["ab\tb", "next"], label: ->(option) { (option == "next") ? option : line })
 
-      headless(12, 1) do
-        Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(0, 0)).to have_attributes(symbol: "a", fg: :red)
-        expect(RatatuiRuby.get_cell_at(1, 0)).to have_attributes(symbol: "b", fg: :red)
-        expect(RatatuiRuby.get_cell_at(8, 0)).to have_attributes(symbol: "b", fg: :blue)
-      end
-      expect(rows(screen_text(select, width: 12, height: 1))).to eq(["ab      b ▾"])
-      select.handle_key(key_event("enter"))
-      expect(rows(screen_text(select, width: 12, height: 3))).to eq(["ab      b ▴", "> ab      b", "  next"])
-      select.handle_key(key_event("down"))
-
-      headless(12, 3) do
-        Ratacharm::Renderer.new.render(select)
-        expect(RatatuiRuby.get_cell_at(2, 1)).to have_attributes(symbol: "a", fg: :red)
-        expect(RatatuiRuby.get_cell_at(3, 1)).to have_attributes(symbol: "b", fg: :red)
-        expect(RatatuiRuby.get_cell_at(10, 1)).to have_attributes(symbol: "b", fg: :blue)
-      end
+      expect(closed_and_open(line)).to eq([
+        {0 => ["a", :red, nil], 1 => ["b", :red, nil], 8 => ["b", :blue, nil], 10 => ["▾", nil, nil]},
+        {2 => ["a", :red, nil], 3 => ["b", :red, nil], 10 => ["b", :blue, nil]}
+      ])
     end
 
     # A Paragraph shows only the first row of a newline and loses the arrow,

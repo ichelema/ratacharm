@@ -200,11 +200,14 @@ module Ratacharm
       # ratatui draws text only: any label but a styled one goes through to_s,
       # read as UTF-8 (Ansi.utf8). It has one row: on the field a Paragraph would
       # cut it at a line break, arrow included, and the list would join its lines.
+      # Split only then: every option is drawn again on every frame.
       def label_text(label)
         case label
         when RatatuiRuby::Widgets::ListItem then label.with(content: label_text(label.content))
         when RatatuiRuby::Text::Line, RatatuiRuby::Text::Span then Ansi.expand_row(label)
-        else Ansi.expand_row(Ansi.utf8(label.to_s).lines(chomp: true).join(" "))
+        else
+          text = Ansi.utf8(label.to_s)
+          Ansi.expand_row(text.include?("\n") ? text.lines(chomp: true).join(" ") : text)
         end
       end
     end
