@@ -94,6 +94,82 @@ RSpec.describe Ratacharm::Ansi do
     expect(spans("a\0\b\tb\e[1m\0\tc")).to eq([[["a\0\b       b", nil], ["\0       c", [nil, nil, [:bold]]]]])
   end
 
+  describe ".expand_row" do
+    let(:text) { RatatuiRuby::Text }
+    let(:red) { RatatuiRuby::Style::Style.new(fg: :red) }
+    let(:blue) { RatatuiRuby::Style::Style.new(fg: :blue) }
+
+    it "expands the tabs of a String, read as UTF-8, and returns one without tabs as it is" do
+      expect(described_class.expand_row("Go\thome")).to eq("Go      home")
+      expect(described_class.expand_row("caf\xC3\xA9\tx".b)).to eq("caf\u00E9    x")
+      expect(described_class.expand_row("a\tb".encode("UTF-16LE"))).to eq("a       b")
+      expect(described_class.expand_row("plain")).to eq("plain")
+    end
+
+    # ratatui draws a title or a List row on one row: "\n" is dropped there, not a new row.
+    it "goes on with the column after a line break" do
+      expect(described_class.expand_row("ab\nc\td")).to eq("ab\nc     d")
+    end
+
+    it "expands a Span and keeps its style" do
+      expect(described_class.expand_row(text::Span.new(content: "a\tb", style: red))).to eq(text::Span.new(content: "a       b", style: red))
+    end
+
+    it "goes on with the column from a span of a Line to the next, and keeps the styles and the alignment" do
+      line = text::Line.new(spans: [text::Span.new(content: "abc", style: red), text::Span.new(content: "\tx\ty", style: blue)], alignment: :right, style: red)
+
+      expect(described_class.expand_row(line)).to eq(
+        text::Line.new(spans: [text::Span.new(content: "abc", style: red), text::Span.new(content: "     x       y", style: blue)], alignment: :right, style: red)
+      )
+    end
+
+    # ratatui takes Strings among the spans, a nil for none, and any content by its to_s.
+    it "takes every Line and Span ratatui draws" do
+      utf16 = text::Span.new(content: "a\tb".encode("UTF-16LE"))
+
+      expect(described_class.expand_row(text::Line.new(spans: ["ab\t", text::Span.new(content: "c")]))).to eq(text::Line.new(spans: ["ab      ", text::Span.new(content: "c")]))
+      expect(described_class.expand_row(utf16).content).to eq("a       b")
+      [text::Line.new(spans: nil), text::Line.new, text::Span.new(content: nil), text::Span.new(content: 42)].each do |styled|
+        expect(described_class.expand_row(styled)).to eq(styled)
+      end
+    end
+
+    it "leaves a Line without tabs and any other object as they are" do
+      line = text::Line.new(spans: [text::Span.new(content: "caf\xC3\xA9".b)])
+
+      expect(described_class.expand_row(line)).to eq(line) # still BINARY
+      expect(described_class.expand_row(nil)).to be_nil
+      expect(described_class.expand_row(:title)).to eq(:title)
+    end
+  end
+
+  describe ".expand_rows" do
+    it "starts the tab stops again on every line, and keeps the empty ones" do
+      expect(described_class.expand_rows("abc\nx\ty\n\n\tz\n")).to eq("abc\nx       y\n\n        z\n")
+    end
+
+    it "reads the text as UTF-8, and returns one without tabs as it is" do
+      expect(described_class.expand_rows("caf\xC3\xA9\tx".b)).to eq("caf\u00E9    x")
+      expect(described_class.expand_rows("one\ntwo\n")).to eq("one\ntwo\n")
+      expect(described_class.expand_rows("")).to eq("")
+    end
+  end
+
+  describe ".paragraph_text" do
+    let(:span) { RatatuiRuby::Text::Span.new(content: "a\tb") }
+
+    it "expands the tabs of a String line by line, and leaves a Line or a Span as it is" do
+      expect(described_class.paragraph_text("abc\nx\ty")).to eq("abc\nx       y")
+      expect(described_class.paragraph_text(:"a\tb")).to eq("a       b")
+      expect(described_class.paragraph_text(span)).to equal(span)
+    end
+
+    # An element of an Array is one row: ratatui drops its "\n".
+    it "expands the tabs of the elements of an Array, each on its row" do
+      expect(described_class.paragraph_text(["ab\nc\td", nil, 1, span])).to eq(["ab\nc     d", "1", span])
+    end
+  end
+
   # ratatui draws nothing for BINARY text, and split raised on stray bytes.
   it "reads binary text as UTF-8 and stray bytes as U+FFFD" do
     expect(spans("caf\xC3\xA9\n\e[1mok".b)).to eq([[["café", nil]], [["ok", [nil, nil, [:bold]]]]]) # File.binread, HTTP bodies
