@@ -299,10 +299,17 @@ RSpec.describe Ratacharm::Components::Block do
 
   it "gives the frame rows alone for a child without a height it can count" do
     [Ratacharm::View.new, Ratacharm::View.new(height: nil), Ratacharm::View.new(height: "50%"),
-      Class.new(Ratacharm::View) { def height(width) = width }.new].each do |child|
+      Ratacharm::View.new(height: 2.5), Class.new(Ratacharm::View) { def height(width) = width }.new].each do |child|
       expect(described_class.new(child: child).height).to eq(2)
       expect(described_class.new(child: child, padding: 1).height).to eq(4)
     end
+  end
+
+  it "adds the frame rows to a height read from an assign or with an optional argument" do
+    optional = Class.new(Ratacharm::View) { def height(width = nil) = width || 3 }
+
+    expect(described_class.new(child: Ratacharm::View.new(height: 5)).height).to eq(7)
+    expect(described_class.new(child: optional.new).height).to eq(5)
   end
 
   describe "end to end" do

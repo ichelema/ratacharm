@@ -713,6 +713,17 @@ RSpec.describe Ratacharm::ControllerHelpers do
     expect(reading.dispatch_key(key_event("x")).body.assigns[:log]).to eq("x pressed")
   end
 
+  it "keeps a keyless Charming component off the Tab stops of a view without panes" do
+    paneless = Class.new(Charming::Controller) do
+      include Ratacharm::ControllerHelpers
+
+      slot(:badge) { Charming::Components::Badge.new("v1") }
+      slot(:query) { Charming::Components::TextInput.new }
+    end
+
+    expect(build_controller(paneless, app: ControllerHelpersSpec::Application.new).focus.ring).to eq(%i[query])
+  end
+
   it "takes one Tab past a Block around a plain View to the List, end to end" do
     frames = run_app(ControllerHelpersSpec::DeadStops::Application.new, keystroke("tab"), keystroke("enter"), width: 20, height: 10)
 

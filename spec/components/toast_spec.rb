@@ -351,7 +351,7 @@ module ToastSpec
     class ShowView < Ratacharm::View
       def panes(area)
         panes = {list: Rect.new(x: 0, y: 2, width: 20, height: 3)}
-        panes[:input] = Rect.new(x: 0, y: 6, width: flat ? 0 : 20, height: 1) unless hidden
+        panes[:input] = Rect.new(x: 0, y: 6, width: flat ? 0 : 20, height: low ? 0 : 1) unless hidden
         panes[:toast] = toast.rect(area) if notice # the Tab stop after the TextInput
         panes[:lang] = Rect.new(x: 0, y: 7, width: 20, height: 1)
         panes[:color] = Rect.new(x: 0, y: 8, width: 20, height: color.height)
@@ -374,6 +374,7 @@ module ToastSpec
       key "ctrl+d", :open_modal
       key "ctrl+l", :hide_input
       key "ctrl+f", :flatten_input
+      key "ctrl+o", :lower_input
       key "ctrl+e", :keep_notices
       key "ctrl+r", :fail_next
       key "ctrl+x", :add_extra
@@ -397,7 +398,7 @@ module ToastSpec
 
       def show
         draw ShowView.new(list: list, input: input, color: color, toast: toast, notice: @notices&.any?,
-          hidden: @hidden, flat: @flat, extra_shown: @extra, log: @log)
+          hidden: @hidden, flat: @flat, low: @low, extra_shown: @extra, log: @log)
       end
 
       def notify = (@notices = %w[first second]) && show
@@ -433,6 +434,8 @@ module ToastSpec
 
       def flatten_input = (@flat = true) && show
 
+      def lower_input = (@low = true) && show
+
       def keep_notices = (@keep = true) && show
 
       def fail_next = (@fail = true) && show
@@ -444,6 +447,50 @@ module ToastSpec
       def picked(item) = (@log = "picked=#{item}") && show
 
       def submitted(value) = (@log = "submitted=#{value}") && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+end
+
+module ToastSpec
+  # Two Toasts on slots of their own: the first one leaves, and the second
+  # one's on_cancel brings it back.
+  module Pair
+    class ShowView < Ratacharm::View
+      def panes(area)
+        panes = {second: second.rect(area)}
+        panes[:first] = first.rect(area) unless gone
+        panes
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "closed: #{log}"), Rect.new(x: 0, y: 8, width: 30, height: 1))
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+l", :drop_first
+      on_cancel :first, :close_first
+      on_cancel :second, :close_second
+      slot(:first) { Ratacharm::Components::Toast.new(message: "a", anchor: :top_left) }
+      slot(:second) { Ratacharm::Components::Toast.new(message: "b") }
+
+      def show = draw(ShowView.new(first: first, second: second, gone: @gone, log: @log))
+
+      def drop_first = (@gone = true) && show
+
+      def close_first = (@log = "a") && show
+
+      def close_second
+        @gone = false
+        @log = "b"
+        show
+      end
     end
 
     class Application < Charming::Application
@@ -881,6 +928,7 @@ RSpec.describe Ratacharm::Components::Toast do
      "escape closes a Modal" => -> { [*to_toast, keystroke("ctrl+d"), keystroke("escape")] },
      "a new Tab stop comes with the same draw" => -> { [keystroke("ctrl+x"), *to_toast, keystroke("escape")] },
      "the pane of before has no cell left" => -> { [*to_toast, keystroke("ctrl+f"), keystroke("escape")] },
+     "the pane of before has no row left" => -> { [*to_toast, keystroke("ctrl+o"), keystroke("escape")] },
      "the pane of before is gone" => -> { [*to_toast, keystroke("ctrl+l"), keystroke("escape")] },
      "the pane of before is no Tab stop any more" => -> { [*to_toast, keystroke("ctrl+g"), keystroke("escape")] },
      "Tab comes back to the next notice" => -> { [*to_toast, keystroke("escape"), keystroke("tab")] },
@@ -895,6 +943,14 @@ RSpec.describe Ratacharm::Components::Toast do
 
     it "does not go back to the dismissed Toast when the pane it returned to leaves" do
       expect(queued(click(35, 1), release(35, 1), keystroke("ctrl+l"), *typed)).to include("log: picked=beta")
+    end
+
+    it "does not go back to a Toast that comes back with the same draw" do
+      frames = run_app(ToastSpec::Pair::Application.new, keystroke("tab"), keystroke("ctrl+l"), keystroke("escape"), keystroke("escape"),
+        width: 40, height: 10)
+
+      expect(frames.last).to include("closed: b")
+      expect(frames.join).not_to include("closed: a")
     end
 
     it "keeps the focus on an Autocomplete that answers escape" do
