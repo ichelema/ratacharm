@@ -189,9 +189,13 @@ artifacts:
 
 - A click inside a pane goes to the component of the slot with that name, in
   pane-local coordinates, and moves the focus there.
-- Tab cycles over the panes whose component is focusable, in pane order. With an
-  explicit `focus_ring`, Tab keeps the ring's order and members (those that have
-  a pane).
+- Tab cycles over the panes whose component takes keys, in pane order: its
+  `focusable?` says so or, without one (a plain View, a Charming component),
+  it has `handle_key`. An empty slot stays a stop. On a screen where no pane
+  takes keys, every pane whose `focusable?` does not answer false stays a stop,
+  so the keys do not go to a slot shown nowhere. With an explicit
+  `focus_ring`, Tab keeps the ring's order and members (those that have a
+  pane).
 - When the focused pane leaves the screen and no new Tab stop comes with the
   same draw (the pane of an open component, like a Toast, is not new), the
   focus goes back to the pane that had it before, if that pane stayed on the

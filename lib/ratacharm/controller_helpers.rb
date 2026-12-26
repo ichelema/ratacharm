@@ -289,10 +289,20 @@ module Ratacharm
 
     # Tab stops after the draw: an explicit focus_ring keeps its order and
     # members (those with a pane); otherwise every focusable pane, in pane order.
+    # With none, the panes that do not decline stay: no stop at all drops the
+    # layout scope, and the keys reach Charming's ring, slots without a pane too.
     def ratacharm_layout_focus_slots(panes)
       return self.class.focus_ring_slots.select { |name| panes.key?(name) } if self.class.explicit_focus_ring?
 
-      panes.keys.select { |name| ratacharm_focusable_slot?(name) }
+      stops = panes.keys.select { |name| ratacharm_focusable_slot?(name) }
+      stops.empty? ? panes.keys.reject { |name| ratacharm_declines_stop?(name) } : stops
+    end
+
+    # focusable? answering false, on the component or on what its Blocks frame.
+    def ratacharm_declines_stop?(name)
+      component = component_for(name)
+      component = component.child while component.is_a?(Components::Block)
+      component.respond_to?(:focusable?) && !component.focusable?
     end
 
     # A built slot whose component is `open?` (a Select's dropdown, a Form's or

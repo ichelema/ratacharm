@@ -567,6 +567,34 @@ module ControllerHelpersSpec
       def show = draw(MixedView.new)
     end
 
+    # Reading panes only, a Label that declines its stop among them, and a
+    # TextInput declared but shown nowhere.
+    class ReadingView < Ratacharm::View
+      def panes(_area) = %i[stats badge label].each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: row, width: 10, height: 1)] }
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 4, width: 20, height: 1))
+      end
+    end
+
+    class ReadingController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "x", :mark
+      slot(:stats) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Block.new(child: Panel.new)) }
+      slot(:badge) { Charming::Components::Badge.new("v1") }
+      slot(:label) { Ratacharm::Components::Block.new(child: ControllerHelpersSpec::Label.new) }
+      slot(:search) { Ratacharm::Components::TextInput.new }
+
+      def show = draw(ReadingView.new(log: @log))
+
+      def mark = (@log = "x pressed") && show
+    end
+
+    class ReadingApplication < Charming::Application
+      routes { root "reading#show" }
+    end
+
     class Application < Charming::Application
       routes { root "home#show" }
     end
@@ -673,6 +701,16 @@ RSpec.describe Ratacharm::ControllerHelpers do
     mixed.dispatch(:show)
 
     expect(mixed.focus.ring).to eq(%i[blank query])
+  end
+
+  it "keeps the panes that do not decline as stops when none takes keys, so a slot without a pane gets none" do
+    reading = build_controller(ControllerHelpersSpec::DeadStops::ReadingController, app: ControllerHelpersSpec::DeadStops::ReadingApplication.new)
+    reading.dispatch(:show)
+    expect(reading.focus.ring).to eq(%i[stats badge])
+
+    reading.dispatch_key(key_event("x"))
+    expect(reading.send(:component_for, :search).value).to eq("")
+    expect(reading.dispatch_key(key_event("x")).body.assigns[:log]).to eq("x pressed")
   end
 
   it "takes one Tab past a Block around a plain View to the List, end to end" do
