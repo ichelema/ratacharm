@@ -347,6 +347,10 @@ RSpec.describe Ratacharm::Ansi do
       expect(spans("\e[1;4mx\e[4:0my")).to eq([[["x", [nil, nil, %i[bold underlined]]], ["y", [nil, nil, [:bold]]]]])
     end
 
+    it "reads an unknown underline style as underlined, and an empty one as 0" do
+      expect(spans("\e[4:6mx\e[4:my")).to eq([[["x", [nil, nil, [:underlined]]], ["y", nil]]])
+    end
+
     it "keeps the other codes of the sequence, before and after" do
       expect(spans("\e[1;4:3mx")).to eq([[["x", [nil, nil, %i[bold underlined]]]]])
       expect(spans("\e[4:3;31mx")).to eq([[["x", [:red, nil, [:underlined]]]]])
