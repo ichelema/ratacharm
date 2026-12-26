@@ -213,14 +213,16 @@ module Ratacharm
     # An SGR parameter list as lists of codes, each to apply by itself. An empty
     # parameter is 0 (ECMA-48), also the last one: "1;" is bold, then reset. A
     # parameter with sub-parameters ("4:3") is a list of its own: a 38 cut off
-    # before it does not take it for its color. Most lists have none: a long log
-    # has them on every line.
+    # before it does not take it for its color. Slicing is slow for a long log
+    # with SGRs on every line, and most have no ":".
     def sgr_lists(params)
       return [[0]] if params.empty?
-      return [params.split(";", -1).map(&:to_i)] unless params.include?(":")
 
-      lists = params.split(";", -1).slice_when { |before, after| before.include?(":") || after.include?(":") }
-      lists.map { |list| list.first.include?(":") ? colon_codes(list.first) : list.map(&:to_i) }.reject(&:empty?)
+      list = params.split(";", -1)
+      return [list.map(&:to_i)] unless params.include?(":")
+
+      lists = list.slice_when { |before, after| before.include?(":") || after.include?(":") }
+      lists.map { |group| group.first.include?(":") ? colon_codes(group.first) : group.map(&:to_i) }.reject(&:empty?)
     end
 
     # The codes a parameter with ":" sub-parameters (ITU T.416) stands for: every
