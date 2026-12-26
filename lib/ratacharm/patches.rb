@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Compensations for charming bugs (and four for how Ratacharm draws),
-  # applied on require. Each bug fix must stay a no-op where charming already
-  # carries it (the Windows checkout on PR #26's branch).
+  # Compensations for charming bugs (four for how Ratacharm draws and one for
+  # where the focus goes), applied on require. Each bug fix must stay a no-op
+  # where charming already carries it (the Windows checkout on PR #26's branch).
   module Patches
     # charming main rebuilds the pane-local MouseEvent without motion/release, so a
     # drag over a pane reaches its component as a click (fixed upstream by

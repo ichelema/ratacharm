@@ -22,7 +22,8 @@ module Ratacharm
     # When its pane leaves while focused, the focus goes back to the pane
     # that had it before, if that pane stayed on the screen and no new Tab
     # stop comes with the same draw; otherwise to the first pane
-    # (ControllerHelpers, README).
+    # (ControllerHelpers, README). Dismissed but still on the screen with the
+    # next notice, it hands the focus back to that pane too.
     # Give `rect` the area the draw gets: the pane is the drawn box, also
     # where that area reaches past the screen (a layout's wide content_area).
     # The border takes the focus style while focused.

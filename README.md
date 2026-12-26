@@ -203,6 +203,10 @@ artifacts:
   Otherwise Charming's rule holds: the first pane. A handler that wants another
   pane calls `focus.focus(:slot)` with a pane that is a Tab stop already: a
   pane that comes with the same draw is not one yet, and the call does nothing.
+- The focus goes back the same way when the focused component answers
+  `Result.cancelled` and is still `open?` after the draw: a dismissed Toast
+  that shows the next notice, or a component of yours that stays open. The pane
+  to go back to needs a cell on the screen.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
   `focus_ring` entry and no method of the app's controller classes (Charming's
   own, like `screen` or `route`, do not count) is layout-only and is skipped.
@@ -585,7 +589,8 @@ work. When the terminal closes (window, SSH, tmux pane) the app stops and saves
 its session, as on Charming's TTY.
 
 `Ratacharm::Patches` compensates for Charming bugs. Each patch is a no-op where
-Charming already has the fix:
+Charming already has the fix (one more, no bug fix, notes which slot answered
+`Result.cancelled`, for the focus of a dismissed Toast):
 
 - pane-local mouse events keep their drag and release flags (a drag over a pane
   was a click);
