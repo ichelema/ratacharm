@@ -90,11 +90,12 @@ module Ratacharm
       # the screen the controller handed over bounds the pane only, so a frame
       # that grew before the resize event is painted at its own corner.
       def draw(frame, area)
-        box = anchored(area)
+        lines = drawn
+        box = anchored(area, lines)
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, box)
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
-            text: drawn, style: theme_style(:text),
+            text: lines, style: theme_style(:text),
             block: RatatuiRuby::Widgets::Block.new(border_type: :rounded, border_style: border_style, padding: [1, 1, 0, 0])
           ),
           box
@@ -111,9 +112,8 @@ module Ratacharm
         lines
       end
 
-      # The box at the anchored corner of *area*, clipped to it.
-      def anchored(area)
-        lines = drawn
+      # The box around *lines* at the anchored corner of *area*, clipped to it.
+      def anchored(area, lines = drawn)
         text_width = @width || lines.map { |line| Ansi.width(Ansi.content(line)) }.max || 0
         width = [text_width + CHROME, area.width].min
         height = [lines.size + 2, area.height].min
