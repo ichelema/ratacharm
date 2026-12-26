@@ -571,17 +571,50 @@ module ControllerHelpersSpec
       def focusable? = false
     end
 
+    class Card < Ratacharm::Components::Block
+      def focusable? = !@disabled && super
+    end
+
+    # A reading pane and a Select, with a List and a Toast on demand.
+    class MenuView < Ratacharm::View
+      def panes(_area)
+        panes = {panel: Rect.new(x: 0, y: 0, width: 10, height: 1), color: Rect.new(x: 0, y: 1, width: 10, height: color.height)}
+        if full
+          panes[:list] = Rect.new(x: 12, y: 0, width: 10, height: 2)
+          panes[:toast] = Rect.new(x: 24, y: 0, width: 10, height: 2)
+        end
+        panes
+      end
+
+      def draw(frame, area) = color.draw(frame, panes(area)[:color])
+    end
+
+    class MenuController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+s", :fill
+      on_select :color, :show
+      slot(:panel) { Ratacharm::Components::Block.new(child: Panel.new) }
+      slot(:color) { Ratacharm::Components::Select.new(options: %w[red green]) }
+      slot(:list) { Ratacharm::Components::List.new(items: %w[a]) }
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "saved") }
+
+      def show(_ = nil) = draw(MenuView.new(color: color, full: @full))
+
+      def fill = (@full = true) && show
+    end
+
     # Reading panes only, a Label and a Block that decline their stop among
     # them, a Toast on demand, and a TextInput declared but shown nowhere.
     class ReadingView < Ratacharm::View
       def panes(_area)
-        names = %i[stats badge label quiet]
+        names = %i[stats badge label quiet card]
         names << :toast if notice
         names.each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: row, width: 10, height: 1)] }
       end
 
       def draw(frame, area)
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 5, width: 20, height: 1))
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 7, width: 20, height: 1))
       end
     end
 
@@ -592,6 +625,7 @@ module ControllerHelpersSpec
       key "ctrl+s", :notify
       key "ctrl+k", :expire
       on_cancel :toast, :expire
+      slot(:card) { Card.new(child: Panel.new) }
       slot(:quiet) { QuietBlock.new(child: Ratacharm::Components::TextInput.new) }
       slot(:toast) { Ratacharm::Components::Toast.new(message: "saved") }
       slot(:stats) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Block.new(child: Panel.new)) }
@@ -726,7 +760,7 @@ RSpec.describe Ratacharm::ControllerHelpers do
   it "keeps the panes that do not decline as stops when none takes keys, so a slot without a pane gets none" do
     reading = build_controller(ControllerHelpersSpec::DeadStops::ReadingController, app: ControllerHelpersSpec::DeadStops::ReadingApplication.new)
     reading.dispatch(:show)
-    expect(reading.focus.ring).to eq(%i[stats badge])
+    expect(reading.focus.ring).to eq(%i[stats badge card])
 
     reading.dispatch_key(key_event("x"))
     expect(reading.send(:component_for, :search).value).to eq("")
@@ -739,10 +773,37 @@ RSpec.describe Ratacharm::ControllerHelpers do
     reading.dispatch_key(key_event("tab"))
 
     reading.dispatch_key(key_event("ctrl+s"))
-    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge toast], :badge])
+    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge card toast], :badge])
 
     reading.dispatch_key(key_event("ctrl+k"))
-    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge], :badge])
+    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge card], :badge])
+  end
+
+  it "leaves a dead pane off the Tab stops while a Toast shows next to a pane that takes keys" do
+    menu = build_controller(ControllerHelpersSpec::DeadStops::MenuController, app: ControllerHelpersSpec::DeadStops::Application.new)
+    menu.dispatch(:show)
+    menu.dispatch_key(key_event("ctrl+s"))
+
+    expect(menu.focus.ring).to eq(%i[color list toast])
+  end
+
+  # The accepted case: a click reaches the pane and the dropdown stays open.
+  it "brings the dead panes along while an open Select is the only pane that takes keys" do
+    menu = build_controller(ControllerHelpersSpec::DeadStops::MenuController, app: ControllerHelpersSpec::DeadStops::Application.new)
+    menu.dispatch(:show)
+    expect(menu.focus.ring).to eq(%i[color])
+
+    menu.dispatch_key(key_event("enter"))
+    expect([menu.focus.ring, menu.focus.current]).to eq([%i[panel color], :color])
+
+    menu.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 1, y: 0))
+    expect([menu.focus.current, menu.send(:component_for, :color).open?]).to eq([:panel, true])
+
+    menu.dispatch_key(key_event("tab"))
+    expect([menu.focus.current, menu.send(:component_for, :color).open?]).to eq([:color, true])
+
+    menu.dispatch_key(key_event("escape"))
+    expect([menu.focus.ring, menu.focus.current, menu.send(:component_for, :color).open?]).to eq([%i[color], :color, false])
   end
 
   it "keeps a keyless Charming component off the Tab stops of a view without panes" do

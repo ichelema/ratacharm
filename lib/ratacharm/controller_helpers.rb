@@ -302,11 +302,11 @@ module Ratacharm
       panes.keys.reject { |name| ratacharm_declines_stop?(name) }
     end
 
-    # focusable? answering false, on the component or on what its Blocks frame:
-    # a Block's own focusable? only asks the frame's child, a redefined one answers.
+    # focusable? answering false, on the component or on what its Blocks frame. A
+    # Block that says no to a child that takes keys declines for itself.
     def ratacharm_declines_stop?(name)
       component = component_for(name)
-      component = component.child while component.is_a?(Components::Block) && component.method(:focusable?).owner == Components::Block
+      component = component.child while component.is_a?(Components::Block) && component.focusable? == Ratacharm::Component.tab_stop?(component.child)
       component.respond_to?(:focusable?) && !component.focusable?
     end
 

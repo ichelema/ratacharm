@@ -195,7 +195,8 @@ artifacts:
   takes keys (an open component's pane, like a Toast, does not count), every
   pane whose `focusable?` does not answer false stays a stop, so the keys do
   not go to a slot shown nowhere; a `Block` counts as what it frames there,
-  unless a subclass redefines its `focusable?`. With an explicit
+  and one that answers false around a child that takes keys stays off. With an
+  explicit
   `focus_ring`, Tab keeps the ring's order and members (those that have a
   pane).
 - When the focused pane leaves the screen and no new Tab stop comes with the
