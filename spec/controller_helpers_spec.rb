@@ -567,13 +567,21 @@ module ControllerHelpersSpec
       def show = draw(MixedView.new)
     end
 
-    # Reading panes only, a Label that declines its stop among them, and a
-    # TextInput declared but shown nowhere.
+    class QuietBlock < Ratacharm::Components::Block
+      def focusable? = false
+    end
+
+    # Reading panes only, a Label and a Block that decline their stop among
+    # them, a Toast on demand, and a TextInput declared but shown nowhere.
     class ReadingView < Ratacharm::View
-      def panes(_area) = %i[stats badge label].each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: row, width: 10, height: 1)] }
+      def panes(_area)
+        names = %i[stats badge label quiet]
+        names << :toast if notice
+        names.each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: row, width: 10, height: 1)] }
+      end
 
       def draw(frame, area)
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 4, width: 20, height: 1))
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 5, width: 20, height: 1))
       end
     end
 
@@ -581,14 +589,26 @@ module ControllerHelpersSpec
       include Ratacharm::ControllerHelpers
 
       key "x", :mark
+      key "ctrl+s", :notify
+      key "ctrl+k", :expire
+      on_cancel :toast, :expire
+      slot(:quiet) { QuietBlock.new(child: Ratacharm::Components::TextInput.new) }
+      slot(:toast) { Ratacharm::Components::Toast.new(message: "saved") }
       slot(:stats) { Ratacharm::Components::Block.new(child: Ratacharm::Components::Block.new(child: Panel.new)) }
       slot(:badge) { Charming::Components::Badge.new("v1") }
       slot(:label) { Ratacharm::Components::Block.new(child: ControllerHelpersSpec::Label.new) }
       slot(:search) { Ratacharm::Components::TextInput.new }
 
-      def show = draw(ReadingView.new(log: @log))
+      def show = draw(ReadingView.new(log: @log, notice: @notice))
 
       def mark = (@log = "x pressed") && show
+
+      def notify = (@notice = true) && show
+
+      def expire
+        @notice = false
+        show
+      end
     end
 
     class ReadingApplication < Charming::Application
@@ -711,6 +731,18 @@ RSpec.describe Ratacharm::ControllerHelpers do
     reading.dispatch_key(key_event("x"))
     expect(reading.send(:component_for, :search).value).to eq("")
     expect(reading.dispatch_key(key_event("x")).body.assigns[:log]).to eq("x pressed")
+  end
+
+  it "keeps the panes and their focus when a Toast is the only pane that takes keys" do
+    reading = build_controller(ControllerHelpersSpec::DeadStops::ReadingController, app: ControllerHelpersSpec::DeadStops::ReadingApplication.new)
+    reading.dispatch(:show)
+    reading.dispatch_key(key_event("tab"))
+
+    reading.dispatch_key(key_event("ctrl+s"))
+    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge toast], :badge])
+
+    reading.dispatch_key(key_event("ctrl+k"))
+    expect([reading.focus.ring, reading.focus.current]).to eq([%i[stats badge], :badge])
   end
 
   it "keeps a keyless Charming component off the Tab stops of a view without panes" do

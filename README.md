@@ -192,8 +192,10 @@ artifacts:
 - Tab cycles over the panes whose component takes keys, in pane order: its
   `focusable?` says so or, without one (a plain View, a Charming component),
   it has `handle_key`. An empty slot stays a stop. On a screen where no pane
-  takes keys, every pane whose `focusable?` does not answer false stays a stop,
-  so the keys do not go to a slot shown nowhere. With an explicit
+  takes keys (an open component's pane, like a Toast, does not count), every
+  pane whose `focusable?` does not answer false stays a stop, so the keys do
+  not go to a slot shown nowhere; a `Block` counts as what it frames there,
+  unless a subclass redefines its `focusable?`. With an explicit
   `focus_ring`, Tab keeps the ring's order and members (those that have a
   pane).
 - When the focused pane leaves the screen and no new Tab stop comes with the
