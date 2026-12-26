@@ -180,8 +180,30 @@ RSpec.describe Ratacharm::Components::Gauge do
       end
     end
 
+    # A byte order mark or a zero-width space takes no cell: it counted as a second style.
+    it "keeps the color next to characters without a width, alone or among spaces" do
+      ["\uFEFF\e[31mtea", "\e[31mtea\e[0m\u200B", "\e[31mtea\e[0m \u200B"].each do |label|
+        expect(cell_at(described_class.new(value: 0, label: label), 3, 0).fg).to eq(:red), label.inspect
+      end
+    end
+
     it "centers the label without the control characters the draw drops" do
       expect(screen_text(described_class.new(value: 0, label: "\e[31mok\e[0m\n"), width: 10, height: 1)).to eq("    ok    \n")
+    end
+
+    it "takes the same modifiers in another order for the same style" do
+      gauge = described_class.new(value: 0, label: "\e[31;1;3mte\e[0;3;1;31ma")
+
+      expect((3..5).map { |x| cell_at(gauge, x, 0) }.map { |cell| [cell.fg, cell.modifiers] }).to eq([[:red, %i[bold italic]]] * 3)
+    end
+
+    it "keeps the style of a label of spaces only, a colored block, unless it has more than one" do
+      backgrounds = ["\e[42m  \e[0m", "\e[42m  \e[0m\n", "\e[42m \e[41m \e[0m", "\e[42m \e[0m ", "\e[42m \e[0mx"].map do |label|
+        gauge = described_class.new(value: 0, label: label)
+        [cell_at(gauge, 4, 0).bg, cell_at(gauge, 5, 0).bg]
+      end
+
+      expect(backgrounds).to eq([%i[green green], %i[green green], [nil, nil], [nil, nil], [nil, nil]])
     end
 
     it "ignores a leading unstyled space when counting the visible styles" do
@@ -199,7 +221,7 @@ RSpec.describe Ratacharm::Components::Gauge do
     end
 
     it "draws the text without style when the label has more than one visible style" do
-      ["\e[32mok\e[0m \e[31mko\e[0m", "ok \e[31mko\e[0m", "\e[31mok\e[0m ko"].each do |label|
+      ["\e[32mok\e[0m \e[31mko\e[0m", "ok \e[31mko\e[0m", "\e[31mok\e[0m ko", "\e[31mok \e[1mko\e[0m"].each do |label|
         gauge = described_class.new(value: 0, label: label)
 
         expect(screen_text(gauge, width: 10, height: 1)).to eq("  ok ko   \n"), label.inspect

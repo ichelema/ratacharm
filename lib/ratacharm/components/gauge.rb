@@ -100,17 +100,26 @@ module Ratacharm
 
       # A String label reads as UTF-8 with its ANSI SGR runs as styles: ratatui
       # takes a single Text::Span as a label, so only a label whose visible text
-      # has one style keeps it. Spaces and control characters alone are no style.
-      # *bar* is the style of a bar under the label (LineGauge has it beside).
+      # has one style keeps it. *bar* is the style of a bar under the label
+      # (LineGauge has it beside).
       def label_text(bar = nil)
         text = label.respond_to?(:call) ? label.call : label
         return text unless text.is_a?(String)
 
         line = Ansi.row(text)
-        styles = line.spans.select { |span| span.content.match?(/[^[:space:][:cntrl:]]/) }.map(&:style).uniq
-        style = styles.first if styles.size == 1
+        style = shared_style(line.spans)
         style = over_bar(style, bar) if style && bar
         RatatuiRuby::Text::Span.new(content: Ansi.content(line), style: style)
+      end
+
+      # The one style of what *spans* draw, nil for more than one. A span on no
+      # column (a control character, a zero-width space) has none, nor has one of
+      # spaces beside a text. The order of the modifiers makes no other style.
+      def shared_style(spans)
+        drawn = spans.select { |span| Ansi.width(span.content).positive? }
+        words = drawn.select { |span| Ansi.width(span.content.gsub(/[[:space:]]/, "")).positive? }
+        styles = (words.empty? ? drawn : words).map(&:style).uniq { |style| style&.with(modifiers: style.modifiers.sort) }
+        styles.first if styles.size == 1
       end
 
       # The style of a label drawn over the bar. ratatui takes a color the label
