@@ -407,6 +407,15 @@ RSpec.describe Ratacharm::Components::Toast do
       expect(heights).to eq([3, 3, 3])
     end
 
+    # tput sgr0 adds a shift-in to its reset in tmux and screen: the box had an empty row for it.
+    it "drops a line at the end that draws nothing, and keeps one of spaces" do
+      heights = ["\e[31mSaved!\n\e[m\x0f", "Saved!\n\u200B", "Saved!\n\x0f\n\n", "Saved!\n ", "Saved!\n\t", "Saved!\n\x0f\n."].map do |message|
+        described_class.new(message: message).rect(area).height
+      end
+
+      expect(heights).to eq([3, 3, 3, 4, 4, 5])
+    end
+
     it "keeps an empty line in the middle" do
       expect(described_class.new(message: "a\n\nb").rect(area).to_ary).to eq([15, 0, 5, 5])
     end
@@ -414,7 +423,7 @@ RSpec.describe Ratacharm::Components::Toast do
     # A message of escapes only leaves no line, as an empty message did.
     it "hugs the empty box for an empty message or one of escapes only" do
       expect(described_class.new(message: "").rect(area).to_ary).to eq([16, 0, 4, 2])
-      expect(["\e[31m", "\e[31m\e[0m"].map { |message| described_class.new(message: message).rect(area).to_ary }).to all(eq([16, 0, 4, 2]))
+      expect(["\e[31m", "\e[31m\e[0m", "\e[m\x0f"].map { |message| described_class.new(message: message).rect(area).to_ary }).to all(eq([16, 0, 4, 2]))
     end
 
     it "is clipped to the area" do
@@ -520,7 +529,7 @@ RSpec.describe Ratacharm::Components::Toast do
       empty = screen_text(described_class.new(message: ""), width: 8, height: 3)
 
       expect(empty).to eq("    ╭──╮\n    ╰──╯\n        \n")
-      expect(["\e[31m", "\e[31m\e[0m"].map { |message| screen_text(described_class.new(message: message), width: 8, height: 3) }).to all(eq(empty))
+      expect(["\e[31m", "\e[31m\e[0m", "\e[m\x0f"].map { |message| screen_text(described_class.new(message: message), width: 8, height: 3) }).to all(eq(empty))
     end
 
     # The old code raised ArgumentError (invalid byte sequence in US-ASCII) measuring the box.

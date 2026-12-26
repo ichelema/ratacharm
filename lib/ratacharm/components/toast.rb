@@ -104,11 +104,11 @@ module Ratacharm
 
       private
 
-      # The message as drawn: one Line per line in its ANSI colors, the empty
-      # lines at the end dropped as a terminal's last newline.
+      # The message as drawn: one Line per line in its ANSI colors, the lines at
+      # the end that draw nothing dropped as a terminal's last newline.
       def drawn
         lines = Ansi.text(message)
-        lines.pop while lines.any? && lines.last.spans.empty?
+        lines.pop while lines.any? && Ansi.width(Ansi.content(lines.last)).zero?
         lines
       end
 
