@@ -22,6 +22,8 @@ module Ratacharm
     #   any string).
     # - label: drawn left of the line (Charming appends it after the bar);
     #   without one the line shows #percent (" 75%"), where Charming shows nothing.
+    #   A String label keeps its ANSI styling when it has one visible style, like
+    #   Gauge's.
     # - gradient: ["#rrggbb", "#rrggbb"] colors each filled cell along the full
     #   line width, first to last color like Charming's sweep: cells keep their
     #   color as the bar fills. The colors follow Charming's color level.

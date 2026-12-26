@@ -159,6 +159,78 @@ RSpec.describe Ratacharm::Components::Gauge do
     expect(gauge.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))).to be_nil
   end
 
+  describe "ANSI labels" do
+    let(:red) { Charming::UI::Style.new(foreground: "#ff0000") }
+
+    # ratatui read the SGR codes as text: "   [38;2;255;0;0mtea[0m    ".
+    it "draws a Charming-styled label in its color, without escape codes" do
+      gauge = described_class.new(value: 0, label: red.render("tea"))
+
+      expect(screen_text(gauge, width: 10, height: 1)).to eq("   tea    \n")
+      expect((3..5).map { |x| cell_at(gauge, x, 0).fg }).to eq(["#ff0000"] * 3)
+      expect([cell_at(gauge, 0, 0).fg, cell_at(gauge, 9, 0).fg]).to eq([:cyan, :cyan])
+    end
+
+    it "keeps the color of a single style split across runs, a trailing newline or reset" do
+      ["\e[31mte\e[31ma\e[0m", "\e[31mtea\e[0m\n", "\e[31mtea\e[m\x0f"].each do |label|
+        gauge = described_class.new(value: 0, label: label)
+
+        expect(screen_text(gauge, width: 10, height: 1)).to eq("   tea    \n"), label.inspect
+        expect(cell_at(gauge, 3, 0).fg).to eq(:red), label.inspect
+      end
+    end
+
+    it "ignores a leading unstyled space when counting the visible styles" do
+      gauge = described_class.new(value: 0, label: " \e[31mtea\e[0m")
+
+      expect(screen_text(gauge, width: 10, height: 1)).to eq("    tea   \n")
+      expect((3..6).map { |x| cell_at(gauge, x, 0).fg }).to eq([:red] * 4)
+    end
+
+    it "keeps the color when one style spans words separated by an unstyled space" do
+      gauge = described_class.new(value: 0, label: "\e[31m3\e[0m \e[31merrors\e[0m")
+
+      expect(screen_text(gauge, width: 10, height: 1)).to eq(" 3 errors \n")
+      expect((0..9).map { |x| cell_at(gauge, x, 0).fg }).to eq([:cyan] + [:red] * 8 + [:cyan])
+    end
+
+    it "draws the text without style when the label has more than one visible style" do
+      ["\e[32mok\e[0m \e[31mko\e[0m", "ok \e[31mko\e[0m", "\e[31mok\e[0m ko"].each do |label|
+        gauge = described_class.new(value: 0, label: label)
+
+        expect(screen_text(gauge, width: 10, height: 1)).to eq("  ok ko   \n"), label.inspect
+        expect((0..9).map { |x| cell_at(gauge, x, 0).fg }).to all(eq(:cyan)), label.inspect
+      end
+    end
+
+    it "keeps the style of a callable label on every draw" do
+      step = 1
+      gauge = described_class.new(value: 0, label: -> { red.render("step #{step}") })
+
+      expect(screen_text(gauge, width: 10, height: 1)).to eq("  step 1  \n")
+      expect(cell_at(gauge, 2, 0).fg).to eq("#ff0000")
+
+      step = 2
+      expect(screen_text(gauge, width: 10, height: 1)).to eq("  step 2  \n")
+      expect(cell_at(gauge, 2, 0).fg).to eq("#ff0000")
+    end
+
+    it "draws an empty label for one that is empty or only escapes, not the percentage" do
+      ["", "\e[31m\e[0m"].each do |label|
+        gauge = described_class.new(value: 0.5, label: label)
+
+        expect(screen_text(gauge, width: 10, height: 1)).to eq("█████     \n"), label.inspect
+      end
+    end
+
+    it "draws an ANSI message of a TaskProgressEvent in its color" do
+      gauge = described_class.new.progress(progress_event(0, 4, red.render("copying")))
+
+      expect(screen_text(gauge, width: 10, height: 1)).to eq(" copying  \n")
+      expect((0..9).map { |x| cell_at(gauge, x, 0).fg }).to eq([:cyan] + ["#ff0000"] * 7 + [:cyan, :cyan])
+    end
+  end
+
   describe "styling" do
     let(:gauge) { described_class.new(value: 1.0, label: "") }
 

@@ -4,8 +4,11 @@ module Ratacharm
   module Components
     # Progress bar on ratatui's Gauge: fills value / total of the pane and
     # centers a label — the percentage ("42%", #percent) unless `label:` is
-    # given; a callable label is called on every draw. Display only: no keys,
-    # no mouse, no Result (handle_key/handle_mouse return nil).
+    # given; a callable label is called on every draw. A String label's ANSI
+    # styling becomes cell styles when its visible text has one style: ratatui
+    # takes a single Text::Span, so a label with more styles is drawn unstyled.
+    # Display only: no keys, no mouse, no Result (handle_key/handle_mouse
+    # return nil).
     #
     # The default total is 1.0, so a bare value reads as a ratio (0.42 → 42%).
     # value= clamps to 0..total, total= reclamps the value, advance(by) moves
@@ -93,10 +96,16 @@ module Ratacharm
 
       private
 
-      # A String label reads as UTF-8 (Ansi.utf8): ratatui raises on byte reads.
+      # A String label reads as UTF-8 with its ANSI SGR runs as styles: ratatui
+      # takes a single Text::Span as a label, so only a label whose visible text
+      # has one style keeps it. Spaces and control characters alone are no style.
       def label_text
         text = label.respond_to?(:call) ? label.call : label
-        text.is_a?(String) ? Ansi.utf8(text) : text
+        return text unless text.is_a?(String)
+
+        line = Ansi.row(text)
+        styles = line.spans.select { |span| span.content.match?(/[^[:space:][:cntrl:]]/) }.map(&:style).uniq
+        RatatuiRuby::Text::Span.new(content: Ansi.content(line), style: (styles.first if styles.size == 1))
       end
 
       def filled_style

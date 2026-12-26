@@ -6,11 +6,11 @@ module Ratacharm
   module Components
     # Charming's Spinner drawn by ratatui: the current frame, in the theme's
     # :info token (cyan without a theme), then the label after a space
-    # ("⠋ loading"). `style:` picks one of Charming's presets
-    # (Charming::Components::Spinner::STYLES: :line, :dots, :moon, …),
-    # `frames:` overrides it with any array of strings, `index:` is the
-    # starting frame. Display only, one row tall: no keys, no mouse, no
-    # Result.
+    # ("⠋ loading"); the label's ANSI styling becomes cell styles. `style:`
+    # picks one of Charming's presets (Charming::Components::Spinner::STYLES:
+    # :line, :dots, :moon, …), `frames:` overrides it with any array of
+    # strings, `index:` is the starting frame. Display only, one row tall: no
+    # keys, no mouse, no Result.
     #
     # It starts no timer: `tick` advances one frame (wrapping) and returns
     # self, so a controller timer animates it.
@@ -48,9 +48,12 @@ module Ratacharm
       private
 
       def line
-        # ratatui drops a non-UTF-8 span: frame and label read as UTF-8 (Ansi.utf8).
+        # ratatui drops a non-UTF-8 span: frame and label read as UTF-8 (Ansi.utf8, Ansi.row).
         spans = [RatatuiRuby::Text::Span.new(content: Ansi.utf8(frame), style: theme_style(:info, {fg: :cyan}))]
-        spans << RatatuiRuby::Text::Span.new(content: " #{Ansi.utf8(label.to_s)}") if label
+        if label
+          spans << RatatuiRuby::Text::Span.new(content: " ")
+          spans.concat(Ansi.row(label).spans)
+        end
         RatatuiRuby::Text::Line.new(spans: spans)
       end
     end

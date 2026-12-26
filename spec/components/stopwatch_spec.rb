@@ -8,8 +8,8 @@ RSpec.describe Ratacharm::Components::Stopwatch do
 
   def row(component, width) = screen_text(component, width: width, height: 1).chomp
 
-  def cell_at(component, x, y)
-    headless(8, 1) do
+  def cell_at(component, x, y, width: 8)
+    headless(width, 1) do
       Ratacharm::Renderer.new.render(component)
       RatatuiRuby.get_cell_at(x, y)
     end
@@ -120,6 +120,15 @@ RSpec.describe Ratacharm::Components::Stopwatch do
 
     expect(row(read, 10)).to eq("00:00 café")
     expect(row(described_class.new(label: "\xC3\xA9t\xC3\xA9".b), 9)).to eq("00:00 été") # ENV, File.binread
+  end
+
+  # ratatui read the SGR codes as text: "00:00 [38;2;255;0;0mtea[0m".
+  it "draws an ANSI-styled label in its own color, the time without it" do
+    tea = described_class.new(label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
+
+    expect(row(tea, 10)).to eq("00:00 tea ")
+    expect([cell_at(tea, 6, 0, width: 10).fg, cell_at(tea, 8, 0, width: 10).fg]).to eq(["#ff0000", "#ff0000"])
+    expect([cell_at(tea, 0, 0, width: 10).fg, cell_at(tea, 5, 0, width: 10).fg]).to eq([nil, nil])
   end
 
   it "paints with the theme's :text token, ratatui's default without a theme" do

@@ -72,6 +72,16 @@ RSpec.describe Ratacharm::Components::Progressbar do
     expect(screen_text(described_class.new(total: 4, label: -> { "\xC3\xA9t\xC3\xA9".b }).update(2), width: 12, height: 1)).to eq("été ====    \n") # a task's message
   end
 
+  describe "ANSI labels" do
+    # ratatui read the SGR codes as text: "[38;2;255;0;0mtea[0m ===   ".
+    it "draws a Charming-styled label in its color, without escape codes" do
+      bar = described_class.new(total: 4, label: Charming::UI::Style.new(foreground: "#ff0000").render("tea")).update(2)
+
+      expect(screen_text(bar, width: 10, height: 1)).to eq("tea ===   \n")
+      expect(foregrounds(bar, 0..3, width: 10)).to eq(["#ff0000"] * 3 + [nil])
+    end
+  end
+
   it "keeps Gauge's progress API" do
     bar = described_class.new(total: 10)
     bar.progress(Charming::Events::TaskProgressEvent.new(name: :copy, current: 3, total: 4))
@@ -111,10 +121,26 @@ RSpec.describe Ratacharm::Components::Progressbar do
     it "measures the label as ratatui draws it: control characters skipped, numbers and spans as text" do
       sweep = Charming::UI::Gradient.steps(*gradient, 7) # 10 columns minus a 2-column label and the space
 
-      ["a\nb", "a\tb", 42, RatatuiRuby::Text::Span.new(content: "ab")].each do |label|
+      ["a\nb", 42, RatatuiRuby::Text::Span.new(content: "ab")].each do |label|
         bar = described_class.new(total: 1, label: label, gradient: gradient).complete!
         expect(foregrounds(bar, 2..9, width: 10)).to eq([nil] + sweep), "label #{label.inspect}"
       end
+    end
+
+    it "expands a tab in the label, the gradient starting after the expanded text" do
+      bar = described_class.new(total: 1, label: "a\tb", gradient: gradient).complete!
+
+      expect(screen_text(bar, width: 20, height: 1)).to eq("a       b ==========\n")
+      expect(foregrounds(bar, 10..19, width: 20)).to eq(Charming::UI::Gradient.steps(*gradient, 10))
+      expect(foregrounds(bar, 9..9, width: 20)).to eq([nil])
+    end
+
+    it "starts after an ANSI-styled label's visible text" do
+      label = Charming::UI::Style.new(foreground: "#00ff00").render("tea")
+      bar = described_class.new(total: 1, label: label, gradient: gradient).complete!
+
+      expect(screen_text(bar, width: 10, height: 1)).to eq("tea ======\n")
+      expect(foregrounds(bar, 0..9, width: 10)).to eq(["#00ff00"] * 3 + [nil] + Charming::UI::Gradient.steps(*gradient, 6))
     end
 
     it "sweeps from the first to the last color whatever the gradient's length, like Charming" do

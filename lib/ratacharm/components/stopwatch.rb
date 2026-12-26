@@ -6,9 +6,9 @@ module Ratacharm
   module Components
     # Charming's Stopwatch drawn by ratatui, with Charming's own text: the
     # elapsed time as Charming::Components::TimeDisplay formats it, then the
-    # label ("01:05 lap", "1:01:05" past an hour). Elapsed time
-    # accumulates only while running. Display only, one row tall: no keys,
-    # no mouse, no Result.
+    # label ("01:05 lap", "1:01:05" past an hour). ANSI styling in the label
+    # becomes cell styles. Elapsed time accumulates only while running. Display
+    # only, one row tall: no keys, no mouse, no Result.
     #
     # It starts no timer: `tick(seconds = 1)` adds time while running; start,
     # stop, toggle and reset (stops and zeroes) all return self.
@@ -42,7 +42,7 @@ module Ratacharm
       def focusable? = false
 
       def draw(frame, area)
-        text = Ansi.utf8(@stopwatch.render) # Charming's own string: the time, then the label
+        text = Ansi.text(@stopwatch.render) # Charming's own string: the time, then the label
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text, style: theme_style(:text)), area)
       end
     end
