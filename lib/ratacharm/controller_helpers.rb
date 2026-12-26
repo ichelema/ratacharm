@@ -181,8 +181,8 @@ module Ratacharm
     # moved since the last one (a click focuses the Toast it then dismisses).
     # The layout scope is Charming's private state: read with send, a rename
     # fails loudly. Only that scope changes: an open modal keeps the keys.
-    # Returns the layout focus it found, before any move, and whether it left a
-    # component that stays on the screen.
+    # Returns the layout focus it found, before any move, and whether it moved
+    # the focus off a component that stays on the screen.
     def ratacharm_return_layout_focus(cancelled)
       scope = ratacharm_layout_scope
       current = scope&.fetch(:current)
@@ -192,17 +192,17 @@ module Ratacharm
       end
       slots = response&.artifacts&.focus_slots
       before = @ratacharm_layout_focus_before
-      return current unless current && slots
-      # The slot first: a focus_ring entry without a component has no open? to ask.
-      dismissed = current == cancelled && slots.include?(current) && ratacharm_open?(component_for(current))
-      return current if slots.include?(current) && !(dismissed && slots.include?(before) && ratacharm_visible_pane?(before))
+      return current, false unless current && slots
 
-      if scope[:ring].include?(before) && (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
-        # A pane that left too sends define_layout to the first pane, as before.
-        scope[:current] = before
-        return current, dismissed
-      end
-      current
+      stayed = slots.include?(current)
+      # The slot first: a focus_ring entry without a component has no open? to ask.
+      dismissed = stayed && current == cancelled && ratacharm_open?(component_for(current))
+      gives_back = !stayed || (dismissed && slots.include?(before) && ratacharm_visible_pane?(before))
+      moves = gives_back && scope[:ring].include?(before) &&
+        (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
+      # A pane that left too sends define_layout to the first pane, as before.
+      scope[:current] = before if moves
+      [current, moves && dismissed]
     end
 
     # A pane of this draw with a cell on the screen.
