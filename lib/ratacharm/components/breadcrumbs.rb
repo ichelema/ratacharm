@@ -4,10 +4,12 @@ module Ratacharm
   module Components
     # Navigation trail on one row, like `Home › Projects › App`: the current
     # (last) item in the theme's :title style (bold without a theme),
-    # ancestors and separators :muted. Labels are the items' `to_s`; refresh
-    # the trail with `items=`. No keys, so no Tab stop (`focusable?` false);
-    # an explicit focus_ring can still focus it, and then the whole trail
-    # takes the focus style.
+    # ancestors and separators :muted. Labels are the items' `to_s`; ANSI
+    # styling in a label becomes cell styles over the item's own style, so
+    # Charming-styled crumbs keep their colors. Refresh the trail with
+    # `items=`. No keys, so no Tab stop (`focusable?` false); an explicit
+    # focus_ring can still focus it, and then the whole trail takes the
+    # focus style.
     #
     # handle_mouse: a pane-local click on an item → Result.selected(item) —
     # the item itself, not its label. Separators, other rows and the space
@@ -39,11 +41,11 @@ module Ratacharm
       def focusable? = false
 
       def draw(frame, area)
-        *ancestors, current = items.map { |item| label(item) }
+        *ancestors, current = items.map { |item| Ansi.row(item) }
         muted = style_for(:muted, {fg: :dark_gray})
-        separator = span(label(@separator), muted)
-        spans = ancestors.flat_map { |text| [span(text, muted), separator] }
-        spans << span(current, style_for(:title, {modifiers: [:bold]})) if current
+        separator = segment(Ansi.row(@separator), muted)
+        spans = ancestors.flat_map { |line| [*segment(line, muted), *separator] }
+        spans.concat(segment(current, style_for(:title, {modifiers: [:bold]}))) if current
         frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: RatatuiRuby::Text::Line.new(spans: spans)), area)
       end
 
@@ -51,20 +53,32 @@ module Ratacharm
 
       def style_for(token, fallback) = focused ? focus_style : theme_style(token, fallback)
 
-      def span(content, style) = RatatuiRuby::Text::Span.new(content: content, style: style)
+      # The spans of an item or of the separator, their own colors over *base*;
+      # while focused the focus style alone, so that it shows on every cell.
+      def segment(line, base)
+        line.spans.map { |span| span.with(style: focused ? base : over(base, span.style)) }
+      end
 
-      # An item's (or the separator's) to_s with tabs expanded: ratatui drops "\t", so draw and measure this.
-      def label(item) = Ansi.expand_tabs(Ansi.utf8(item.to_s), 0).first
+      # *style* (nil for none) over *base*, a Hash or a Style, as ratatui paints a
+      # Span over its Line: here every item has a base of its own on the one Line.
+      def over(base, style)
+        return base unless style
+
+        base = RatatuiRuby::Style::Style.new(**base.to_h)
+        base.with(**style.to_h.slice(:fg, :bg, :underline_color).compact, modifiers: base.modifiers | style.modifiers)
+      end
+
+      def columns(label) = Ansi.width(Ansi.content(Ansi.row(label)))
 
       # Walks the drawn segments (item, separator, item, …) to the one covering
       # column x: Result.selected for an item, nil for a separator or past the end.
       def item_at(x)
         right = 0
         items.each do |item|
-          right += RatatuiRuby::Text.width(label(item))
+          right += columns(item)
           return Result.selected(item) if x < right
 
-          right += RatatuiRuby::Text.width(label(@separator))
+          right += columns(@separator)
           return nil if x < right
         end
         nil

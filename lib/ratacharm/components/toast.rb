@@ -9,9 +9,10 @@ module Ratacharm
     # :warn, :error. The theme's token of the same name colors the border when
     # the theme has one (:info, :warn), else cyan / green / yellow / red. The
     # box hugs the message; `width:` fixes the text width instead (Charming's
-    # meaning: longer lines are clipped, the box adds 4 columns). A callable
-    # message shows a live value; `message=`/`kind=` reuse one slot for every
-    # notification.
+    # meaning: longer lines are clipped, the box adds 4 columns). ANSI styling
+    # in the message becomes cell styles, so Charming-styled messages keep
+    # their colors. A callable message shows a live value; `message=`/`kind=`
+    # reuse one slot for every notification.
     #
     # Draw it LAST with the full screen area: it clears its own backdrop.
     # Showing and expiring it is the app's job, as in Charming (e.g. a timer
@@ -102,12 +103,18 @@ module Ratacharm
 
       private
 
-      def drawn = Ansi.expand_rows(message)
+      # The message as drawn: one Line per line in its ANSI colors, the empty
+      # lines at the end dropped as a terminal's last newline.
+      def drawn
+        lines = Ansi.text(message)
+        lines.pop while lines.any? && lines.last.spans.empty?
+        lines
+      end
 
       # The box at the anchored corner of *area*, clipped to it.
       def anchored(area)
-        lines = drawn.split("\n")
-        text_width = @width || lines.map { |line| Ansi.width(line) }.max || 0
+        lines = drawn
+        text_width = @width || lines.map { |line| Ansi.width(Ansi.content(line)) }.max || 0
         width = [text_width + CHROME, area.width].min
         height = [lines.size + 2, area.height].min
         right, bottom = ANCHORS.fetch(@anchor)
