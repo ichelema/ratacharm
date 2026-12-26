@@ -8,8 +8,8 @@ RSpec.describe Ratacharm::Components::Timer do
 
   def row(component, width) = screen_text(component, width: width, height: 1).chomp
 
-  def cell_at(component, x, y)
-    headless(8, 1) do
+  def cell_at(component, x, y, width: 8)
+    headless(width, 1) do
       Ratacharm::Renderer.new.render(component)
       RatatuiRuby.get_cell_at(x, y)
     end
@@ -30,6 +30,26 @@ RSpec.describe Ratacharm::Components::Timer do
 
     expect(row(read, 10)).to eq("00:05 café")
     expect(row(described_class.new(duration: 5, label: "\xC3\xA9t\xC3\xA9".b), 9)).to eq("00:05 été") # ENV, File.binread
+  end
+
+  # ratatui read the SGR codes as text: "02:30 [38;2;255;0;0mtea[0m".
+  it "draws an ANSI-styled label in its own color, the time without it" do
+    tea = described_class.new(duration: 150, label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
+
+    expect(row(tea, 10)).to eq("02:30 tea ")
+    expect([cell_at(tea, 6, 0, width: 10).fg, cell_at(tea, 8, 0, width: 10).fg]).to eq(["#ff0000", "#ff0000"])
+    expect([cell_at(tea, 0, 0, width: 10).fg, cell_at(tea, 5, 0, width: 10).fg]).to eq([nil, nil])
+  end
+
+  it "keeps the label's color when expired, the time yellow" do
+    tea = described_class.new(duration: 1, label: "\e[38;2;255;0;0mtea\e[0m").tick
+
+    expect(row(tea, 10)).to eq("00:00 tea ")
+    expect([cell_at(tea, 0, 0, width: 10).fg, cell_at(tea, 6, 0, width: 10).fg]).to eq([:yellow, "#ff0000"])
+  end
+
+  it "expands a tab in the label from the start of the row" do
+    expect(row(described_class.new(duration: 5, label: "a\tb"), 10)).to eq("00:05 a b ")
   end
 
   it "counts down one second per tick by default, clamped at zero, returning itself" do

@@ -5,7 +5,8 @@ module Ratacharm
     # One-line playback indicator for a Charming::Audio::Player, like Charming's
     # Audio: "▶ label" while the player is playing (theme :info, green without
     # a theme), "■ label" when stopped (:muted, dark gray); without a label,
-    # just the glyph. Display only: no keys, no mouse, no Result, no Tab stop.
+    # just the glyph. The label's ANSI styling becomes cell styles. Display
+    # only: no keys, no mouse, no Result, no Tab stop.
     #
     # The player only spawns the sound; this component reads `playing?` on
     # every draw. Keep it live with a controller timer that re-renders while
@@ -42,11 +43,22 @@ module Ratacharm
         glyph = playing ? "▶" : "■"
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
-            text: label ? "#{glyph} #{Ansi.utf8(label.to_s)}" : glyph, # the glyph and a byte read do not join
+            text: text(glyph),
             style: playing ? theme_style(:info, {fg: :green}) : theme_style(:muted, {fg: :dark_gray})
           ),
           area
         )
+      end
+
+      private
+
+      # The label is converted without the glyph: a byte read does not join it, and
+      # the tab stops count from the start of the label.
+      def text(glyph)
+        return glyph unless label
+
+        first, *rest = Ansi.text(label.to_s)
+        [first.with(spans: ["#{glyph} ", *first.spans]), *rest]
       end
     end
   end

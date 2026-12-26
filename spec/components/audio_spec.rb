@@ -56,6 +56,13 @@ RSpec.describe Ratacharm::Components::Audio do
     end
   end
 
+  def cell_at(component, x, width: 12)
+    headless(width, 1) do
+      Ratacharm::Renderer.new.render(component)
+      RatatuiRuby.get_cell_at(x, 0)
+    end
+  end
+
   it "shows ▶ and the label while playing, ■ once stopped, reading the player on every draw" do
     expect(screen_text(audio, width: 12, height: 1)).to eq("▶ chime.wav \n")
 
@@ -91,6 +98,27 @@ RSpec.describe Ratacharm::Components::Audio do
     player.playing = true
     expect(screen_text(described_class.new(player: player, label: bytes), width: 13, height: 1)).to eq("▶ canción.wav\n")
     expect(screen_text(described_class.new(player: player, label: "a\xFFb".b), width: 5, height: 1)).to eq("▶ a\u{FFFD}b\n")
+  end
+
+  # ratatui read the SGR codes as text: "▶ [38;2;255;0;0mtea[0m".
+  it "draws an ANSI-styled label in its own color, the glyph keeping the player's" do
+    styled = described_class.new(player: player, label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
+
+    expect(screen_text(styled, width: 6, height: 1)).to eq("▶ tea \n")
+    expect([cell_at(styled, 0).fg, cell_at(styled, 2).fg, cell_at(styled, 4).fg]).to eq([:green, "#ff0000", "#ff0000"])
+
+    player.playing = false
+    expect([cell_at(styled, 0).fg, cell_at(styled, 2).fg]).to eq([:dark_gray, "#ff0000"])
+  end
+
+  it "draws a label with a newline on two rows, the glyph before the first" do
+    two = described_class.new(player: player, label: "one\ntwo")
+
+    expect(screen_text(two, width: 10, height: 2)).to eq("▶ one     \ntwo       \n")
+  end
+
+  it "expands a tab in the label from the start of the label" do
+    expect(screen_text(described_class.new(player: player, label: "a\tb"), width: 12, height: 1)).to eq("▶ a       b \n")
   end
 
   it "paints playing green and stopped dark gray without a theme, :info and :muted with one" do

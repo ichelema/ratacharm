@@ -92,6 +92,18 @@ RSpec.describe Ratacharm::Components::Spinner do
     expect { described_class.new(frames: []) }.to raise_error(ArgumentError, "frames cannot be empty")
   end
 
+  # ratatui read the SGR codes as text: "- [38;2;255;0;0mtea[0m".
+  it "draws an ANSI-styled label in its own color, the frame keeping :info" do
+    spinner = described_class.new(label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
+
+    expect(screen_text(spinner, width: 6, height: 1)).to eq("- tea \n")
+    expect([cell_at(spinner, 0, 0).fg, cell_at(spinner, 2, 0).fg, cell_at(spinner, 4, 0).fg]).to eq([:cyan, "#ff0000", "#ff0000"])
+  end
+
+  it "expands a tab in the label from the start of the label" do
+    expect(screen_text(described_class.new(label: "a\tb"), width: 12, height: 1)).to eq("- a       b \n")
+  end
+
   it "paints the frame with :info — cyan without a theme — and the label as :text" do
     spinner = described_class.new(label: "load")
     expect([cell_at(spinner, 0, 0).fg, cell_at(spinner, 2, 0).fg]).to eq([:cyan, nil])

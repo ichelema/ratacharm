@@ -8,8 +8,9 @@ module Ratacharm
     # advance, progress(event), live label): the label sits on the left
     # (#percent by default, padded like ratatui's " 42%"), then the line —
     # filled_symbol for the done part, unfilled_symbol for the rest, one
-    # single-width character each (one per cell). Display only, like Gauge. It
-    # draws on the top row of its pane, so a one-row pane fits it.
+    # single-width character each (one per cell). A String label keeps its ANSI
+    # styling like Gauge's. Display only, like Gauge. It draws on the top row of
+    # its pane, so a one-row pane fits it.
     #
     #   slot(:upload) { Ratacharm::Components::LineGauge.new(filled_symbol: "━", unfilled_symbol: "─") }
     #   on_task_progress :upload, action: :uploading

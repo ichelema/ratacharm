@@ -6,7 +6,7 @@ module Ratacharm
   # SGR runs as styled Text::Spans. Every other escape (cursor moves, OSC titles,
   # hyperlinks) is dropped: ratatui owns the cells.
   module Ansi
-    SGR_SPLIT = /(\e\[[0-9;]*m)/
+    SGR_SPLIT = /(\e\[[0-9;:]*m)/
     # OSC (…BEL or …ST); DCS, APC, PM and SOS strings up to their ST, payload
     # included; any CSI (in strip the SGRs too); nF escapes (ESC ( B); two-byte
     # escapes (ESC 7, ESC c). The strings come before the two-byte escapes, which
@@ -163,6 +163,13 @@ module Ratacharm
       string.include?("\t") ? string.split("\n", -1).map { |line| expand_tabs(line, 0).first }.join("\n") : string
     end
 
+    # *string* (any object: its to_s) as the one Line of a place where ratatui
+    # draws one row, a label: in its ANSI colors, with its tabs expanded.
+    def row(string) = line(utf8(string.to_s), blank_state)
+
+    # The text of a Line of row or text as ratatui draws it, without its colors.
+    def content(line) = visible(line.spans.map(&:content).join)
+
     # The spans of a Line (ratatui takes Strings among them) with their tabs expanded.
     def expand_spans(spans)
       contents = spans.map { |span| span_text(span) }
@@ -193,14 +200,45 @@ module Ratacharm
       RatatuiRuby::Style::Style.new(fg: state[:fg], bg: state[:bg], underline_color: state[:underline_color], modifiers: state[:modifiers].dup)
     end
 
-    # Applies one SGR parameter list ("1;38;5;202") to the running state. An
-    # empty parameter is 0 (ECMA-48), also the last one: "1;" is bold, then reset.
+    # Applies one SGR parameter list ("1;38;5;202") to the running state.
     def apply(params, state)
-      codes = params.split(";", -1).map(&:to_i)
-      codes = [0] if codes.empty?
-      index = 0
-      while index < codes.length
-        index += apply_code(codes, index, state)
+      sgr_lists(params).each do |codes|
+        index = 0
+        while index < codes.length
+          index += apply_code(codes, index, state)
+        end
+      end
+    end
+
+    # An SGR parameter list as lists of codes, each to apply by itself. An empty
+    # parameter is 0 (ECMA-48), also the last one: "1;" is bold, then reset. A
+    # parameter with sub-parameters ("4:3") is a list of its own: a 38 cut off
+    # before it does not take it for its color. Slicing is slow for a long log
+    # with SGRs on every line, and most have no ":".
+    def sgr_lists(params)
+      return [[0]] if params.empty?
+
+      list = params.split(";", -1)
+      return [list.map(&:to_i)] unless params.include?(":")
+
+      lists = list.slice_when { |before, after| before.include?(":") || after.include?(":") }
+      lists.map { |group| group.first.include?(":") ? colon_codes(group.first) : group.map(&:to_i) }.reject(&:empty?)
+    end
+
+    # The codes a parameter with ":" sub-parameters (ITU T.416) stands for: every
+    # underline style is the one ratatui has, and a truecolor has a color space
+    # before its components when it has more than three values. No codes for a
+    # group with another meaning.
+    def colon_codes(param)
+      code, kind, *values = param.split(":", -1).map(&:to_i)
+      case [code, kind]
+      in [4, 0] then [24]
+      in [4, _] then [4]
+      in [38 | 48 | 58, 5] then [code, 5, values.first.to_i]
+      in [38 | 48 | 58, 2]
+        values.shift if values.length > 3
+        [code, 2, *Array.new(3) { |index| values[index].to_i }]
+      else []
       end
     end
 

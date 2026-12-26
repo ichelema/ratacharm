@@ -34,6 +34,47 @@ RSpec.describe Ratacharm::Components::Badge do
     expect(cell(described_class.new(label: "ok", token: :warn), 1).modifiers).to eq([:reversed])
   end
 
+  # ratatui drew "[38;2;255;0;0mtea[0m": a Charming-styled label's codes become cell styles over the pill's own.
+  it "draws an ANSI-styled label in its colors, the pill's style on every cell" do
+    badge = described_class.new(label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
+
+    expect([badge.label, badge.width]).to eq(["tea", 5])
+    expect(screen_text(badge, width: 8, height: 1)).to eq(" tea    \n")
+    expect((0..4).map { |x| cell(badge, x).fg }).to eq([nil, "#ff0000", "#ff0000", "#ff0000", nil])
+    expect((0..4).map { |x| cell(badge, x).modifiers }).to eq([[:reversed]] * 5)
+    expect([cell(badge, 5).fg, cell(badge, 5).modifiers]).to eq([nil, []])
+
+    badge.app_theme = nord
+    selected = Ratacharm::Theme.style(nord, :selected)
+    expect((0..4).map { |x| cell(badge, x).bg }).to eq([selected.bg] * 5)
+    expect([cell(badge, 0).fg, cell(badge, 2).fg]).to eq([selected.fg, "#ff0000"])
+  end
+
+  it "keeps a color the label leaves open off the trailing space" do
+    badge = described_class.new(label: "\e[31mtea")
+
+    expect((0..4).map { |x| cell(badge, x).fg }).to eq([nil, :red, :red, :red, nil])
+  end
+
+  it "keeps each color of a label with more than one" do
+    badge = described_class.new(label: "\e[31mred \e[32mgreen\e[0m")
+
+    expect(screen_text(badge, width: 12, height: 1)).to eq(" red green  \n")
+    expect((1..9).map { |x| cell(badge, x, width: 12).fg }).to eq([:red] * 4 + [:green] * 5)
+  end
+
+  # Text.width read "a\nb" as its widest line: the pill was a column short of what it drew.
+  it "counts a newline in the label as no column, as the draw does" do
+    badge = described_class.new(label: "a\nb")
+
+    expect(badge.width).to eq(4)
+    expect(screen_text(badge, width: 6, height: 1)).to eq(" ab   \n")
+  end
+
+  it "gives back the label without the control characters the draw drops" do
+    expect(["a\nb", "\e[31mok\e[m\x0f", "a\tb"].map { |label| described_class.new(label: label).label }).to eq(["ab", "ok", "a       b"])
+  end
+
   it "measures its width in display columns, so a pane sized with it fits the pill" do
     badge = described_class.new(label: "日本")
 

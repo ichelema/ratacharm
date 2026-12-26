@@ -76,6 +76,51 @@ RSpec.describe Ratacharm::Components::Breadcrumbs do
     expect([cell(crumbs, 18).fg, cell(crumbs, 18).modifiers]).to eq([Ratacharm::Theme.style(nord, :title).fg, [:bold]])
   end
 
+  # ratatui drew "[31mHome[0m › [34m › [0m": a Charming-styled item's codes become cell styles over the trail's.
+  it "draws ANSI-styled items and separator in their colors over the trail's styles" do
+    trail = described_class.new(items: ["\e[31mHome\e[0m", "Projects", "App"], separator: "\e[34m › \e[0m")
+
+    expect(screen_text(trail, width: 24, height: 1)).to eq("Home › Projects › App   \n")
+    expect((0..3).map { |x| cell(trail, x).fg }).to eq([:red] * 4)
+    expect((4..6).map { |x| cell(trail, x).fg }).to eq([:blue] * 3)
+    expect((7..14).map { |x| cell(trail, x).fg }).to eq([:dark_gray] * 8)
+    expect([cell(trail, 18).fg, cell(trail, 18).modifiers]).to eq([nil, [:bold]])
+
+    trail.app_theme = nord
+    muted = Ratacharm::Theme.style(nord, :muted)
+    title = Ratacharm::Theme.style(nord, :title)
+    expect([cell(trail, 0).fg, cell(trail, 7).fg, cell(trail, 18).fg]).to eq([:red, muted.fg, title.fg])
+    expect([cell(trail, 0).bg, cell(trail, 7).bg, cell(trail, 18).bg]).to eq([muted.bg, muted.bg, title.bg])
+  end
+
+  it "adds a label's modifiers to the trail's style" do
+    trail = described_class.new(items: ["Home", "\e[1mProjects", "App"])
+
+    expect([cell(trail, 7).fg, cell(trail, 7).modifiers]).to eq([:dark_gray, [:bold]])
+    trail.app_theme = nord
+    expect([cell(trail, 7).fg, cell(trail, 7).modifiers]).to eq([Ratacharm::Theme.style(nord, :muted).fg, [:bold]])
+  end
+
+  it "paints a label's background and underline color, the trail's color staying on its text" do
+    first = cell(described_class.new(items: ["\e[44;4;58;5;31mHome", "App"]), 0)
+
+    expect([first.fg, first.bg, first.underline_color, first.modifiers]).to eq([:dark_gray, :blue, :indexed_31, [:underlined]])
+  end
+
+  it "keeps the current item's bold under its own color" do
+    trail = described_class.new(items: ["Home", "\e[31mApp\e[0m"])
+
+    expect([cell(trail, 7).fg, cell(trail, 7).modifiers]).to eq([:red, [:bold]])
+  end
+
+  it "ends a color a label leaves open before the separator and the next item" do
+    trail = described_class.new(items: ["\e[31mHome", "App"])
+
+    expect((0..3).map { |x| cell(trail, x).fg }).to eq([:red] * 4)
+    expect((4..6).map { |x| cell(trail, x).fg }).to eq([:dark_gray] * 3)
+    expect((7..9).map { |x| cell(trail, x).fg }).to eq([nil] * 3)
+  end
+
   # No Tab stop, but an explicit focus_ring can focus it: focus must show even with no keys to press.
   it "paints the whole trail with the focus style while focused" do
     crumbs.focused = true
@@ -83,6 +128,13 @@ RSpec.describe Ratacharm::Components::Breadcrumbs do
 
     crumbs.app_theme = nord
     expect([cell(crumbs, 0).fg, cell(crumbs, 5).fg]).to all(eq(Ratacharm::Theme.style(nord, :title).fg))
+  end
+
+  it "takes only the focus style while focused, dropping the items' colors" do
+    colored = described_class.new(items: ["\e[31mHome\e[0m", "\e[1;32mProjects\e[0m", "\e[34mApp\e[0m"])
+    colored.focused = true
+
+    expect([0, 4, 7, 14, 18].map { |x| [cell(colored, x).fg, cell(colored, x).modifiers] }).to all(eq([:yellow, [:bold]]))
   end
 
   describe "clicks" do
@@ -109,6 +161,17 @@ RSpec.describe Ratacharm::Components::Breadcrumbs do
       wide = described_class.new(items: %w[日本 x])
 
       expect([3, 4, 6, 7].map { |x| wide.handle_mouse(pane_click(x)) }).to eq([result.selected("日本"), nil, nil, result.selected("x")])
+    end
+
+    it "measure ANSI-styled items and separator by their visible text, carrying the item's own codes" do
+      home = "\e[31mHome\e[0m"
+      trail = described_class.new(items: [home, "\e[32mProjects\e[0m", "\e[34mApp\e[0m"], separator: "\e[1m › \e[0m")
+
+      expect([0, 3, 7, 14, 18, 20].map { |x| trail.handle_mouse(pane_click(x)) }).to eq(
+        [result.selected(home)] * 2 + [result.selected("\e[32mProjects\e[0m")] * 2 + [result.selected("\e[34mApp\e[0m")] * 2
+      )
+      expect(trail.handle_mouse(pane_click(3)).value).to equal(home)
+      expect([4, 6, 15, 17, 21, 24].map { |x| trail.handle_mouse(pane_click(x)) }).to all(be_nil)
     end
 
     # ratatui drops "\t" while Text.width counts it: clicks landed one column off.

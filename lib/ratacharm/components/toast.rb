@@ -9,9 +9,10 @@ module Ratacharm
     # :warn, :error. The theme's token of the same name colors the border when
     # the theme has one (:info, :warn), else cyan / green / yellow / red. The
     # box hugs the message; `width:` fixes the text width instead (Charming's
-    # meaning: longer lines are clipped, the box adds 4 columns). A callable
-    # message shows a live value; `message=`/`kind=` reuse one slot for every
-    # notification.
+    # meaning: longer lines are clipped, the box adds 4 columns). ANSI styling
+    # in the message becomes cell styles, so Charming-styled messages keep
+    # their colors. A callable message shows a live value; `message=`/`kind=`
+    # reuse one slot for every notification.
     #
     # Draw it LAST with the full screen area: it clears its own backdrop.
     # Showing and expiring it is the app's job, as in Charming (e.g. a timer
@@ -89,11 +90,12 @@ module Ratacharm
       # the screen the controller handed over bounds the pane only, so a frame
       # that grew before the resize event is painted at its own corner.
       def draw(frame, area)
-        box = anchored(area)
+        lines = drawn
+        box = anchored(area, lines)
         frame.render_widget(RatatuiRuby::Widgets::Clear.new, box)
         frame.render_widget(
           RatatuiRuby::Widgets::Paragraph.new(
-            text: drawn, style: theme_style(:text),
+            text: lines, style: theme_style(:text),
             block: RatatuiRuby::Widgets::Block.new(border_type: :rounded, border_style: border_style, padding: [1, 1, 0, 0])
           ),
           box
@@ -102,12 +104,17 @@ module Ratacharm
 
       private
 
-      def drawn = Ansi.expand_rows(message)
+      # The message as drawn: one Line per line in its ANSI colors, the lines at
+      # the end that draw nothing dropped as a terminal's last newline.
+      def drawn
+        lines = Ansi.text(message)
+        lines.pop while lines.any? && Ansi.width(Ansi.content(lines.last)).zero?
+        lines
+      end
 
-      # The box at the anchored corner of *area*, clipped to it.
-      def anchored(area)
-        lines = drawn.split("\n")
-        text_width = @width || lines.map { |line| Ansi.width(line) }.max || 0
+      # The box around *lines* at the anchored corner of *area*, clipped to it.
+      def anchored(area, lines = drawn)
+        text_width = @width || lines.map { |line| Ansi.width(Ansi.content(line)) }.max || 0
         width = [text_width + CHROME, area.width].min
         height = [lines.size + 2, area.height].min
         right, bottom = ANCHORS.fetch(@anchor)

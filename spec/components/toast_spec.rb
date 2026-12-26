@@ -393,6 +393,39 @@ RSpec.describe Ratacharm::Components::Toast do
       expect(described_class.new(message: "hi", width: 12).rect(area).to_ary).to eq([4, 0, 16, 3])
     end
 
+    # ratatui read the codes as text: the box measured and drew "[38;2;255;0;0mSaved![0m".
+    it "measures an ANSI-styled message on its visible text, keeping the message's codes" do
+      colored = described_class.new(message: Charming::UI::Style.new(foreground: "#ff0000").render("Saved!"))
+
+      expect(colored.message).to eq("\e[38;2;255;0;0mSaved!\e[0m")
+      expect(colored.rect(area).to_ary).to eq(toast.rect(area).to_ary)
+    end
+
+    it "drops empty lines at the end, as a terminal's last newline" do
+      heights = ["Saved!\n", "\e[31mSaved!\n\e[0m", "Saved!\r\n\r\n"].map { |message| described_class.new(message: message).rect(area).height }
+
+      expect(heights).to eq([3, 3, 3])
+    end
+
+    # tput sgr0 adds a shift-in to its reset in tmux and screen: the box had an empty row for it.
+    it "drops a line at the end that draws nothing, and keeps one of spaces" do
+      heights = ["\e[31mSaved!\n\e[m\x0f", "Saved!\n\u200B", "Saved!\n\x0f\n\n", "Saved!\n ", "Saved!\n\t", "Saved!\n\x0f\n."].map do |message|
+        described_class.new(message: message).rect(area).height
+      end
+
+      expect(heights).to eq([3, 3, 3, 4, 4, 5])
+    end
+
+    it "keeps an empty line in the middle" do
+      expect(described_class.new(message: "a\n\nb").rect(area).to_ary).to eq([15, 0, 5, 5])
+    end
+
+    # A message of escapes only leaves no line, as an empty message did.
+    it "hugs the empty box for an empty message or one of escapes only" do
+      expect(described_class.new(message: "").rect(area).to_ary).to eq([16, 0, 4, 2])
+      expect(["\e[31m", "\e[31m\e[0m", "\e[m\x0f"].map { |message| described_class.new(message: message).rect(area).to_ary }).to all(eq([16, 0, 4, 2]))
+    end
+
     it "is clipped to the area" do
       expect(described_class.new(message: "a long message").rect(RatatuiRuby::Layout::Rect.new(width: 8, height: 2)).to_ary).to eq([0, 0, 8, 2])
       expect(toast.rect(RatatuiRuby::Layout::Rect.new).to_ary).to eq([0, 0, 0, 0])
@@ -468,6 +501,35 @@ RSpec.describe Ratacharm::Components::Toast do
         "xxxxxxx╰───────────╯",
         "xxxxxxxxxxxxxxxxxxxx"
       ])
+    end
+
+    # ratatui drew the codes as text inside the box.
+    it "draws an ANSI-styled message clean in its colors, the border keeping the kind's" do
+      colored = described_class.new(message: Charming::UI::Style.new(foreground: "#ff0000").render("Saved!"), kind: :success)
+
+      expect(rows(over_backdrop(colored))).to eq(rows(over_backdrop(described_class.new(message: "Saved!", kind: :success))))
+      expect((12..17).map { |x| cell(colored, x, 1).fg }).to eq(["#ff0000"] * 6)
+      expect([cell(colored, 10, 0).fg, cell(colored, 11, 1).fg]).to eq([:green, nil])
+    end
+
+    it "carries a color open across a newline to the next line" do
+      two = described_class.new(message: "\e[31mSaved\nsoon")
+
+      expect(rows(over_backdrop(two, height: 5))).to eq([
+        "xxxxxxxxxxx╭───────╮",
+        "xxxxxxxxxxx│ Saved │",
+        "xxxxxxxxxxx│ soon  │",
+        "xxxxxxxxxxx╰───────╯",
+        "xxxxxxxxxxxxxxxxxxxx"
+      ])
+      expect([cell(two, 13, 1, height: 5).fg, cell(two, 13, 2, height: 5).fg]).to eq([:red, :red])
+    end
+
+    it "draws the empty box for an empty message or one of escapes only" do
+      empty = screen_text(described_class.new(message: ""), width: 8, height: 3)
+
+      expect(empty).to eq("    ╭──╮\n    ╰──╯\n        \n")
+      expect(["\e[31m", "\e[31m\e[0m", "\e[m\x0f"].map { |message| screen_text(described_class.new(message: message), width: 8, height: 3) }).to all(eq(empty))
     end
 
     # The old code raised ArgumentError (invalid byte sequence in US-ASCII) measuring the box.

@@ -59,12 +59,15 @@ module Ratacharm
       # first. It takes a tab as one column, and Ansi.text would then push the rest
       # of the row out: the tabs are spaces already, their stops counted without the
       # escapes. Of these only the SGRs are left: Charming counts some of the others
-      # as text, and one cut off would take the spaces next to it as its end.
+      # as text, and one cut off would take the spaces next to it as its end. It
+      # counts an SGR with ":" as text too: each one is written again with ";".
       def expanded(value)
-        Ansi.utf8(value.to_s).gsub(ESCAPES) { $1 }.split("\t", -1).reduce do |left, right|
+        Ansi.utf8(value.to_s).gsub(ESCAPES) { semicolons($1) if $1 }.split("\t", -1).reduce do |left, right|
           "#{left}#{" " * (8 - Ansi.width(Ansi.strip(left)) % 8)}#{right}"
         end.to_s
       end
+
+      def semicolons(sgr) = Ansi.sgr_lists(sgr[2..-2]).map { |codes| "\e[#{codes.join(";")}m" }.join
     end
   end
 end

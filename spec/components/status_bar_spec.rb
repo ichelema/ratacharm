@@ -120,6 +120,25 @@ RSpec.describe Ratacharm::Components::StatusBar do
     expect([drawn[8].char, drawn[8].fg]).to eq(["b", nil])
   end
 
+  # Charming counts "\e[38:5:196m" as 11 columns of text.
+  it "draws an SGR with colon sub-parameters in its style, the right segment in place" do
+    bar = described_class.new(left: "\e[1;38:5:196ma\e[4:3mb", center: "\e[48:2::10:20:30mc\e[0m", right: "\e[38:2:0:0:255mR")
+    drawn = cells(bar, width: 9).first
+
+    expect(row(bar, 9)).to eq("ab  c   R")
+    expect([drawn[0].fg, drawn[0].modifiers]).to match([:indexed_196, contain_exactly(:bold, :reversed)])
+    expect(drawn[1].modifiers).to contain_exactly(:bold, :underlined, :reversed)
+    expect([drawn[4].bg, drawn[8].fg]).to eq(["#0a141e", "#0000ff"])
+  end
+
+  # An SGR left without codes read as "\e[m", a reset.
+  it "drops an SGR of unknown colon groups, and keeps a reset without parameters" do
+    drawn = cells(described_class.new(left: "\e[31ma\e[38:1mb\e[mc", right: "R"), width: 6).first
+
+    expect(drawn.map(&:char).join).to eq("abc  R")
+    expect(drawn.first(3).map(&:fg)).to eq([:red, :red, nil])
+  end
+
   it "counts no columns for an OSC 8 link before a tab" do
     bar = described_class.new(left: "\e]8;;http://x\e\\ab\e]8;;\e\\\tc", right: "R")
 

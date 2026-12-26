@@ -148,6 +148,25 @@ RSpec.describe Ratacharm::Ansi do
     end
   end
 
+  # A label: ratatui drops the "\n" there, and a color left open ends with the label.
+  describe ".row" do
+    it "gives one Line for any object, in its colors, with the tabs expanded across a line break" do
+      line = described_class.row("\e[31ma\nb\tc\e[0m d")
+
+      expect(line.spans.map { |span| [span.content, span.style&.fg] }).to eq([["a\nb      c", :red], [" d", nil]])
+      expect(described_class.row(:"\e[1mx").spans.map(&:content)).to eq(["x"])
+      expect(described_class.row("caf\xC3\xA9".b).spans.map(&:content)).to eq(["caf\u00E9"])
+      expect(described_class.row("").spans).to eq([])
+    end
+  end
+
+  describe ".content" do
+    it "joins the text of a Line's spans" do
+      expect(described_class.content(described_class.row("\e[31mERR\e[0m ok"))).to eq("ERR ok")
+      expect(described_class.content(described_class.row(""))).to eq("")
+    end
+  end
+
   describe ".expand_rows" do
     it "starts the tab stops again on every line, and keeps the empty ones" do
       expect(described_class.expand_rows("abc\nx\ty\n\n\tz\n")).to eq("abc\nx       y\n\n        z\n")
@@ -297,6 +316,62 @@ RSpec.describe Ratacharm::Ansi do
       .to eq([["x", [:red, :green, "33", []]], ["y", [:red, :green, nil, []]]])
     expect(underline_spans("\e[58;5;31mx\e[59my\e[58;5;31mz\e[0mw"))
       .to eq([["x", [nil, nil, "31", []]], ["y", nil], ["z", [nil, nil, "31", []]], ["w", nil]])
+  end
+
+  # ITU T.416: ":" separates the sub-parameters of a code. The whole sequence was dropped, with the codes next to it.
+  describe "an SGR with colon sub-parameters" do
+    it "reads an indexed color as with semicolons, for 38, 48 and 58" do
+      expect(underline_spans("\e[38:5:196mx")).to eq([["x", ["196", nil, nil, []]]])
+      expect(underline_spans("\e[48:5:22mx")).to eq([["x", [nil, "22", nil, []]]])
+      expect(underline_spans("\e[58:5:31mx")).to eq([["x", [nil, nil, "31", []]]])
+    end
+
+    it "reads a truecolor with and without the color space" do
+      expect(underline_spans("\e[38:2::10:20:30mx")).to eq([["x", ["#0a141e", nil, nil, []]]])
+      expect(underline_spans("\e[38:2:10:20:30mx")).to eq([["x", ["#0a141e", nil, nil, []]]])
+      expect(underline_spans("\e[48:2:1:10:20:30mx\e[48:2:40:50:60my")).to eq([["x", [nil, "#0a141e", nil, []]], ["y", [nil, "#28323c", nil, []]]])
+      expect(underline_spans("\e[58:2::10:20:30mx\e[58:2:40:50:60my")).to eq([["x", [nil, nil, "#0a141e", []]], ["y", [nil, nil, "#28323c", []]]])
+      expect(underline_spans("\e[38:2::10:20:30::1:1mx")).to eq([["x", ["#0a141e", nil, nil, []]]]) # T.416's tolerance after the color
+    end
+
+    it "reads a missing component as 0, and takes none from the next parameter" do
+      expect(spans("\e[38:2:10mx")).to eq([[["x", ["#0a0000", nil, []]]]])
+      expect(spans("\e[38:2:10;1mx")).to eq([[["x", ["#0a0000", nil, [:bold]]]]])
+      expect(spans("\e[38:2mx")).to eq([[["x", ["#000000", nil, []]]]])
+      expect(spans("\e[38:5;7mx")).to eq([[["x", ["0", nil, [:reversed]]]]])
+      expect(spans("\e[38:2:300:0:0mx")).to eq([[["x", ["#ff0000", nil, []]]]]) # clamped to 255
+    end
+
+    it "reads every underline style as underlined, and 4:0 as none" do
+      (1..5).each { |style| expect(spans("\e[4:#{style}mx")).to eq([[["x", [nil, nil, [:underlined]]]]]) }
+      expect(spans("\e[1;4mx\e[4:0my")).to eq([[["x", [nil, nil, %i[bold underlined]]], ["y", [nil, nil, [:bold]]]]])
+    end
+
+    it "reads an unknown underline style as underlined, and an empty one as 0" do
+      expect(spans("\e[4:6mx\e[4:my")).to eq([[["x", [nil, nil, [:underlined]]], ["y", nil]]])
+    end
+
+    it "keeps the other codes of the sequence, before and after" do
+      expect(spans("\e[1;4:3mx")).to eq([[["x", [nil, nil, %i[bold underlined]]]]])
+      expect(spans("\e[4:3;31mx")).to eq([[["x", [:red, nil, [:underlined]]]]])
+      expect(underline_spans("\e[4:3;58:2::255:0:0;1mx\e[4:0;59my")).to eq([["x", [nil, nil, "#ff0000", %i[underlined bold]]], ["y", [nil, nil, nil, [:bold]]]])
+    end
+
+    # A 38 cut off before them read "4:3" as its color.
+    it "does not take a group for a parameter of the code before it" do
+      expect(spans("\e[38;5;4:3mx")).to eq([[["x", ["0", nil, [:underlined]]]]])
+    end
+
+    it "ignores an unknown group alone: it is no reset, and its sub-parameters are no codes" do
+      red = [:red, nil, []]
+
+      %w[38:1 38:3:1:2:3 1:2 0:0 :].each { |group| expect(spans("\e[31m\e[#{group}mx")).to eq([[["x", red]]]), group }
+      expect(spans("\e[1;38:1;31mx")).to eq([[["x", [:red, nil, [:bold]]]]])
+    end
+
+    it "strips to the same text" do
+      expect(described_class.strip("a\e[58:2::10:20:30mb\e[1;4:3mc\e[4:0m")).to eq("abc")
+    end
   end
 
   it "strips every escape for plain text" do
