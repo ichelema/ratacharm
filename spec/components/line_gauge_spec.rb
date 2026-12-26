@@ -59,39 +59,15 @@ RSpec.describe Ratacharm::Components::LineGauge do
     expect(screen_text(gauge, width: 1, height: 1)).to eq(" \n")
   end
 
+  # Gauge picks the style of the label: its spec has the other cases.
   describe "ANSI labels" do
-    let(:red) { Charming::UI::Style.new(foreground: "#ff0000") }
-
     # ratatui read the SGR codes as text: "[38;2;255;0;0mtea[0m ░░░░░░".
     it "draws a Charming-styled label in its color, without escape codes" do
-      gauge = described_class.new(value: 0, label: red.render("tea"))
+      gauge = described_class.new(value: 0, label: Charming::UI::Style.new(foreground: "#ff0000").render("tea"))
 
       expect(screen_text(gauge, width: 10, height: 1)).to eq("tea ░░░░░░\n")
       expect([cell_at(gauge, 0, 0).fg, cell_at(gauge, 2, 0).fg]).to eq(["#ff0000", "#ff0000"])
       expect([cell_at(gauge, 3, 0).fg, cell_at(gauge, 4, 0).fg]).to eq([nil, :dark_gray])
-    end
-
-    it "keeps the color of a single style split across runs, a trailing newline or reset" do
-      ["\e[31mte\e[31ma\e[0m", "\e[31mtea\e[0m\n", "\e[31mtea\e[m\x0f"].each do |label|
-        gauge = described_class.new(value: 0, label: label)
-
-        expect(screen_text(gauge, width: 10, height: 1)).to eq("tea ░░░░░░\n"), label.inspect
-        expect(cell_at(gauge, 0, 0).fg).to eq(:red), label.inspect
-      end
-    end
-
-    it "ignores a leading unstyled space when counting the visible styles" do
-      gauge = described_class.new(value: 0, label: " \e[31mtea\e[0m")
-
-      expect(screen_text(gauge, width: 10, height: 1)).to eq(" tea ░░░░░\n")
-      expect((0..3).map { |x| cell_at(gauge, x, 0).fg }).to eq([:red] * 4)
-    end
-
-    it "keeps the color when one style spans words separated by an unstyled space" do
-      gauge = described_class.new(value: 0, label: "\e[31m3\e[0m \e[31merrors\e[0m")
-
-      expect(screen_text(gauge, width: 12, height: 1)).to eq("3 errors ░░░\n")
-      expect((0..7).map { |x| cell_at(gauge, x, 0).fg }).to eq([:red] * 8)
     end
 
     it "draws the text without style when the label has more than one visible style" do
@@ -101,13 +77,6 @@ RSpec.describe Ratacharm::Components::LineGauge do
         expect(screen_text(gauge, width: 10, height: 1)).to eq("ok ko ░░░░\n"), label.inspect
         expect((0..4).map { |x| cell_at(gauge, x, 0).fg }).to all(be_nil), label.inspect
       end
-    end
-
-    it "keeps the style of a callable label on every draw" do
-      gauge = described_class.new(value: 0, label: -> { red.render("tea") })
-
-      expect(screen_text(gauge, width: 10, height: 1)).to eq("tea ░░░░░░\n")
-      expect([cell_at(gauge, 0, 0).fg, cell_at(gauge, 2, 0).fg]).to eq(["#ff0000", "#ff0000"])
     end
 
     it "draws an empty label for one that is empty or only escapes, not the percentage" do
