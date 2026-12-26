@@ -50,10 +50,7 @@ module Ratacharm
       def line
         # ratatui drops a non-UTF-8 span: frame and label read as UTF-8 (Ansi.utf8, Ansi.row).
         spans = [RatatuiRuby::Text::Span.new(content: Ansi.utf8(frame), style: theme_style(:info, {fg: :cyan}))]
-        if label
-          spans << RatatuiRuby::Text::Span.new(content: " ")
-          spans.concat(Ansi.row(label).spans)
-        end
+        spans.push(" ", *Ansi.row(label).spans) if label
         RatatuiRuby::Text::Line.new(spans: spans)
       end
     end

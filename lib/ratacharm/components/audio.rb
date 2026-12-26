@@ -58,7 +58,7 @@ module Ratacharm
         return glyph unless label
 
         first, *rest = Ansi.text(label.to_s)
-        [first.with(spans: [RatatuiRuby::Text::Span.new(content: "#{glyph} "), *first.spans]), *rest]
+        [first.with(spans: ["#{glyph} ", *first.spans]), *rest]
       end
     end
   end

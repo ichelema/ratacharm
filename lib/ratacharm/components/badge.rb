@@ -39,8 +39,6 @@ module Ratacharm
 
       private
 
-      # The label as a Line of ratatui spans: its ANSI colors as span styles, its
-      # callable read on every call.
       def row = Ansi.row(@label.respond_to?(:call) ? @label.call : @label)
     end
   end
