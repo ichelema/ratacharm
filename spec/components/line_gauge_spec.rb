@@ -70,6 +70,13 @@ RSpec.describe Ratacharm::Components::LineGauge do
       expect([cell_at(gauge, 3, 0).fg, cell_at(gauge, 4, 0).fg]).to eq([nil, :dark_gray])
     end
 
+    # A Gauge leaves this color to its bar, which is under the label.
+    it "keeps a label in the color of the line, which is beside it" do
+      gauge = described_class.new(value: 1.0, label: "\e[36mtea")
+
+      expect((0..2).map { |x| cell_at(gauge, x, 0) }.map { |cell| [cell.fg, cell.bg] }).to eq([[:cyan, nil]] * 3)
+    end
+
     it "draws the text without style when the label has more than one visible style" do
       ["\e[32mok\e[0m \e[31mko\e[0m", "ok \e[31mko\e[0m", "\e[31mok\e[0m ko"].each do |label|
         gauge = described_class.new(value: 0, label: label)

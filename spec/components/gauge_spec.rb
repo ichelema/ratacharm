@@ -229,6 +229,45 @@ RSpec.describe Ratacharm::Components::Gauge do
       expect(screen_text(gauge, width: 10, height: 1)).to eq(" copying  \n")
       expect((0..9).map { |x| cell_at(gauge, x, 0).fg }).to eq([:cyan] + ["#ff0000"] * 7 + [:cyan, :cyan])
     end
+
+    # The bar's color is the background of the label's cells where the bar is full, and their
+    # foreground beside it: a label with that color alone vanished on one of the two.
+    describe "in the color of the bar" do
+      let(:info) { Ratacharm::Theme.style(nord, :info) }
+
+      # [fg, bg] of the three cells of "tea", the bar ending on the second.
+      def label_cells(label, focused: false, **options)
+        gauge = described_class.new(value: 0.5, label: label, **options)
+        gauge.focused = focused
+        (3..5).map { |x| cell_at(gauge, x, 0) }.map { |cell| [cell.fg, cell.bg] }
+      end
+
+      it "draws like a label without colors, readable on the bar and beside it" do
+        plain = [[nil, :cyan], [nil, :cyan], [:cyan, nil]]
+
+        ["tea", "\e[36mtea\e[0m", "\e[46mtea\e[0m"].each { |label| expect(label_cells(label)).to eq(plain), label.inspect }
+        expect(cell_at(described_class.new(value: 1.0, label: "\e[1;36mtea"), 3, 0).modifiers).to eq([:bold])
+      end
+
+      it "does so with the two colors of a theme's :info" do
+        plain = [[info.bg, info.fg], [info.bg, info.fg], [info.fg, info.bg]]
+
+        [{foreground: info.fg}, {foreground: info.bg}, {background: info.fg}, {background: info.bg}].each do |color|
+          expect(label_cells(Charming::UI::Style.new(**color).render("tea"), theme: nord)).to eq(plain), color.inspect
+        end
+      end
+
+      it "compares the label with the bar as it is drawn, in the focus style while focused" do
+        expect(label_cells("\e[33mtea", focused: true)).to eq([[nil, :yellow], [nil, :yellow], [:yellow, nil]])
+        expect(label_cells("\e[36mtea", focused: true)).to eq([[:cyan, :yellow], [:cyan, :yellow], [:cyan, nil]])
+      end
+
+      it "keeps another color, and the bar's one next to a color of the label's own" do
+        expect(label_cells("\e[31mtea")).to eq([[:red, :cyan], [:red, :cyan], [:red, nil]])
+        expect(label_cells("\e[36;41mtea")).to eq([[:cyan, :red]] * 3)
+        expect(label_cells("\e[31;46mtea")).to eq([[:red, :cyan]] * 3)
+      end
+    end
   end
 
   describe "styling" do

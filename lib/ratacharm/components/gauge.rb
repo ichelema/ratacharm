@@ -7,6 +7,7 @@ module Ratacharm
     # given; a callable label is called on every draw. A String label's ANSI
     # styling becomes cell styles when its visible text has one style: ratatui
     # takes a single Text::Span, so a label with more styles is drawn unstyled.
+    # One in the color of the bar shows inverted where the bar is full.
     # Display only: no keys, no mouse, no Result (handle_key/handle_mouse
     # return nil).
     #
@@ -86,9 +87,10 @@ module Ratacharm
       def focusable? = false
 
       def draw(frame, area)
+        bar = filled_style
         frame.render_widget(
           RatatuiRuby::Widgets::Gauge.new(
-            ratio: ratio, label: label_text || "#{percent}%", use_unicode: @use_unicode, gauge_style: filled_style
+            ratio: ratio, label: label_text(bar) || "#{percent}%", use_unicode: @use_unicode, gauge_style: bar
           ),
           area
         )
@@ -99,13 +101,25 @@ module Ratacharm
       # A String label reads as UTF-8 with its ANSI SGR runs as styles: ratatui
       # takes a single Text::Span as a label, so only a label whose visible text
       # has one style keeps it. Spaces and control characters alone are no style.
-      def label_text
+      # *bar* is the style of a bar under the label (LineGauge has it beside).
+      def label_text(bar = nil)
         text = label.respond_to?(:call) ? label.call : label
         return text unless text.is_a?(String)
 
         line = Ansi.row(text)
         styles = line.spans.select { |span| span.content.match?(/[^[:space:][:cntrl:]]/) }.map(&:style).uniq
-        RatatuiRuby::Text::Span.new(content: Ansi.content(line), style: (styles.first if styles.size == 1))
+        style = styles.first if styles.size == 1
+        style = over_bar(style, bar) if style && bar
+        RatatuiRuby::Text::Span.new(content: Ansi.content(line), style: style)
+      end
+
+      # The style of a label drawn over the bar. ratatui takes a color the label
+      # does not set from the bar: its background where the bar is full, its text
+      # beside it. A label with one color, the same as one of the bar's, would vanish
+      # there: without it ratatui draws it in the bar's color, inverted on the bar.
+      def over_bar(style, bar)
+        color, other = [style.fg, style.bg].compact
+        (other || !bar.to_h.values_at(:fg, :bg).include?(color)) ? style : style.with(fg: nil, bg: nil)
       end
 
       def filled_style
