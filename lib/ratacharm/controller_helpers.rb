@@ -148,12 +148,14 @@ module Ratacharm
     # layout may keep a component it read in panes, before the move; the view's
     # assigns follow, so their rules (a component-less slot) have the last word.
     def commit_render_artifacts
-      left = ratacharm_return_layout_focus
+      cancelled, @ratacharm_cancelled = @ratacharm_cancelled, nil
+      left, dismissed = ratacharm_return_layout_focus(cancelled)
       super
       # The commit moved the focus (back, or Charming's first pane): the pane
-      # before it is the one that left, not the one before that.
+      # before it is the one that left, not the one before that. A dismissed one
+      # is still on the screen, but no pane to go back to.
       current = ratacharm_layout_scope&.fetch(:current)
-      @ratacharm_layout_focus_before = left unless current == left
+      @ratacharm_layout_focus_before = (left unless dismissed) unless current == left
       @ratacharm_layout_focus = current
       return unless response
 
@@ -161,10 +163,17 @@ module Ratacharm
       ratacharm_sync_view(response.body)
     end
 
+    # ComponentDispatch calls it (Patches::CancelledSlot) once the action for a
+    # `Result.cancelled` has run; the next commit takes it.
+    def ratacharm_note_cancelled(slot)
+      @ratacharm_cancelled = slot
+    end
+
     # The focused pane leaves with no new Tab stop in its place (a Toast
-    # dismissed, a confirm panel answered): the layout focus goes back to the
-    # pane that had it before, if that pane stayed on the screen, where
-    # Charming's define_layout would pick the first pane. A pane that comes
+    # dismissed, a confirm panel answered), or its component answers cancelled
+    # and is still open (a Toast showing the next notice): the layout focus goes
+    # back to the pane that had it before, if that pane stayed on the screen,
+    # where Charming's define_layout would pick the first pane. A pane that comes
     # back with this draw (a Toast shown again) did not stay. A new Tab stop means the screen changed shape, so Charming's
     # rule holds; the pane of an open component (a Toast) is no such stop,
     # whether a declared slot or a method of the controller resolves it.
@@ -172,8 +181,9 @@ module Ratacharm
     # moved since the last one (a click focuses the Toast it then dismisses).
     # The layout scope is Charming's private state: read with send, a rename
     # fails loudly. Only that scope changes: an open modal keeps the keys.
-    # Returns the layout focus it found, before any move.
-    def ratacharm_return_layout_focus
+    # Returns the layout focus it found, before any move, and whether it left a
+    # component that stays on the screen.
+    def ratacharm_return_layout_focus(cancelled)
       scope = ratacharm_layout_scope
       current = scope&.fetch(:current)
       unless current == @ratacharm_layout_focus
@@ -182,12 +192,22 @@ module Ratacharm
       end
       slots = response&.artifacts&.focus_slots
       before = @ratacharm_layout_focus_before
-      if current && slots && !slots.include?(current) && scope[:ring].include?(before) &&
-          (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
+      return current unless current && slots
+      # The slot first: a focus_ring entry without a component has no open? to ask.
+      dismissed = current == cancelled && slots.include?(current) && ratacharm_open?(component_for(current))
+      return current if slots.include?(current) && !(dismissed && slots.include?(before) && ratacharm_visible_pane?(before))
+
+      if scope[:ring].include?(before) && (slots - scope[:ring]).none? { |name| ratacharm_new_tab_stop?(name) }
         # A pane that left too sends define_layout to the first pane, as before.
         scope[:current] = before
+        return current, dismissed
       end
       current
+    end
+
+    # A pane of this draw with a cell on the screen.
+    def ratacharm_visible_pane?(name)
+      response.artifacts.mouse_targets.any? { |target| target[:name] == name && target[:rect].width.positive? && target[:rect].height.positive? }
     end
 
     # A pane new to the ring: a component that is not open, or no component.
@@ -307,10 +327,14 @@ module Ratacharm
       owner.is_a?(Class) && owner < Charming::Controller
     end
 
-    # Component-less slots (an explicit focus_ring entry the shell handles) stay focusable.
+    # Component-less slots (an explicit focus_ring entry the shell handles) stay
+    # focusable. A component that does not say (a plain View, a Charming one)
+    # takes keys when it has handle_key, as in Embed.
     def ratacharm_focusable_slot?(name)
       component = component_for(name)
-      !component.respond_to?(:focusable?) || component.focusable?
+      return true if component.nil?
+
+      component.respond_to?(:focusable?) ? component.focusable? : component.respond_to?(:handle_key)
     end
 
     # While a pushed focus scope (modal, palette, dropdown) is open the mouse

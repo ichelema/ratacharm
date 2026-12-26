@@ -297,6 +297,14 @@ RSpec.describe Ratacharm::Components::Block do
     expect(described_class.new(child: form, borders: []).height).to eq(form.height)
   end
 
+  it "gives the frame rows alone for a child without a height it can count" do
+    [Ratacharm::View.new, Ratacharm::View.new(height: nil), Ratacharm::View.new(height: "50%"),
+      Class.new(Ratacharm::View) { def height(width) = width }.new].each do |child|
+      expect(described_class.new(child: child).height).to eq(2)
+      expect(described_class.new(child: child, padding: 1).height).to eq(4)
+    end
+  end
+
   describe "end to end" do
     let(:app) { BlockSpec::Application.new }
 

@@ -83,6 +83,14 @@ RSpec.describe "Component contract" do
     expect(c::Embed.new(Charming::Components::Badge.new("v1")).focusable?).to be false
   end
 
+  it "makes a Block around a plain View a Tab stop only when the View takes keys" do
+    keys = Class.new(Ratacharm::View) { def handle_key(_event) = nil }
+
+    expect(c::Block.new(child: Ratacharm::View.new).focusable?).to be false
+    expect(c::Block.new(child: keys.new).focusable?).to be true
+    expect([c::List.new(items: %w[a]), c::TextInput.new].map { |child| c::Block.new(child: child).focusable? }).to eq([true, true])
+  end
+
   def constants(node)
     return [node.full_name] if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 

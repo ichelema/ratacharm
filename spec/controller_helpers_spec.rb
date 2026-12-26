@@ -520,6 +520,59 @@ module ControllerHelpersSpec
   end
 end
 
+module ControllerHelpersSpec
+  # A TextInput, a Block around a plain View, then a List, plus panes of a
+  # plain View, a nil slot, and Charming components with and without keys.
+  module DeadStops
+    class Panel < Ratacharm::View
+      def draw(_frame, _area) = nil
+    end
+
+    class ShowView < Ratacharm::View
+      def panes(_area) = %i[name panel list].each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: 1 + row * 3, width: 20, height: 3)] }
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 20, height: 1))
+        list.draw(frame, panes(area)[:list])
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      on_select :list, :picked
+      slot(:name) { Ratacharm::Components::TextInput.new }
+      slot(:panel) { Ratacharm::Components::Block.new(child: Panel.new) }
+      slot(:list) { Ratacharm::Components::List.new(items: %w[alpha beta]) }
+
+      def show = draw(ShowView.new(list: list, log: @log))
+
+      def picked(item) = (@log = "picked=#{item}") && show
+    end
+
+    class MixedView < Ratacharm::View
+      def panes(_area) = %i[view blank badge query].each_with_index.to_h { |slot, row| [slot, Rect.new(x: 0, y: row, width: 10, height: 1)] }
+
+      def draw(_frame, _area) = nil
+    end
+
+    class MixedController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      slot(:view) { Panel.new }
+      slot(:blank) { nil }
+      slot(:badge) { Charming::Components::Badge.new("v1") }
+      slot(:query) { Charming::Components::TextInput.new }
+
+      def show = draw(MixedView.new)
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+end
+
 RSpec.describe Ratacharm::ControllerHelpers do
   let(:controller) { build_controller(ControllerHelpersSpec::HomeController, app: ControllerHelpersSpec::Application.new) }
 
@@ -613,6 +666,19 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
     overlays.dispatch_key(key_event("tab"))
     expect(overlays.focus.current).to eq(:list)
+  end
+
+  it "keeps a plain View and a keyless Charming component off the Tab stops of the panes, not an empty slot" do
+    mixed = build_controller(ControllerHelpersSpec::DeadStops::MixedController, app: ControllerHelpersSpec::DeadStops::Application.new)
+    mixed.dispatch(:show)
+
+    expect(mixed.focus.ring).to eq(%i[blank query])
+  end
+
+  it "takes one Tab past a Block around a plain View to the List, end to end" do
+    frames = run_app(ControllerHelpersSpec::DeadStops::Application.new, keystroke("tab"), keystroke("enter"), width: 20, height: 10)
+
+    expect(frames.last).to include("log: picked=alpha")
   end
 
   it "syncs focused through an explicit ring, skipping assigns that are no component" do
