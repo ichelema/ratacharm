@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Compensations for charming bugs (and four for how Ratacharm draws),
-  # applied on require. Each bug fix must stay a no-op where charming already
-  # carries it (the Windows checkout on PR #26's branch).
+  # Compensations for charming bugs (four for how Ratacharm draws and one for
+  # where the focus goes), applied on require. Each bug fix must stay a no-op
+  # where charming already carries it (the Windows checkout on PR #26's branch).
   module Patches
     # charming main rebuilds the pane-local MouseEvent without motion/release, so a
     # drag over a pane reaches its component as a click (fixed upstream by
@@ -164,6 +164,22 @@ module Ratacharm
     end
 
     Charming::Runtime.prepend(LastProgress)
+
+    # charming turns a component's `Result.cancelled` into the on_cancel action
+    # and keeps no trace of it: ControllerHelpers moves the focus off a Toast
+    # that stays on the screen (ICH-767). Noted after the action, so an action
+    # that raises, and commits nothing, leaves no note for the next dispatch.
+    module CancelledSlot
+      def dispatch_component_result(slot, result)
+        super.tap do
+          if controller.is_a?(ControllerHelpers) && Charming::Components::Result.normalize(result)&.cancelled?
+            controller.send(:ratacharm_note_cancelled, slot)
+          end
+        end
+      end
+    end
+
+    Charming::Controller::ComponentDispatch.prepend(CancelledSlot)
 
     # charming's Timer keeps the float error of every tick: ten ticks of 0.1
     # left 1.4e-16 of a second, so it expired one tick late. A remainder within

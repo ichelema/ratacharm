@@ -14,7 +14,8 @@ module Ratacharm
     # on the Block's slot. Pane-local mouse events are translated into
     # child-local coordinates; on the frame itself they do nothing (nil).
     # A child that sizes itself (Form) gives the Block a `height`: the child's
-    # plus the frame rows.
+    # plus the frame rows. With a child that has no Integer height, `height` is
+    # the frame rows alone, which leave the child no row: size that pane yourself.
     #
     #   slot(:name) { Ratacharm::Components::Block.new(child: Ratacharm::Components::TextInput.new(placeholder: "name"), title: "Name") }
     #   on_submit :name, :save
@@ -67,11 +68,14 @@ module Ratacharm
       # rect draw gives the child, on a probe as large as a ratatui buffer can be.
       def height
         probe = RatatuiRuby::Layout::Rect.new(width: 0xFFFF, height: 0xFFFF)
-        child.height + probe.height - child_area(widget, probe).height
+        frame = probe.height - child_area(widget, probe).height
+        # A View answers to every assign, and a height may want a width.
+        rows = child.height if child.respond_to?(:height) && [0, -1].include?(child.method(:height).arity)
+        rows.is_a?(Integer) ? rows + frame : frame
       end
 
       # A frame is a Tab stop when what it frames is one.
-      def focusable? = !child.respond_to?(:focusable?) || child.focusable?
+      def focusable? = Component.tab_stop?(child)
 
       # Open while what it frames is (a Select's dropdown, a Form's).
       def open? = child.respond_to?(:open?) && child.open?

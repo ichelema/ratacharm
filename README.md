@@ -189,9 +189,16 @@ artifacts:
 
 - A click inside a pane goes to the component of the slot with that name, in
   pane-local coordinates, and moves the focus there.
-- Tab cycles over the panes whose component is focusable, in pane order. With an
-  explicit `focus_ring`, Tab keeps the ring's order and members (those that have
-  a pane).
+- Tab cycles over the panes whose component takes keys, in pane order: its
+  `focusable?` says so or, without one (a plain View, a Charming component),
+  it has `handle_key`. An empty slot stays a stop. On a screen where no pane
+  takes keys (an open component's pane, like a Toast, does not count), every
+  pane whose `focusable?` does not answer false stays a stop, so the keys do
+  not go to a slot shown nowhere; a `Block` counts as what it frames there,
+  and one that answers false around a child that takes keys stays off. With an
+  explicit
+  `focus_ring`, Tab keeps the ring's order and members (those that have a
+  pane).
 - When the focused pane leaves the screen and no new Tab stop comes with the
   same draw (the pane of an open component, like a Toast, is not new), the
   focus goes back to the pane that had it before, if that pane stayed on the
@@ -199,6 +206,10 @@ artifacts:
   Otherwise Charming's rule holds: the first pane. A handler that wants another
   pane calls `focus.focus(:slot)` with a pane that is a Tab stop already: a
   pane that comes with the same draw is not one yet, and the call does nothing.
+- The focus goes back the same way when the focused component answers
+  `Result.cancelled` and is still `open?` after the draw: a dismissed Toast
+  that shows the next notice, or a component of yours that stays open. The pane
+  to go back to needs a cell on the screen.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
   `focus_ring` entry and no method of the app's controller classes (Charming's
   own, like `screen` or `route`, do not count) is layout-only and is skipped.
@@ -581,7 +592,8 @@ work. When the terminal closes (window, SSH, tmux pane) the app stops and saves
 its session, as on Charming's TTY.
 
 `Ratacharm::Patches` compensates for Charming bugs. Each patch is a no-op where
-Charming already has the fix:
+Charming already has the fix (one more, no bug fix, notes which slot answered
+`Result.cancelled`, for the focus of a dismissed Toast):
 
 - pane-local mouse events keep their drag and release flags (a drag over a pane
   was a click);

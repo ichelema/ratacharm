@@ -344,6 +344,161 @@ module ToastSpec
   end
 end
 
+module ToastSpec
+  # A queue of notices on one slot (ICH-767): dismissing the first one leaves
+  # the Toast on the screen with the next.
+  module Queue
+    class ShowView < Ratacharm::View
+      def panes(area)
+        panes = {list: Rect.new(x: 0, y: 2, width: 20, height: 3)}
+        panes[:input] = Rect.new(x: 0, y: 6, width: flat ? 0 : 20, height: low ? 0 : 1) unless hidden
+        panes[:toast] = toast.rect(area) if notice # the Tab stop after the TextInput
+        panes[:lang] = Rect.new(x: 0, y: 7, width: 20, height: 1)
+        panes[:color] = Rect.new(x: 0, y: 8, width: 20, height: color.height)
+        panes[:extra] = Rect.new(x: 24, y: 6, width: 10, height: 1) if extra_shown
+        panes
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log: #{log}"), Rect.new(x: 0, y: 0, width: 24, height: 1))
+        list.draw(frame, panes(area)[:list])
+        toast.draw(frame, area) if notice
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+s", :notify
+      key "ctrl+k", :arm_expiry
+      key "ctrl+d", :open_modal
+      key "ctrl+l", :hide_input
+      key "ctrl+f", :flatten_input
+      key "ctrl+o", :lower_input
+      key "ctrl+e", :keep_notices
+      key "ctrl+r", :fail_next
+      key "ctrl+x", :add_extra
+      key "ctrl+g", :disable_input
+      timer :expiry, every: Float::EPSILON, action: :expire, autostart: false
+      on_select :list, :picked
+      on_submit :input, :submitted
+      on_submit :lang, :submitted
+      on_cancel :lang, :show
+      on_select :color, :picked
+      on_cancel :toast, :dismiss
+      on_cancel :modal, :close_modal
+
+      slot(:list) { Ratacharm::Components::List.new(items: %w[alpha beta]) }
+      slot(:input) { Ratacharm::Components::TextInput.new }
+      slot(:lang) { Ratacharm::Components::Autocomplete.new(suggestions: %w[ruby rust]) }
+      slot(:color) { Ratacharm::Components::Select.new(options: %w[red green]) }
+      slot(:extra) { Ratacharm::Components::Button.new(label: "[ more ]") }
+      slot(:modal) { Ratacharm::Components::Modal.new(message: "Sure?") }
+      slot(:toast) { Ratacharm::Components::Toast.new(message: -> { @notices&.first }) }
+
+      def show
+        draw ShowView.new(list: list, input: input, color: color, toast: toast, notice: @notices&.any?,
+          hidden: @hidden, flat: @flat, low: @low, extra_shown: @extra, log: @log)
+      end
+
+      def notify = (@notices = %w[first second]) && show
+
+      def arm_expiry = start_timer(:expiry)
+
+      def expire
+        stop_timer(:expiry)
+        @notices.shift
+        show
+      end
+
+      def dismiss
+        raise "dismiss failed" if @fail
+
+        @notices.shift unless @keep
+        @extra = true if @extra_next
+        input.define_singleton_method(:focusable?) { false } if @disable
+        show
+      end
+
+      def open_modal
+        focus.push_scope([:modal], origin: :modal)
+        show
+      end
+
+      def close_modal
+        focus.pop_scope
+        show
+      end
+
+      def hide_input = (@hidden = true) && show
+
+      def flatten_input = (@flat = true) && show
+
+      def lower_input = (@low = true) && show
+
+      def keep_notices = (@keep = true) && show
+
+      def fail_next = (@fail = true) && show
+
+      def add_extra = (@extra_next = true) && show
+
+      def disable_input = (@disable = true) && show
+
+      def picked(item) = (@log = "picked=#{item}") && show
+
+      def submitted(value) = (@log = "submitted=#{value}") && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+end
+
+module ToastSpec
+  # Two Toasts on slots of their own: the first one leaves, and the second
+  # one's on_cancel brings it back.
+  module Pair
+    class ShowView < Ratacharm::View
+      def panes(area)
+        panes = {second: second.rect(area)}
+        panes[:first] = first.rect(area) unless gone
+        panes
+      end
+
+      def draw(frame, area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "closed: #{log}"), Rect.new(x: 0, y: 8, width: 30, height: 1))
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "ctrl+l", :drop_first
+      on_cancel :first, :close_first
+      on_cancel :second, :close_second
+      slot(:first) { Ratacharm::Components::Toast.new(message: "a", anchor: :top_left) }
+      slot(:second) { Ratacharm::Components::Toast.new(message: "b") }
+
+      def show = draw(ShowView.new(first: first, second: second, gone: @gone, log: @log))
+
+      def drop_first = (@gone = true) && show
+
+      def close_first = (@log = "a") && show
+
+      def close_second
+        @gone = false
+        @log = "b"
+        show
+      end
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+end
+
 RSpec.describe Ratacharm::Components::Toast do
   let(:result) { Charming::Components::Result }
   let(:nord) { Charming::UI::Theme.load_builtin("nord") }
@@ -741,6 +896,82 @@ RSpec.describe Ratacharm::Components::Toast do
 
         expect(frames).to include("log: more").and(satisfy { |frame| !frame.include?("submitted") })
       end
+    end
+  end
+
+  describe "when the dismissed Toast stays with the next notice" do
+    # The List has the focus; Tab moves to the TextInput, "ab", the notices,
+    # then the *events*.
+    def queued(*events)
+      run_app(ToastSpec::Queue::Application.new, keystroke("tab"), *type("ab"), keystroke("ctrl+s"), *events,
+        width: 40, height: 12).last
+    end
+
+    # The Toast is the Tab stop after the TextInput.
+    def to_toast = [keystroke("tab")]
+
+    def typed = [*type("j"), keystroke("enter")]
+
+    {"a click on it" => -> { [click(35, 1), release(35, 1)] },
+     "escape on it" => -> { [*to_toast, keystroke("escape")] },
+     "escape while the app keeps the notice" => -> { [keystroke("ctrl+e"), *to_toast, keystroke("escape")] }}.each do |what, events|
+      it "gives the focus back to the pane that had it before, after #{what}" do
+        expect(queued(*instance_exec(&events), *typed)).to include("log: submitted=abj")
+      end
+    end
+
+    it "shows the next notice" do
+      expect(queued(click(35, 1), release(35, 1))).to include("second")
+    end
+
+    {"a timer changes the notice" => -> { [*to_toast, keystroke("ctrl+k")] },
+     "escape closes a Modal" => -> { [*to_toast, keystroke("ctrl+d"), keystroke("escape")] },
+     "a new Tab stop comes with the same draw" => -> { [keystroke("ctrl+x"), *to_toast, keystroke("escape")] },
+     "the pane of before has no cell left" => -> { [*to_toast, keystroke("ctrl+f"), keystroke("escape")] },
+     "the pane of before has no row left" => -> { [*to_toast, keystroke("ctrl+o"), keystroke("escape")] },
+     "the pane of before is gone" => -> { [*to_toast, keystroke("ctrl+l"), keystroke("escape")] },
+     "the pane of before is no Tab stop any more" => -> { [*to_toast, keystroke("ctrl+g"), keystroke("escape")] },
+     "Tab comes back to the next notice" => -> { [*to_toast, keystroke("escape"), keystroke("tab")] },
+     # The failed dispatch commits nothing; "x" closes the error screen.
+     "on_cancel raises" => -> { [keystroke("ctrl+r"), *to_toast, keystroke("escape"), keystroke("x")] }}.each do |what, events|
+      it "leaves the focus on the Toast when #{what}" do
+        frame = queued(*instance_exec(&events), *typed)
+
+        expect(frame).to include("log: ").and(satisfy { |text| !text.match?(/submitted|picked/) })
+      end
+    end
+
+    it "does not go back to the dismissed Toast when the pane it returned to leaves" do
+      expect(queued(click(35, 1), release(35, 1), keystroke("ctrl+l"), *typed)).to include("log: picked=beta")
+    end
+
+    it "does not go back to a Toast that comes back with the same draw" do
+      frames = run_app(ToastSpec::Pair::Application.new, keystroke("tab"), keystroke("ctrl+l"), keystroke("escape"), keystroke("escape"),
+        width: 40, height: 10)
+
+      expect(frames.last).to include("closed: b")
+      expect(frames.join).not_to include("closed: a")
+    end
+
+    it "keeps the focus on an Autocomplete that answers escape" do
+      expect(queued(keystroke("tab"), keystroke("tab"), keystroke("escape"), *type("ru"), keystroke("enter"))).to include("log: submitted=ruby")
+    end
+
+    it "keeps the focus on a Select that escape closes" do
+      expect(queued(*[keystroke("tab")] * 3, keystroke("enter"), keystroke("escape"), keystroke("enter"), keystroke("enter")))
+        .to include("log: picked=red")
+    end
+
+    it "leaves a controller without ControllerHelpers alone" do
+      plain = Class.new(Charming::Controller) do
+        on_cancel :help, :closed
+        slot(:help) { Ratacharm::Components::HelpOverlay.new(bindings: {}) }
+        focus_ring :help
+
+        def closed = render("closed")
+      end
+
+      expect(press(build_controller(plain), "escape")).to render_text("closed")
     end
   end
 end
