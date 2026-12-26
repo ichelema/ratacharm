@@ -327,14 +327,10 @@ module Ratacharm
       owner.is_a?(Class) && owner < Charming::Controller
     end
 
-    # Component-less slots (an explicit focus_ring entry the shell handles) stay
-    # focusable. A component that does not say (a plain View, a Charming one)
-    # takes keys when it has handle_key, as in Embed.
+    # Component-less slots (an explicit focus_ring entry the shell handles) stay focusable.
     def ratacharm_focusable_slot?(name)
       component = component_for(name)
-      return true if component.nil?
-
-      component.respond_to?(:focusable?) ? component.focusable? : component.respond_to?(:handle_key)
+      component.nil? || Ratacharm::Component.tab_stop?(component)
     end
 
     # While a pushed focus scope (modal, palette, dropdown) is open the mouse

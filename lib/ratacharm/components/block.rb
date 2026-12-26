@@ -74,9 +74,8 @@ module Ratacharm
         rows.is_a?(Integer) ? rows + frame : frame
       end
 
-      # A frame is a Tab stop when what it frames is one: a child that does not
-      # say (a plain View) takes keys when it has handle_key, as in Embed.
-      def focusable? = child.respond_to?(:focusable?) ? child.focusable? : child.respond_to?(:handle_key)
+      # A frame is a Tab stop when what it frames is one.
+      def focusable? = Component.tab_stop?(child)
 
       # Open while what it frames is (a Select's dropdown, a Form's).
       def open? = child.respond_to?(:open?) && child.open?

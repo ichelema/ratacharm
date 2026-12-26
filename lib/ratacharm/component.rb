@@ -137,6 +137,12 @@ module Ratacharm
       true
     end
 
+    # Whether a framed or paned *component* is a Tab stop. One that does not say
+    # (a plain View, a Charming one) takes keys when it has handle_key.
+    def self.tab_stop?(component)
+      component.respond_to?(:focusable?) ? component.focusable? : component.respond_to?(:handle_key)
+    end
+
     private
 
     def focus_style
