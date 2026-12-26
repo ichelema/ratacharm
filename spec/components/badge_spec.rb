@@ -71,6 +71,10 @@ RSpec.describe Ratacharm::Components::Badge do
     expect(screen_text(badge, width: 6, height: 1)).to eq(" ab   \n")
   end
 
+  it "gives back the label without the control characters the draw drops" do
+    expect(["a\nb", "\e[31mok\e[m\x0f", "a\tb"].map { |label| described_class.new(label: label).label }).to eq(["ab", "ok", "a       b"])
+  end
+
   it "measures its width in display columns, so a pane sized with it fits the pill" do
     badge = described_class.new(label: "日本")
 

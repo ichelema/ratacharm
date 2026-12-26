@@ -180,6 +180,10 @@ RSpec.describe Ratacharm::Components::Gauge do
       end
     end
 
+    it "centers the label without the control characters the draw drops" do
+      expect(screen_text(described_class.new(value: 0, label: "\e[31mok\e[0m\n"), width: 10, height: 1)).to eq("    ok    \n")
+    end
+
     it "ignores a leading unstyled space when counting the visible styles" do
       gauge = described_class.new(value: 0, label: " \e[31mtea\e[0m")
 

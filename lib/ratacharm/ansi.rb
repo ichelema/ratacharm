@@ -167,8 +167,8 @@ module Ratacharm
     # draws one row, a label: in its ANSI colors, with its tabs expanded.
     def row(string) = line(utf8(string.to_s), blank_state)
 
-    # The text of a Line of row or text, without its colors.
-    def content(line) = line.spans.map(&:content).join
+    # The text of a Line of row or text as ratatui draws it, without its colors.
+    def content(line) = visible(line.spans.map(&:content).join)
 
     # The spans of a Line (ratatui takes Strings among them) with their tabs expanded.
     def expand_spans(spans)
