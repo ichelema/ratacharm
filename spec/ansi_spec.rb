@@ -178,6 +178,12 @@ RSpec.describe Ratacharm::Ansi do
       expect(labels.map { |label| described_class.plain(label) }).to eq(["red", "red or caf\u00E9", "red or caf\u00E9", "red", "note", ""])
     end
 
+    it "reads a Style, a Table cell drawn empty in its colors, as empty text" do
+      style = RatatuiRuby::Style::Style.new(bg: :red)
+
+      expect([style, RatatuiRuby::Widgets::Cell.new(content: style)].map { |label| described_class.plain(label) }).to eq(["", ""])
+    end
+
     it "reads anything else as its to_s, in UTF-8" do
       expect([:sym, 42, nil, "caf\xC3\xA9".b].map { |label| described_class.plain(label) }).to eq(["sym", "42", "", "caf\u00E9"])
     end

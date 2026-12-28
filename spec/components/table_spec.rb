@@ -386,6 +386,12 @@ RSpec.describe Ratacharm::Components::Table do
       expect(sorted.first).to equal(names[4])
     end
 
+    it "sorts a Style, a cell drawn empty in its colors, as empty text" do
+      blank = RatatuiRuby::Style::Style.new(bg: :red)
+
+      expect(described_class.new(rows: [["!"], [blank]]).sort_by!(0).rows).to eq([[blank], ["!"]])
+    end
+
     it "finds the column of a styled header label by its text, or by the label itself" do
       name = RatatuiRuby::Text::Span.new(content: "name", style: {fg: :red})
       size = RatatuiRuby::Text::Line.new(spans: ["si", RatatuiRuby::Text::Span.new(content: "ze")])
