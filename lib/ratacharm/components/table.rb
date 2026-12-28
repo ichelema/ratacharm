@@ -187,18 +187,40 @@ module Ratacharm
       end
 
       # The widths as constraints on *room*, the area without its gaps, where a
-      # Percentage or a Ratio stays a share of the *whole* area. Beside a Ratio a
-      # Percentage stays one, rounded: ratatui keeps it before the Ratio.
+      # Percentage or a Ratio stays a share of the *whole* area. ratatui keeps a
+      # Percentage before a Ratio: beside one it is a Length (the cells rounded
+      # off go to the next Percentage), and the Ratios get nothing where the
+      # other widths alone do not fit.
       def shares(widths, whole, room)
         constraint = RatatuiRuby::Layout::Constraint
         ratios = widths.any? { |width| width in {type: :ratio} }
+        full = ratios && firm(widths, whole) > room
+        percent = 0
         widths.map do |width|
           case width
           in Integer then constraint.length(width)
-          in {type: :percentage, value:} if ratios then constraint.percentage((value * whole).fdiv([room, 1].max).round)
-          in {type: :percentage, value:} then constraint.ratio(value * whole, 100 * room)
-          in {type: :ratio, value: [part, total]} then constraint.ratio(part * whole, total * room)
-          else width
+          in {type: :percentage, value: 0.. => value} if ratios && !full
+            start = (percent * whole).fdiv(100).round
+            percent += value
+            constraint.length((percent * whole).fdiv(100).round - start)
+          in {type: :percentage, value: 0.. => value} then constraint.ratio(value * whole, 100 * room)
+          in {type: :ratio, value: [0.., 0..]} if full then constraint.length(0)
+          in {type: :ratio, value: [0.. => part, 0.. => total]}
+            terms = [part * whole, total * room]
+            constraint.ratio(*terms.map { |term| term / (terms.max / (2**32 - 1) + 1) }) # ratatui reads 32 bits
+          else width # a negative share too, for Layout.split to drop
+          end
+        end
+      end
+
+      # The cells ratatui gives to the widths before a Ratio gets any.
+      def firm(widths, whole)
+        widths.sum do |width|
+          case width
+          in Integer then width
+          in {type: :length | :min, value:} then value
+          in {type: :percentage, value:} then (value * whole).fdiv(100)
+          else 0
           end
         end
       end

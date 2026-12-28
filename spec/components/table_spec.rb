@@ -457,18 +457,51 @@ RSpec.describe Ratacharm::Components::Table do
       ].each { |widths, width| expect_clicks_on_drawn_columns(widths, width) }
     end
 
+    # The header of a table with a row selected, over these widths: ours and ratatui's own.
+    def headers(widths, width)
+      labels = long_labels(widths&.length || 3)
+      own = RatatuiRuby::Widgets::Table.new(header: labels, rows: [labels], widths: widths || [], highlight_symbol: "> ", selected_row: 0)
+      plain = draw_text(width: width, height: 2) { |frame, area| frame.render_widget(own, area) }.lines.first.rstrip
+
+      [lines(described_class.new(header: labels, rows: [labels], widths: widths), width: width, height: 2).first, plain]
+    end
+
     it "draws the columns where ratatui's own Table puts them" do
       constraint = RatatuiRuby::Layout::Constraint
       [
         nil, [constraint.percentage(50), constraint.percentage(25), constraint.percentage(25)], [constraint.percentage(20), constraint.fill(1), 6],
         [8, constraint.fill(1), 4], [constraint.ratio(1, 2), constraint.ratio(1, 4), constraint.ratio(1, 4)], [constraint.min(4), 6, 3],
-        [constraint.ratio(1, 3), constraint.percentage(50)]
+        [constraint.percentage(80), constraint.length(30), constraint.ratio(1, 3)], [constraint.ratio(1, 3), constraint.percentage(80), 30],
+        [constraint.percentage(50), constraint.min(20), 10, constraint.ratio(1, 3)]
       ].product([12, 25, 40, 58]).each do |widths, width|
-        labels = long_labels(widths&.length || 3)
-        own = RatatuiRuby::Widgets::Table.new(header: labels, rows: [labels], widths: widths || [], highlight_symbol: "> ", selected_row: 0)
-        plain = draw_text(width: width, height: 2) { |frame, area| frame.render_widget(own, area) }.lines.first.rstrip
+        ours, plain = headers(widths, width)
 
-        expect(lines(described_class.new(header: labels, rows: [labels], widths: widths), width: width, height: 2).first).to eq(plain), "#{widths.inspect} in #{width}"
+        expect(ours).to eq(plain), "#{widths.inspect} in #{width}"
+      end
+    end
+
+    # Sizes in bytes, say: ratatui reads terms of 32 bits.
+    it "draws a Ratio of large terms as its share, in a pane of any width" do
+      large = [[20_000_000, 60_000_000], [40_000_000, 60_000_000]].map { |terms| RatatuiRuby::Layout::Constraint.ratio(*terms) }
+      limit = [1_400_000_000, 2_800_000_000].map { |part| RatatuiRuby::Layout::Constraint.ratio(part, 2**32 - 1) }
+
+      [large, limit].product([10, 80, 200]).each do |widths, width|
+        ours, plain = headers(widths, width)
+
+        expect(ours).to eq(plain), "#{widths.inspect} in #{width}"
+      end
+    end
+
+    it "draws a Percentage beside a Ratio within a cell of ratatui's own Table, in a wide pane too" do
+      percentage, ratio = %i[percentage ratio].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      [
+        *[12, 25, 40, 58].map { |width| [[ratio[1, 3], percentage[50]], width] },
+        [[percentage[30], percentage[33], ratio[1, 3]], 152], [[percentage[30], percentage[10], percentage[30], ratio[1, 6]], 247],
+        [[ratio[1, 9], percentage[25], percentage[25], percentage[25]], 152]
+      ].each do |widths, width|
+        ours, plain = headers(widths, width).map { |header| "ABCD"[...widths.length].chars.map { |letter| header.index(letter) } }
+
+        expect(ours.zip(plain).map { |a, b| (a - b).abs }.max).to be <= 1, "#{widths.inspect} in #{width}: #{ours} for #{plain}"
       end
     end
 
@@ -490,6 +523,16 @@ RSpec.describe Ratacharm::Components::Table do
 
     it "raises on a width ratatui cannot read" do
       expect { screen_text(described_class.new(rows: [%w[a b]], widths: [-1, 5]), width: 20, height: 2) }.to raise_error(ArgumentError, /widths.*-1/)
+    end
+
+    # In a narrow pane too, where -5% is no cell, and where the others leave no room to a Ratio.
+    it "raises on a negative share, in a pane of any width" do
+      percentage, ratio = %i[percentage ratio].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      [[percentage[-5], 5], [percentage[-5], ratio[1, 3]], [ratio[-1, 3], 5], [ratio[-1, 3], 90], [ratio[-1, -3], 5]].product([8, 80]).each do |widths, width|
+        negative = described_class.new(rows: [%w[a b]], widths: widths)
+
+        expect { screen_text(negative, width: width, height: 1) }.to raise_error(ArgumentError, /invalid widths/), "#{widths.inspect} in #{width}"
+      end
     end
 
     it "sorts the drawn column when the app left a selection on a table without rows" do
