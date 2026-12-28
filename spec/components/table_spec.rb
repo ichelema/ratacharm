@@ -419,8 +419,9 @@ RSpec.describe Ratacharm::Components::Table do
     # so the blank cells are the gaps between columns. A click redraws the header
     # (▲) and the order: a new table for each x.
     def expect_clicks_on_drawn_columns(widths, width)
-      rows = [%w[2 1 3 4], %w[3 2 1 4], %w[1 3 2 4]]
-      header = %w[A B C D].map { |letter| letter * 60 }.first(widths.to_a.empty? ? 3 : widths.length)
+      count = widths.to_a.empty? ? 3 : widths.length
+      rows = [%w[2 1 3 2], %w[3 2 1 3], %w[1 3 2 1]].map { |row| row.first(count) }
+      header = %w[A B C D].map { |letter| letter * 60 }.first(count)
       (0...width).each do |x|
         grid = described_class.new(rows: rows, header: header, widths: widths)
         letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
@@ -477,6 +478,14 @@ RSpec.describe Ratacharm::Components::Table do
 
       expect([wide.handle_mouse(click_at(0, x: 9)), wide.rows]).to eq([nil, [["b"], ["a"]]])
       expect(wide.handle_mouse(click_at(0, x: 7))).to eq(result.handled)
+    end
+
+    it "sorts a column the header has no label for on a click above it" do
+      wide = described_class.new(rows: [%w[a 2], %w[b 1]], header: ["name"])
+      screen_text(wide, width: 15, height: 3) # columns at 2-8 and 10-14
+
+      expect(wide.handle_mouse(click_at(0, x: 12))).to eq(result.handled)
+      expect(wide.rows).to eq([%w[b 1], %w[a 2]])
     end
 
     it "raises on a width ratatui cannot read" do
