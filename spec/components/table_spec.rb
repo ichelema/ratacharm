@@ -416,14 +416,15 @@ RSpec.describe Ratacharm::Components::Table do
     end
 
     # Labels longer than their columns: every cell of a column shows its letter,
-    # so the blank cells are the gaps between columns. A click redraws the header
-    # (▲) and the order: a new table for each x.
+    # so the blank cells are the gaps between columns.
+    def long_labels(count) = %w[A B C D].first(count).map { |letter| letter * 60 }
+
+    # A click redraws the header (▲) and the order: a new table for each x.
     def expect_clicks_on_drawn_columns(widths, width)
       count = widths.to_a.empty? ? 3 : widths.length
       rows = [%w[2 1 3 2], %w[3 2 1 3], %w[1 3 2 1]].map { |row| row.first(count) }
-      header = %w[A B C D].map { |letter| letter * 60 }.first(count)
       (0...width).each do |x|
-        grid = described_class.new(rows: rows, header: header, widths: widths)
+        grid = described_class.new(rows: rows, header: long_labels(count), widths: widths)
         letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
         column = "ABCD".index(letter)
         expected = column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]
@@ -447,24 +448,23 @@ RSpec.describe Ratacharm::Components::Table do
 
     # Over these widths ratatui's solver has several answers and picks one per process.
     it "sorts the column drawn under the click where ratatui may split the pane in several ways" do
-      length, percentage, min, max = %i[length percentage min max].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      percentage, min, max = %i[percentage min max].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
       [
         [[percentage[60], percentage[10], 4], 44], [[percentage[40], min[6], percentage[30], min[7]], 39],
         [[percentage[30], 12, percentage[10], 11], 41], [[percentage[50], percentage[40], 12, 5], 52],
-        [[min[3], min[3], 8, 4], 46], [[min[6], min[7], min[7], length[5]], 34], [[min[3], min[7], 4, 8], 37],
+        [[min[3], min[3], 8, 4], 46], [[min[6], min[7], min[7], 5], 34], [[min[3], min[7], 4, 8], 37],
         [[max[9], max[10], 5, min[4]], 32], [[percentage[20], percentage[40], 7, 7], 26], [[percentage[10], percentage[40], 9], 15]
       ].each { |widths, width| expect_clicks_on_drawn_columns(widths, width) }
     end
 
     it "draws the columns where ratatui's own Table puts them" do
       constraint = RatatuiRuby::Layout::Constraint
-      header = %w[A B C D].map { |letter| letter * 60 }
       [
         nil, [constraint.percentage(50), constraint.percentage(25), constraint.percentage(25)], [constraint.percentage(20), constraint.fill(1), 6],
         [8, constraint.fill(1), 4], [constraint.ratio(1, 2), constraint.ratio(1, 4), constraint.ratio(1, 4)], [constraint.min(4), 6, 3],
         [constraint.ratio(1, 3), constraint.percentage(50)]
       ].product([12, 25, 40, 58]).each do |widths, width|
-        labels = header.first(widths&.length || 3)
+        labels = long_labels(widths&.length || 3)
         own = RatatuiRuby::Widgets::Table.new(header: labels, rows: [labels], widths: widths || [], highlight_symbol: "> ", selected_row: 0)
         plain = draw_text(width: width, height: 2) { |frame, area| frame.render_widget(own, area) }.lines.first.rstrip
 
