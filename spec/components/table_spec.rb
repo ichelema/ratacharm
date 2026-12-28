@@ -229,6 +229,7 @@ RSpec.describe Ratacharm::Components::Table do
       end
 
       expect(renders.call([4, 1, 2, 1, 1, 1], 2, 5)).to eq(2)
+      expect(renders.call([1] * 6, 1, 5)).to eq(1) # no scroll
       expect(renders.call([1] * 6, 3, 3)).to eq(1) # rows of one height
       expect(renders.call([4, 1, 3, 1, 1, 1], 2, 5)).to eq(1) # the row ratatui added fills the pane
       expect(renders.call([4, 1, 2, 1], 2, 5)).to eq(1) # the row ratatui added is the last one
@@ -504,7 +505,8 @@ RSpec.describe Ratacharm::Components::Table do
         nil, [constraint.percentage(50), constraint.percentage(25), constraint.percentage(25)], [constraint.percentage(20), constraint.fill(1), 6],
         [8, constraint.fill(1), 4], [constraint.ratio(1, 2), constraint.ratio(1, 4), constraint.ratio(1, 4)], [constraint.min(4), 6, 3],
         [constraint.percentage(80), constraint.length(30), constraint.ratio(1, 3)], [constraint.ratio(1, 3), constraint.percentage(80), 30],
-        [constraint.percentage(50), constraint.min(20), 10, constraint.ratio(1, 3)]
+        [constraint.percentage(50), constraint.min(20), 10, constraint.ratio(1, 3)], [constraint.percentage(80), 7, constraint.ratio(1, 3)],
+        [constraint.percentage(50), constraint.max(40), constraint.ratio(1, 3)], [constraint.percentage(50), constraint.fill(40), constraint.ratio(1, 3)]
       ].product([12, 25, 40, 58]).each do |widths, width|
         ours, plain = headers(widths, width)
 
@@ -522,6 +524,15 @@ RSpec.describe Ratacharm::Components::Table do
 
         expect(ours).to eq(plain), "#{widths.inspect} in #{width}"
       end
+    end
+
+    it "draws a Ratio of terms over 32 bits as its share" do
+      header = lambda do |unit|
+        widths = [unit, 2 * unit].map { |part| RatatuiRuby::Layout::Constraint.ratio(part, 3 * unit) }
+        lines(described_class.new(header: long_labels(2), widths: widths), width: 80, height: 1)
+      end
+
+      expect(header.call(2**40)).to eq(header.call(1))
     end
 
     it "draws a Percentage beside a Ratio within a cell of ratatui's own Table, in a wide pane too" do
@@ -560,7 +571,7 @@ RSpec.describe Ratacharm::Components::Table do
     # In a narrow pane too, where -5% is no cell, and where the others leave no room to a Ratio.
     it "raises on a negative share, in a pane of any width" do
       percentage, ratio = %i[percentage ratio].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
-      [[percentage[-5], 5], [percentage[-5], ratio[1, 3]], [ratio[-1, 3], 5], [ratio[-1, 3], 90], [ratio[-1, -3], 5]].product([8, 80]).each do |widths, width|
+      [[percentage[-5], 5], [percentage[-5], ratio[1, 3]], [ratio[-1, 3], 5], [ratio[-1, 3], 90], [ratio[-1, -3], 5]].product([2, 8, 80]).each do |widths, width|
         negative = described_class.new(rows: [%w[a b]], widths: widths)
 
         expect { screen_text(negative, width: width, height: 1) }.to raise_error(ArgumentError, /invalid widths/), "#{widths.inspect} in #{width}"
