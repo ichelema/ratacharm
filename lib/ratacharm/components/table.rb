@@ -168,7 +168,10 @@ module Ratacharm
       # segments shrink with the others: they come out of the area first.
       def split_columns
         widths = @widths.to_a
-        widths = Array.new(column_count) { @area.width / column_count } if widths.empty?
+        if widths.empty?
+          count = column_count # walks every row
+          widths = Array.new(count, @area.width / [count, 1].max)
+        end
         left = (selected_index && rows.any?) ? [RatatuiRuby::Text.width(HIGHLIGHT_SYMBOL), @area.width].min : 0
         whole = @area.width - left
         room = [whole - widths.length + 1, 0].max
