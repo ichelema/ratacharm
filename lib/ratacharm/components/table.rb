@@ -126,8 +126,11 @@ module Ratacharm
       def line_count(row)
         return 1 unless row.is_a?(RatatuiRuby::Widgets::Row)
 
-        (row.height || 1) + row.top_margin.to_i + row.bottom_margin.to_i
+        row_height(row) + row.top_margin.to_i + row.bottom_margin.to_i
       end
+
+      # The same without the margins.
+      def row_height(row) = (row.height if row.is_a?(RatatuiRuby::Widgets::Row)) || 1
 
       def lines(range) = rows[range].sum { |row| line_count(row) }
 
@@ -149,8 +152,8 @@ module Ratacharm
 
       # Only the label lines sort: a header Row's margins are blank.
       def header_click(x, y)
-        top, height = @header.is_a?(RatatuiRuby::Widgets::Row) ? [@header.top_margin.to_i, @header.height || 1] : [0, 1]
-        column = (top...top + height).cover?(y) && column_at(x)
+        top = @header.is_a?(RatatuiRuby::Widgets::Row) ? @header.top_margin.to_i : 0
+        column = (top...top + row_height(@header)).cover?(y) && column_at(x)
         return nil unless column
 
         toggle_sort(column)
@@ -194,7 +197,7 @@ module Ratacharm
           in Integer then constraint.length(width)
           in {type: :percentage, value:} if ratios then constraint.percentage((value * whole).fdiv([room, 1].max).round)
           in {type: :percentage, value:} then constraint.ratio(value * whole, 100 * room)
-          in {type: :ratio, value: [part, total]} then constraint.ratio(part * whole, [total, 1].max * room)
+          in {type: :ratio, value: [part, total]} then constraint.ratio(part * whole, total * room)
           else width
           end
         end
@@ -254,10 +257,10 @@ module Ratacharm
       # row when its lines, margins aside, do not fit below the rows above it.
       def window(offset, index)
         first = short?(offset) ? 0 : [offset, index].min
-        height = rows[index].is_a?(RatatuiRuby::Widgets::Row) ? rows[index].height || 1 : 1
-        first = top_for(index) if lines(first...index) + height > body_height
-        # Past a selected row taller than the pane ratatui draws one row.
-        [first, first + ((first > index) ? [whole_rows(first), 1].min : whole_rows(first))]
+        first = top_for(index) if lines(first...index) + row_height(rows[index]) > body_height
+        count = whole_rows(first)
+        count = [count, 1].min if first > index # one row past a selected one taller than the pane
+        [first, first + count]
       end
 
       # The first row of the window that ends with row *index*; the row after it
