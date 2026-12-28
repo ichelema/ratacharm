@@ -214,6 +214,26 @@ RSpec.describe Ratacharm::Components::Table do
       expect(names(cut, height: 6)).to eq(%w[r1 r2 r3 r3 r3 r3])
     end
 
+    # A render walks every row: on a long table a second one doubles the cost of a scroll.
+    it "renders twice only when rows that fit were left out" do
+      renders = lambda do |heights, downs, height|
+        scrolled = described_class.new(rows: stack(*heights))
+        press(scrolled, *[:down] * (downs - 1), height: height)
+        scrolled.handle_key(key(:down))
+        count = 0
+        draw_text(width: 8, height: height) do |frame, area|
+          allow(frame).to(receive(:render_stateful_widget).and_wrap_original { |render, *args| (count += 1) && render.call(*args) })
+          scrolled.draw(frame, area)
+        end
+        count
+      end
+
+      expect(renders.call([4, 1, 2, 1, 1, 1], 2, 5)).to eq(2)
+      expect(renders.call([1] * 6, 3, 3)).to eq(1) # rows of one height
+      expect(renders.call([4, 1, 3, 1, 1, 1], 2, 5)).to eq(1) # the row ratatui added fills the pane
+      expect(renders.call([4, 1, 2, 1], 2, 5)).to eq(1) # the row ratatui added is the last one
+    end
+
     # Such a row fits without its margin only: ratatui scrolls past it, then back on it.
     it "never draws a row over another when the selected one is too tall with its margin" do
       rows = stack(1, 3, 1, 1)
@@ -442,6 +462,12 @@ RSpec.describe Ratacharm::Components::Table do
     it "sorts the column drawn under the click, on every cell of the header" do
       [1, 3, 6, 7, 8, 9, 10, 13].each { |width| expect_clicks_on_drawn_columns(nil, width) }
       [7, 20].each { |width| expect_clicks_on_drawn_columns([], width) }
+    end
+
+    it "draws and sorts shares of a pane narrower than the highlight column" do
+      constraint = RatatuiRuby::Layout::Constraint
+      expect_clicks_on_drawn_columns([constraint.percentage(50)] * 2, 1)
+      expect_clicks_on_drawn_columns([constraint.ratio(1, 2)] * 2, 1)
     end
 
     it "sorts the column drawn under the click with widths that do not fit the pane" do
