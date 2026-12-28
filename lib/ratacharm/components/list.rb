@@ -11,8 +11,8 @@ module Ratacharm
     # as it is. Charming's options: `selected_index:` (clamped), `keymap: nil`
     # turns the j/k letters off (custom keymap hashes are not supported), and
     # `filter:` / filter= narrow the items with Charming's FuzzyMatcher on the
-    # labels, best match first. items, the selection, clicks and enter then
-    # work on the filtered view; items= takes the full list.
+    # text of the labels, best match first. items, the selection, clicks and
+    # enter then work on the filtered view; items= takes the full list.
     #
     # handle_key: up/k / down/j move, page up/down jump the pane height less
     # one row (PAGE before the first draw), home/end, enter →
@@ -136,13 +136,11 @@ module Ratacharm
 
       # Shown items: the source, fuzzy-filtered (each with its source index).
       # The selection keeps its index, clamped; items arriving select the first.
-      # ponytail: the filter matches a styled label by its inspect text, match
-      # its spans' content once a styled list needs filtering.
       def refresh(index = selected_index)
         if filter.to_s.empty?
           @items, @source_indices = @source, nil
         else
-          pairs = Charming::Components::FuzzyMatcher.filter(Ansi.utf8(filter), @source.each_with_index.to_a) { |(item, _)| Ansi.utf8(@label.call(item)) }
+          pairs = Charming::Components::FuzzyMatcher.filter(Ansi.utf8(filter), @source.each_with_index.to_a) { |(item, _)| Ansi.plain(@label.call(item)) }
           @items, @source_indices = pairs.map(&:first), pairs.map(&:last)
         end
         @state.select(items.empty? ? nil : (index || 0).clamp(0, items.length - 1))

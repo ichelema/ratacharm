@@ -17,7 +17,8 @@ module Ratacharm
     #
     # Sorting follows Charming's Table: `sort_by!(column, direction: :asc)` and
     # `toggle_sort(column)` take a header label or a 0-based index, compare
-    # numeric-looking cells as numbers and mark the header with ▲/▼. `rows=`
+    # numeric-looking cells as numbers and mark the header with ▲/▼. Styled
+    # cells and labels (Span, Line, Cell, Paragraph) count as their text. `rows=`
     # keeps the active sort; the selection keeps its index.
     #
     #   slot(:files) { Ratacharm::Components::Table.new(rows: [], header: ["name", "size"]) }
@@ -173,8 +174,8 @@ module Ratacharm
       def column_index(column)
         return column if column.is_a?(Integer) && column.between?(0, column_count - 1)
 
-        labels = cells(@header).map { |label| Ansi.utf8(label.to_s) }
-        labels.index(Ansi.utf8(column.to_s)) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
+        labels = cells(@header).map { |label| Ansi.plain(label) }
+        labels.index(Ansi.plain(column)) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
       end
 
       def sort_rows
@@ -183,9 +184,8 @@ module Ratacharm
       end
 
       # [0, number] for numeric-looking cells, [1, text] otherwise, so mixed columns still sort.
-      # ponytail: styled cells (Span, Line, Cell) sort by their inspect text; read their content if styled tables need sorting.
       def sort_key(row)
-        cell = Ansi.utf8(cells(row)[@sort_column].to_s)
+        cell = Ansi.plain(cells(row)[@sort_column])
         cell.match?(/\A-?\d+(\.\d+)?\z/) ? [0, cell.to_f] : [1, cell]
       end
 

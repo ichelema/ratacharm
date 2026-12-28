@@ -15,6 +15,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- The `filter:` of a List or MultiSelectList and the sort of a Table compare a styled label (`Line`, `Span`, `ListItem`, `Cell`, `Paragraph`) by the text it shows: the filter "Span" no longer finds every styled row, and styled numbers sort as numbers. `sort_by!` and `toggle_sort` also find a styled header label by its text (ICH-206).
 - A plain View framed by a `Block` or given a pane, and a Charming component without `handle_key` (such as `Badge`), are no longer Tab stops: Tab goes straight to the next component that takes keys. An empty slot stays a stop, and on a screen where no pane takes keys (a Toast aside) the panes keep their stop, so the keys do not reach a slot without a pane (ICH-408).
 - `Block#height` no longer raises when the child has no Integer `height`: it returns the frame rows alone (ICH-205).
 - A Toast dismissed with a click or with escape that stays on screen with the next notice hands the focus back to the pane that had it before (ICH-767).

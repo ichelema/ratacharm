@@ -265,6 +265,30 @@ RSpec.describe Ratacharm::Components::Table do
       end
     end
 
+    it "sorts styled cells by the text they show, numbers numerically, and keeps the row objects" do
+      span = ->(content) { RatatuiRuby::Text::Span.new(content: content, style: {fg: :red}) }
+      line = ->(*spans) { RatatuiRuby::Text::Line.new(spans: spans) }
+      cell = ->(content) { RatatuiRuby::Widgets::Cell.new(content: content) }
+      sizes = [[span["10"]], ["9"], [line[span["1"], "00"]], [cell[span["-1"]]]]
+      names = [[span["delta"]], [line["al", span["pha"]]], ["charlie"], [cell["bravo"]], [RatatuiRuby::Widgets::Paragraph.new(text: "echo")]]
+
+      expect(described_class.new(rows: sizes).sort_by!(0).rows).to eq(sizes.values_at(3, 1, 0, 2))
+      sorted = described_class.new(rows: names).sort_by!(0, direction: :desc).rows
+      expect(sorted).to eq(names.values_at(4, 0, 2, 3, 1))
+      expect(sorted.first).to equal(names[4])
+    end
+
+    it "finds the column of a styled header label by its text, or by the label itself" do
+      name = RatatuiRuby::Text::Span.new(content: "name", style: {fg: :red})
+      size = RatatuiRuby::Text::Line.new(spans: ["si", RatatuiRuby::Text::Span.new(content: "ze")])
+      styled = described_class.new(rows: [["b", "10"], ["a", "9"]], header: [name, size])
+
+      expect(styled.sort_by!("name").rows.map(&:first)).to eq(%w[a b])
+      expect(styled.toggle_sort(name).rows.map(&:first)).to eq(%w[b a])
+      expect(styled.sort_by!("size").rows.map(&:last)).to eq(%w[9 10])
+      expect { styled.sort_by!("owner") }.to raise_error(ArgumentError, "unknown column: \"owner\" (columns: name, size)")
+    end
+
     it "keeps the active sort when the rows are replaced" do
       files.sort_by!("name", direction: :desc)
       files.rows = [["m"], ["z"]]
