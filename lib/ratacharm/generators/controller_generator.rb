@@ -10,7 +10,10 @@ module Ratacharm
       include ActionNameCheck
 
       # The calls that define the methods they name.
-      DEFINERS = %i[alias_method attr attr_accessor attr_reader define_method slot].freeze
+      DEFINERS = %i[
+        alias_method attr attr_accessor attr_reader def_delegator def_delegators def_instance_delegator
+        def_instance_delegators define_method delegate instance_delegate slot
+      ].freeze
       # What Charming's libraries add to every object of a running app: not loaded
       # here.
       RUNTIME_METHODS = %w[deep_dup presence to_json to_param to_query to_yaml try].freeze
@@ -66,11 +69,30 @@ module Ratacharm
         case node
         when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then return []
         when Prism::DefNode then return node.receiver ? [] : [node.name.to_s]
-        when Prism::AliasMethodNode then names = [node.new_name]
-        when Prism::CallNode then names = node.arguments&.arguments if DEFINERS.include?(node.name)
+        when Prism::AliasMethodNode then names = literals(node.new_name)
+        when Prism::CallNode then names = named_methods(node)
         end
-        literals = names.to_a.grep(Prism::SymbolNode) + names.to_a.grep(Prism::StringNode)
-        literals.map(&:unescaped) + node.compact_child_nodes.flat_map { |child| defined_methods(child) }
+        names.to_a + node.compact_child_nodes.flat_map { |child| defined_methods(child) }
+      end
+
+      def named_methods(call)
+        return [] unless DEFINERS.include?(call.name)
+
+        args = call.arguments&.arguments.to_a
+        # Forwardable's `delegate %i[title size] => :@list`; after a name, the hash
+        # has options (ActiveSupport's `delegate :title, to: :list`).
+        args = args.first.elements.grep(Prism::AssocNode).map(&:key) if args.one? && args.first.is_a?(Prism::KeywordHashNode)
+        names = args.flat_map { |arg| literals(arg) }
+        # `def_delegator :@list, :size, :count` defines count alone.
+        call.name.end_with?("delegator") ? names.last(1) : names
+      end
+
+      def literals(node)
+        case node
+        when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
+        when Prism::ArrayNode, Prism::SplatNode then node.compact_child_nodes.flat_map { |child| literals(child) }
+        else []
+        end
       end
 
       def action_method(action)

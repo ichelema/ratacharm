@@ -632,6 +632,14 @@ RSpec.describe "ratacharm generators" do
           define_method(:block_action) { nil }
           alias alias_action hidden_action
           alias_method :method_alias_action, :hidden_action
+          attr_reader(*%i[splat_action other_splat_action])
+          def_delegator :@state, :title, :delegator_action
+          def_instance_delegator :@state, :instance_delegator_action
+          def_delegators :@state, :delegators_action, :other_delegators_action
+          def_instance_delegators :@state, :instance_delegators_action
+          delegate %i[list_action other_list_action] => :@state, :pair_action => :target_action
+          instance_delegate instance_delegate_action: :@state, "string_pair_action" => :@state
+          delegate :support_action, to: :target_action
 
           private
 
@@ -661,11 +669,15 @@ RSpec.describe "ratacharm generators" do
       end
     RUBY
     %w[hidden_action inline_action help_pane attr_action reader_action string_action accessor_action block_action alias_action
-      method_alias_action conditional_action reopened_action rescued_action].each do |action|
+      method_alias_action conditional_action reopened_action rescued_action splat_action other_splat_action
+      delegator_action instance_delegator_action delegators_action other_delegators_action
+      instance_delegators_action list_action other_list_action pair_action instance_delegate_action
+      string_pair_action support_action].each do |action|
       expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
         .to raise_error(Charming::Generators::Error, /#{action} is ApplicationController##{action}, a method of every controller/)
     end
-    %w[class_action helper_action singleton_action earlier_action argument_action].each do |action|
+    # title and target_action are methods of the state, to is an option.
+    %w[class_action helper_action singleton_action earlier_action argument_action title target_action to].each do |action|
       expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }.not_to raise_error
     end
 
