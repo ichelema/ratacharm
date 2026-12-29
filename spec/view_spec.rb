@@ -103,7 +103,7 @@ RSpec.describe Ratacharm::View do
   end
 
   it "does not read over the private methods Ruby calls on its own" do
-    expect(%i[select test title].map { |name| described_class.object_private?(name) }).to eq([true, true, false])
+    expect(%i[select test no_method_of_any_object].map { |name| described_class.object_private?(name) }).to eq([true, true, false])
     # Integer and Array are Kernel's privates too, but a capitalized name reads as a constant.
     expect(%i[initialize initialize_copy initialize_dup method_missing singleton_method_added respond_to_missing? Integer Array]
       .map { |name| described_class.object_private?(name) }).to all(be(false))
@@ -112,6 +112,7 @@ RSpec.describe Ratacharm::View do
   # The reader forwarded keywords as a positional Hash: warn printed them, and a
   # method taking keywords only (ActiveSupport 7.1's Object#with) raised.
   it "passes keywords on to the method an assign reads over" do
+    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
     deprecated = Warning[:deprecated]
     Warning[:deprecated] = true
     Object.define_method(:with) { |**options, &block| block ? :block : options }
@@ -120,7 +121,34 @@ RSpec.describe Ratacharm::View do
     expect([view.with, view.with(name: "x"), view.with {}]).to eq(["assign", {name: "x"}, :block])
     expect { view.warn("low disk", category: :deprecated) }.to output("low disk\n").to_stderr
   ensure
+    $VERBOSE = verbose
     Warning[:deprecated] = deprecated
+    Object.remove_method(:with)
+  end
+
+  # warn counts uplevel: from its caller: the reader's own frame came first, and
+  # the warning named view.rb.
+  it "names the caller's line in a warning over an assign named warn, as Kernel#warn does" do
+    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
+    view = Class.new(described_class) do
+      def low_disk(level) = warn("low disk", uplevel: level)
+    end.new(warn: "assign")
+    own_line = view.method(:low_disk).source_location.last
+
+    expect { view.warn("low disk", uplevel: 0) }.to output("#{__FILE__}:#{__LINE__}: warning: low disk\n").to_stderr
+    expect { view.low_disk(0) }.to output("#{__FILE__}:#{own_line}: warning: low disk\n").to_stderr
+    expect { view.low_disk(1) }.to output("#{__FILE__}:#{__LINE__}: warning: low disk\n").to_stderr
+    expect { view.warn("low disk", uplevel: nil) }.to output("low disk\n").to_stderr
+    expect { view.warn("low disk", uplevel: -1) }.to raise_error(ArgumentError, /negative level \(-1\)/)
+  ensure
+    $VERBOSE = verbose
+  end
+
+  it "passes an uplevel: on as it is to a method that is not warn" do
+    Object.define_method(:with) { |**options| options }
+
+    expect(described_class.new(with: "assign").with(uplevel: 1)).to eq({uplevel: 1})
+  ensure
     Object.remove_method(:with)
   end
 
@@ -138,6 +166,36 @@ RSpec.describe Ratacharm::View do
     expect([view.presence, view.format]).to eq(["own presence", "own format"])
   ensure
     Object.remove_method(:presence)
+  end
+
+  # `private :presence` in a class or a module makes it the method's owner,
+  # with the same method behind it: the assign was lost, or its read raised.
+  it "reads an assign over a method of every object whose visibility alone the view changes" do
+    Object.define_method(:presence) { :library }
+    opened = Module.new { public :select }
+    hidden = Class.new(described_class) { private :presence }
+
+    expect(hidden.new(presence: "online").presence).to eq("online")
+    expect(Class.new(described_class) { public :select }.new(select: "picked").select).to eq("picked")
+    expect(Class.new(described_class) { include opened }.new(select: "picked").select).to eq("picked")
+    expect(Class.new(hidden) { public :presence }.new(presence: "online").presence).to eq("online")
+  ensure
+    Object.remove_method(:presence)
+  end
+
+  it "keeps a method the view defines when a subclass changes its visibility" do
+    parent = Class.new(described_class) { def select = "own select" }
+    opened = Module.new { public :select }
+
+    expect(Class.new(parent) { private :select }.new(select: "assign").send(:select)).to eq("own select")
+    expect(Class.new(parent) { include opened }.new(select: "assign").select).to eq("own select")
+  end
+
+  # method: cannot be an assign, so a view of HTTP requests has its own.
+  it "reads assigns in a view with a method named method" do
+    view = Class.new(described_class) { def method = "GET" }.new(select: "picked")
+
+    expect([view.select, view.method]).to eq(%w[picked GET])
   end
 
   # A gem can add them to Kernel too (module Kernel; def helper): only the

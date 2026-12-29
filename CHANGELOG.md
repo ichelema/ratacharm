@@ -17,6 +17,8 @@ All notable changes to ratacharm are listed here. The format follows
 ### Fixed
 
 - A `slot(:theme)` with a pane named `theme` in a `Ratacharm::Layout` is drawn instead of showing the error screen with "undefined method 'style'": in a layout `theme` is always the app theme, and `controller.component_for(:theme)` the component (ICH-667).
+- A view that only makes a method of every object private or public, such as `private :presence` or `public :select`, itself or in a module it includes, reads the assign of that name: the assign was lost, or reading it or `View.new` raised (ICH-718).
+- `warn("…", uplevel: 0)` in a view with a `warn:` assign names the line that calls it, not one of ratacharm (ICH-718).
 - `ratacharm generate screen`, `generate view` and `generate controller` accept a name whose module an app file declares, such as `app/views/home.rb` with only `module Demo; module Home`: an explicit namespace is no longer taken for a class (ICH-574).
 - `ratacharm generate screen game` exits with 1 when another file or directory of the app takes `GameState` or `GameController` (`app/models/game_state.rb`, `app/views/game_state/`), and `generate controller` when one takes its controller class, instead of writing a class the app does not load (ICH-575).
 - `ratacharm generate controller` refuses an action named like a method the controller inherits, such as `initialize`, `dispatch`, `send`, `open` or a method or slot of the app's `ApplicationController`: it replaced that method (ICH-563).

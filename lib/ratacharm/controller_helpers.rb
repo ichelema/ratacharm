@@ -91,17 +91,14 @@ module Ratacharm
     # They come with the screen's area, as ratacharm_sync_view hands it to the
     # layout's assigns: the probe and the layout compute the same panes (Toast#rect).
     def ratacharm_layout_slots(probe)
-      controller = self
       area = ratacharm_screen_area
       self.class.slot_definitions.each_key do |name|
         defined = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
         next if LAYOUT_ASSIGNS.include?(name) || (defined && !View.reads_over_object?(probe.class, name))
 
-        probe.define_singleton_method(name) do |*args, **kwargs, &block|
-          next super(*args, **kwargs, &block) unless args.empty? && kwargs.empty? && block.nil?
-
-          component = controller.component_for(name)
-          next assigns[name] if component.nil? && assigns.key?(name) # as ratacharm_compose keeps it
+        View.define_reader(probe, name) do
+          component = component_for(name)
+          next probe.assigns[name] if component.nil? && probe.assigns.key?(name) # as ratacharm_compose keeps it
 
           component.screen_area = area if component.is_a?(Ratacharm::Component)
           component

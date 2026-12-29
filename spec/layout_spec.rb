@@ -426,6 +426,22 @@ RSpec.describe Ratacharm::Layout do
     expect(described_class.new(content: Ratacharm::View.new, theme: mocha).theme).to equal(mocha)
   end
 
+  # warn counts uplevel: from its caller: the reader's own frame came first.
+  it "names the layout's line in a warning from panes, over a slot named warn" do
+    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
+    line = __LINE__ + 3
+    warned = picker_named(:warn) do
+      def panes(area)
+        warn("narrow", uplevel: 0)
+        {warn: area.with(height: 1), **super}
+      end
+    end
+
+    expect { warned.dispatch(:show) }.to output("#{__FILE__}:#{line}: warning: narrow\n" * 2).to_stderr # the probe's panes, then the layout's
+  ensure
+    $VERBOSE = verbose
+  end
+
   it "gives the layout Charming's layout assigns" do
     body = controller.dispatch(:show).body
 

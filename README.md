@@ -134,7 +134,8 @@ raises ArgumentError. Methods a library adds to every object (ActiveSupport's
 (Kernel's `select`, a top-level `def`): the view reads the assign over them,
 and called with arguments, keywords or a block they keep working. A method of
 the view's own class, or of a module it includes, stays the view's: an assign
-of the same name does not replace it. A `theme:` assign is the theme
+of the same name does not replace it. `private :presence` or `public :select`
+alone defines no method: the assign is still read. A `theme:` assign is the theme
 the view paints with: give the component of a `slot(:theme)` another assign name.
 
 `ControllerHelpers#draw` responds with the view itself. Do not pass Ratacharm
