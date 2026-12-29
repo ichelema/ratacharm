@@ -376,9 +376,9 @@ the hooks `render_with_layout`, `render_default_action` and `screen_exited`. Nam
 that start with `ratacharm_` are reserved too, `:ratacharm_palette` included. A
 screen can declare its own `slot(:palette)`. The check does not see the slots of a
 controller that gets the modules through a module of the app: include them in the
-controller itself. The open palette
-is the focus scope `[:ratacharm_palette]` (`focus.current` is
-`:ratacharm_palette`), and `component_for(:ratacharm_palette)` returns it.
+controller itself. The open palette is the focus scope `[:ratacharm_palette]`
+(`focus.current` is `:ratacharm_palette`), and `component_for(:ratacharm_palette)`
+returns it.
 
 ```ruby
 include Ratacharm::Shell

@@ -107,8 +107,7 @@ module Ratacharm
     # The private methods of every object (Kernel's select, format, test; a
     # top-level def) and the public ones a library adds (ActiveSupport's
     # presence, try) win over method_missing, so such an assign read as the
-    # method. Called without arguments the name now reads the assign; with
-    # them, the method.
+    # method.
     def read_over_object(name)
       View.define_reader(self, name) { @assigns[name] } if View.reads_over_object?(self.class, name)
     end

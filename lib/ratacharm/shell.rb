@@ -30,10 +30,9 @@ module Ratacharm
   # that calls them: they render the screen's default action, so a render
   # after one of them raises Charming's DoubleRenderError.
   #
-  # A slot's reader is a private method of the controller, so a screen's slot
-  # would hide a Shell method of the same name: SlotNames refuses it. The
-  # palette's slot and Shell's private helpers are named ratacharm_*: those names
-  # are reserved, while a screen can still declare its own slot(:palette).
+  # SlotNames refuses a slot named like a Shell method. The palette's slot and
+  # Shell's private helpers are named ratacharm_*: those names are reserved, while
+  # a screen can still declare its own slot(:palette).
   module Shell
     # The factory of Shell's own slot, the only ratacharm_* one SlotNames takes.
     PALETTE = proc { Components::Palette.new(commands: self.class.palette_commands) }
