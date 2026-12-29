@@ -1336,13 +1336,33 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(press(hidden, "x")&.artifacts&.focus_slots).to eq(%i[sidebar content])
     end
 
-    it "leaves the keys to an open overlay scope" do
+    it "drops the target of a pane that is no Tab stop" do
+      trail = Class.new(Ratacharm::View) { def panes(_area) = {crumbs: ControllerHelpersSpec::Rect.new(x: 0, y: 0, width: 20, height: 1)} }
+      hidden = build_controller(Class.new(ControllerHelpersSpec::TextFrame::HomeController) do
+        slot(:crumbs) { Ratacharm::Components::Breadcrumbs.new(items: %w[Home App]) }
+        on_select :crumbs, :log
+        define_method(:show) { draw(trail.new) }
+      end)
+      click = Charming::Events::MouseEvent.new(button: 0, x: 1, y: 0)
+      hidden.dispatch(:show)
+      expect(hidden.dispatch_mouse(click)).not_to be_nil # the trail takes the click while it shows
+      hidden.dispatch(:help)
+
+      expect([hidden.dispatch_mouse(click), hidden.mouse_targets]).to eq([nil, []])
+    end
+
+    it "leaves the keys and the paste to an open overlay scope, not the clicks on its hidden panes" do
       screen.dispatch(:show)
       screen.focus.push_scope([:name], origin: :modal)
-      screen.dispatch(:help)
-      press_sequence(screen, %w[h i])
+      screen.dispatch(:show)
+      expect(screen.mouse_targets.map { |target| target[:name] }).to include(:name)
 
-      expect(screen.component_for(:name).value).to eq("hi")
+      screen.dispatch(:help)
+      expect(screen.mouse_targets).to be_empty
+      press(screen, "h") # the name takes it, and show draws again
+      screen.dispatch(:help)
+      screen.dispatch_paste(Charming::Events::PasteEvent.new(text: "ello"))
+      expect(screen.component_for(:name).value).to eq("hello")
     end
 
     it "drops the panes a Charming body registered, too" do
