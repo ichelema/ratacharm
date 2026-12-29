@@ -39,9 +39,10 @@ module Ratacharm
       # read without running the app.
       def application_controller_methods
         app = Prism.parse_file(File.join(destination, "app", "controllers", "application_controller.rb")).value
-        body = app.breadth_first_search { |node| node.is_a?(Prism::ClassNode) && node.name == :ApplicationController }&.body
+        controller = app.breadth_first_search { |node| node.is_a?(Prism::ClassNode) && node.name == :ApplicationController }
+        nodes = controller&.body&.compact_child_nodes.to_a
         # In `private def x` the def is an argument of a call.
-        nodes = body.is_a?(Prism::StatementsNode) ? body.body.flat_map { |node| [node, *(node.arguments&.arguments if node.is_a?(Prism::CallNode))] } : []
+        nodes += nodes.grep(Prism::CallNode).flat_map { |call| call.arguments&.arguments.to_a }
         nodes.grep(Prism::DefNode).reject(&:receiver).map(&:name)
       rescue SystemCallError
         []

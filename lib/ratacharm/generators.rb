@@ -68,15 +68,15 @@ module Ratacharm
         }.first
       end
 
-      def constant_files(constant = name.class_name)
-        Dir.glob("{lib/#{app_name.snake_name},app/*}/*.rb", base: destination).sort.select { |path| same_constant?(path, constant) }
-      end
+      def constant_files(constant = name.class_name) = constant_paths("*.rb", constant)
 
       # The loader ignores a directory without Ruby files.
       def constant_dirs(constant)
-        Dir.glob("{lib/#{app_name.snake_name},app/*}/*/", base: destination).sort.select do |path|
-          same_constant?(path, constant) && Dir.glob("**/*.rb", base: File.join(destination, path)).any?
-        end
+        constant_paths("*/", constant).select { |path| Dir.glob("**/*.rb", base: File.join(destination, path)).any? }
+      end
+
+      def constant_paths(pattern, constant)
+        Dir.glob("{lib/#{app_name.snake_name},app/*}/#{pattern}", base: destination).sort.select { |path| same_constant?(path, constant) }
       end
 
       # Inflected as the loader does: API_client.rb is ApiClient, version.rb is
@@ -88,8 +88,8 @@ module Ratacharm
       end
 
       # The same file, also under another case on Windows (TASK.rb), in the
-      # generator's own directory: a link from another directory is another app
-      # file.
+      # generator's own directory: a link from another one (lib/demo/task.rb) is
+      # another app file.
       def own_file?(path, own)
         File.dirname(path) == File.dirname(own) && File.identical?(File.join(destination, path), File.join(destination, own))
       end
@@ -125,8 +125,6 @@ module Ratacharm
         @writes = []
         super
         @writes.each(&:call)
-      ensure
-        @writes = nil
       end
 
       private
@@ -135,35 +133,27 @@ module Ratacharm
         absolute_path = File.join(destination, path)
         raise Charming::Generators::Error, "File already exists: #{path}" if File.exist?(absolute_path) && !force?
 
-        writable =
-          if File.exist?(absolute_path)
-            File.file?(absolute_path) && File.writable?(absolute_path)
-          else
-            ancestor = File.dirname(absolute_path)
-            ancestor = File.dirname(ancestor) until File.exist?(ancestor)
-            File.directory?(ancestor) && File.writable?(ancestor)
-          end
-        raise Charming::Generators::Error, "Could not write #{path}" unless writable
+        # The file to rewrite, or the directory that gets the new ones.
+        target = absolute_path
+        target = File.dirname(target) until File.exist?(target)
+        fits = (target == absolute_path) ? File.file?(target) : File.directory?(target)
+        raise Charming::Generators::Error, "Could not write #{path}" unless fits && File.writable?(target)
 
         @writes << -> { super(path, content, executable: executable) }
       end
 
       def insert_before_end(path, content, label, end_line)
-        relative = relative_path(path)
-        raise Charming::Generators::Error, "Missing file: #{relative}" unless File.exist?(path)
+        raise Charming::Generators::Error, "Missing file: #{relative_path(path)}" unless File.exist?(path)
 
-        current =
-          begin
-            File.read(path)
-          rescue SystemCallError
-            raise Charming::Generators::Error, "Could not update #{relative}"
-          end
+        current = File.read(path)
         return if current.include?(content)
 
         insertion_index(current.lines, path, end_line)
-        raise Charming::Generators::Error, "Could not update #{relative}" unless File.file?(path) && File.writable?(path)
+        raise Errno::EACCES unless File.writable?(path)
 
         @writes << -> { super(path, content, label, end_line) }
+      rescue SystemCallError
+        raise Charming::Generators::Error, "Could not update #{relative_path(path)}"
       end
     end
 
