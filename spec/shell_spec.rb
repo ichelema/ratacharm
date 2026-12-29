@@ -297,6 +297,41 @@ module ShellSpec
     end
   end
 
+  # A view and a layout that print the name of the theme they paint with.
+  module ThemeName
+    def theme_line(part) = RatatuiRuby::Widgets::Paragraph.new(text: "#{part}=#{Application.themes.key(theme) || "none"}")
+  end
+
+  class ThemedView < Ratacharm::View
+    include ThemeName
+
+    def draw(frame, area) = frame.render_widget(theme_line("content"), area)
+  end
+
+  class ThemedLayout < Ratacharm::Layout
+    include ThemeName
+
+    def content_area(area) = Rect.new(x: 0, y: 1, width: area.width, height: area.height - 1)
+
+    def draw(frame, area)
+      frame.render_widget(theme_line("layout"), area)
+      super
+    end
+  end
+
+  class ThemedController < StillController
+    layout ThemedLayout
+    key "ctrl+t", :open_theme_palette, scope: :global
+
+    def tick = draw(ThemedView.new)
+  end
+
+  class HandLayoutController < StillController
+    key "ctrl+t", :open_theme_palette, scope: :global
+
+    def tick = draw(ThemedLayout.new(content: ThemedView.new))
+  end
+
   # run_app starts from the root: one application per screen.
   class TextApplication < Charming::Application
     routes { root "text#show" }
@@ -671,30 +706,28 @@ RSpec.describe Ratacharm::Shell do
       end
 
       it "paints the last frame, a Ratacharm::Layout and its content, with the theme picked over it" do
-        named = Module.new { def named(part) = "#{part}=#{ShellSpec::Application.themes.key(theme)}" }
-        view = Class.new(Ratacharm::View) do
-          include named
-
-          def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: named("content")), area)
-        end
-        frame_layout = Class.new(Ratacharm::Layout) do
-          include named
-
-          def content_area(area) = ShellSpec::Rect.new(x: 0, y: 1, width: area.width, height: area.height - 1)
-
-          def draw(frame, area)
-            frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: named("layout")), area)
-            super
-          end
-        end
-        screen = build_controller(Class.new(ShellSpec::StillController) do
-          layout frame_layout
-          key "ctrl+t", :open_theme_palette, scope: :global
-          define_method(:tick) { draw(view.new) }
-        end, app: app)
+        screen = build_controller(ShellSpec::ThemedController, app: app)
 
         expect(screen.dispatch(:tick)).to render_text("layout=nord").and render_text("content=nord")
         expect(press_sequence(screen, %w[ctrl+t t o k enter])).to render_text("layout=tokyo_night").and render_text("content=tokyo_night")
+      end
+
+      it "keeps a lambda body, which the controller's layout does not wrap" do
+        screen = build_controller(Class.new(ShellSpec::ThemedController) do
+          define_method(:tick) { draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "lambda body"), frame.area) }) }
+        end)
+        screen.dispatch(:tick)
+
+        expect(press(screen, "ctrl+p")).to render_text("lambda body").and render_text("Search commands")
+      end
+
+      # draw gives the app theme to such a layout, not to the view inside it.
+      it "leaves the content of a layout built by hand as draw painted it" do
+        screen = build_controller(ShellSpec::HandLayoutController, app: app)
+
+        expect(screen.dispatch(:tick)).to render_text("layout=nord").and render_text("content=none")
+        expect(press(screen, "ctrl+t")).to render_text("layout=nord").and render_text("content=none")
+        expect(press_sequence(screen, %w[t o k enter])).to render_text("layout=tokyo_night").and render_text("content=none")
       end
     end
   end

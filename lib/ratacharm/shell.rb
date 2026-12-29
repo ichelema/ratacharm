@@ -117,7 +117,8 @@ module Ratacharm
         body = ratacharm_under_palette(bare)
         return assign_response(@ratacharm_frame.with(body: body), "render") if bare.is_a?(String)
 
-        ratacharm_sync_view(bare.content) if bare.is_a?(Layout) # as ratacharm_compose does
+        # As ratacharm_compose does, for the controller's layout alone.
+        ratacharm_sync_view(bare.content) if ratacharm_layout && bare.is_a?(Layout)
         ratacharm_answer(body, "draw")
       end
 
