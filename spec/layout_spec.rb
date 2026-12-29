@@ -201,6 +201,31 @@ module LayoutSpec
     layout MemoLayout
   end
 
+  # A theme picker on the last row, in a slot and a pane named theme: in a
+  # layout `theme` is the app's, so it reads the slot with component_for. The
+  # open list goes above the field, the only side with room.
+  class ThemeLayout < Ratacharm::Layout
+    def panes(area) = {**super, theme: field(area)}
+
+    def content_area(area) = area.with(height: area.height - 1)
+
+    def draw(frame, area)
+      super
+      picker.draw(frame, field(area))
+    end
+
+    private
+
+    def picker = controller.component_for(:theme)
+
+    def field(area) = picker.rect(area.with(y: area.y + area.height - 1, height: 1))
+  end
+
+  class ThemeController < HomeController
+    layout ThemeLayout
+    slot(:theme) { Ratacharm::Components::Select.new(options: %w[nord mocha]) }
+  end
+
   # A screen previewing another theme: its view pins its own `theme:`.
   class PreviewView < Ratacharm::View
     def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "x", style: theme_style(:text)), area.with(width: 1, height: 1))
@@ -365,6 +390,69 @@ RSpec.describe Ratacharm::Layout do
 
     expect(cells).to eq([background.call(app.class.themes[:nord]), background.call(body.content.theme)])
     expect(background.call(body.content.theme)).not_to eq(background.call(app.class.themes[:nord]))
+  end
+
+  # The slot's component took the place of the layout's theme: NoMethodError on style.
+  it "draws a slot named theme in a layout pane and paints with the app theme" do
+    [LayoutSpec::ThemedApplication.new, nil].each do |app|
+      picking = build_controller(LayoutSpec::ThemeController, app: app, screen: Charming::Screen.new(width: 10, height: 4))
+      theme = app && app.class.themes[:nord]
+
+      body = picking.dispatch(:show).body
+      rows, background = headless(10, 4) do
+        Ratacharm::Renderer.new.render(body)
+        [RatatuiRuby.get_buffer_content.lines.map(&:rstrip), RatatuiRuby.get_cell_at(9, 1).bg]
+      end
+
+      expect(rows).to eq(["*main", "", "", "nord ▾"])
+      expect(body.theme).to equal(theme)
+      expect(background).to eq(theme && Ratacharm::Theme.style(theme, :text).bg)
+    end
+  end
+
+  # A slot can build more than a Ratacharm::Component, and none of it is a theme.
+  it "paints with the app theme over a slot named theme that builds anything else" do
+    app = LayoutSpec::ThemedApplication.new
+    layout_class = Class.new(Ratacharm::Layout) { def panes(area) = {**super, theme: area.with(height: 1)} }
+
+    [Ratacharm::View.new, Charming::Components::Badge.new("new"), "text", nil].each do |built|
+      controller_class = Class.new(LayoutSpec::HomeController) do
+        layout layout_class
+        slot(:theme) { built }
+      end
+      body = build_controller(controller_class, app: app).dispatch(:show).body
+
+      expect(screen_text(body, width: 10, height: 2)).to include("main")
+      expect(body.theme).to equal(app.class.themes[:nord])
+    end
+  end
+
+  it "gives a slot named theme the clicks, the focus and the screen's area of its layout pane" do
+    picking = build_controller(LayoutSpec::ThemeController, app: LayoutSpec::ThemedApplication.new, screen: Charming::Screen.new(width: 10, height: 4))
+    picking.dispatch(:show)
+    picking.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 1, y: 3))
+
+    expect(screen_text(picking.dispatch(:show), width: 10, height: 4).lines.map(&:rstrip)).to eq(["main", "> nord", "  mocha", "nord ▴"])
+    expect(picking.focus.current).to eq(:theme)
+  end
+
+  it "keeps the theme given to a layout built by hand" do
+    mocha = Charming::UI::Theme.load_builtin("catppuccin-mocha")
+
+    expect(described_class.new(content: Ratacharm::View.new, theme: mocha).theme).to equal(mocha)
+  end
+
+  # warn counts uplevel: from its caller: the reader's own frame came first.
+  it "names the layout's line in a warning from panes, over a slot named warn", :warnings do
+    line = __LINE__ + 3
+    warned = picker_named(:warn) do
+      def panes(area)
+        warn("narrow", uplevel: 0)
+        {warn: area.with(height: 1), **super}
+      end
+    end
+
+    expect { warned.dispatch(:show) }.to output("#{__FILE__}:#{line}: warning: narrow\n" * 2).to_stderr # the probe's panes, then the layout's
   end
 
   it "gives the layout Charming's layout assigns" do

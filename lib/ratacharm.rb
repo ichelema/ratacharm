@@ -56,6 +56,7 @@ require_relative "ratacharm/components/status_bar"
 require_relative "ratacharm/components/stopwatch"
 require_relative "ratacharm/components/timer"
 require_relative "ratacharm/components/toast"
+require_relative "ratacharm/slot_names"
 require_relative "ratacharm/controller_helpers"
 require_relative "ratacharm/shell"
 

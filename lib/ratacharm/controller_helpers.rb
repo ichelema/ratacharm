@@ -16,6 +16,8 @@ module Ratacharm
     # The mouse target behind an open dialog whose slots have panes (ratacharm_overlay_slot).
     BACKDROP = :"overlay backdrop"
 
+    def self.included(base) = base.extend(SlotNames)
+
     def draw(view)
       body = ratacharm_compose(view)
       ratacharm_sync_view(body)
@@ -57,7 +59,8 @@ module Ratacharm
 
     # A slot's reader is a private method of the screen's controller, so it
     # hides a mixin method of the same name (slot(:compose) broke every draw):
-    # the helpers are named ratacharm_*, and those slot names are reserved.
+    # the helpers are named ratacharm_*, and SlotNames refuses those slot names
+    # and the ones of the methods below.
     # layout_body, commit_render_artifacts, resolved_focus_ring and
     # mouse_response keep their names: they override Charming's hooks, which
     # Charming calls by name.
@@ -88,17 +91,14 @@ module Ratacharm
     # They come with the screen's area, as ratacharm_sync_view hands it to the
     # layout's assigns: the probe and the layout compute the same panes (Toast#rect).
     def ratacharm_layout_slots(probe)
-      controller = self
       area = ratacharm_screen_area
       self.class.slot_definitions.each_key do |name|
         defined = probe.class.method_defined?(name) || probe.class.private_method_defined?(name)
         next if LAYOUT_ASSIGNS.include?(name) || (defined && !View.reads_over_object?(probe.class, name))
 
-        probe.define_singleton_method(name) do |*args, **kwargs, &block|
-          next super(*args, **kwargs, &block) unless args.empty? && kwargs.empty? && block.nil?
-
-          component = controller.component_for(name)
-          next assigns[name] if component.nil? && assigns.key?(name) # as ratacharm_compose keeps it
+        View.define_reader(probe, name) do
+          component = component_for(name)
+          next probe.assigns[name] if component.nil? && probe.assigns.key?(name) # as ratacharm_compose keeps it
 
           component.screen_area = area if component.is_a?(Ratacharm::Component)
           component

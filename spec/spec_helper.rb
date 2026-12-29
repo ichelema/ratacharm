@@ -14,6 +14,13 @@ RSpec.configure do |config|
   config.disable_monkey_patching!
   config.order = :random
   Kernel.srand config.seed
+  # Under -W0 $VERBOSE is nil and Kernel#warn prints nothing.
+  config.around(:each, :warnings) do |example|
+    verbose, $VERBOSE = $VERBOSE, false
+    example.run
+  ensure
+    $VERBOSE = verbose
+  end
 end
 
 RSpec::Matchers.define_negated_matcher :not_include, :include
