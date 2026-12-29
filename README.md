@@ -392,7 +392,9 @@ command "Quit", :quit
 A command's action is a block, run on the controller, or a method name (Symbol
 or String), as in Charming. While the palette is open, Shell paints it over the
 screen and its layout, whether the screen answers with `draw` or with Charming's
-`render`, `render_view` or `render_template`: views never draw it.
+`render`, `render_view` or `render_template`: views never draw it. When the
+default action renders nothing (a timer or another action draws the screen), the
+last frame stays under the palette, and on the screen once it closes.
 `open_palette`, `open_theme_palette` and `close_palette` answer for the action
 that calls them (they render the screen's default action): do not render after
 them. Add a `Components::Sidebar` slot for route navigation.

@@ -18,12 +18,7 @@ module Ratacharm
 
     def self.included(base) = base.extend(SlotNames)
 
-    def draw(view)
-      body = ratacharm_compose(view)
-      ratacharm_sync_view(body)
-      ratacharm_register_view_artifacts(body)
-      assign_response(Charming::Response.render(body), "draw(#{view.class})")
-    end
+    def draw(view) = ratacharm_answer(ratacharm_compose(view), "draw(#{view.class})")
 
     # Charming's lookup, handing a Ratacharm component the app theme and its
     # focus flag on every read: a layout reads the slots no assign carries (no
@@ -64,6 +59,13 @@ module Ratacharm
     # layout_body, commit_render_artifacts, resolved_focus_ring and
     # mouse_response keep their names: they override Charming's hooks, which
     # Charming calls by name.
+
+    # Responds with a composed body: a view gets its theme, focus and panes.
+    def ratacharm_answer(body, attempted)
+      ratacharm_sync_view(body)
+      ratacharm_register_view_artifacts(body)
+      assign_response(Charming::Response.render(body), attempted)
+    end
 
     # The body `draw` responds with: the view inside the controller's `layout`
     # when that is a Ratacharm::Layout, with Charming's layout assigns plus the

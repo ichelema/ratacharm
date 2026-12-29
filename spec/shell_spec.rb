@@ -242,6 +242,61 @@ module ShellSpec
     end
   end
 
+  # Screens whose default action draws nothing. A key draws this one: a List
+  # and, once a command without a response of its own set it, a notice.
+  class ClockView < Ratacharm::View
+    def panes(area) = {colors: Rect.new(x: 0, y: 1, width: 10, height: 3), toast: (toast.rect(area) unless toast.message.empty?)}
+
+    def draw(frame, area)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "clock #{ticks} log=#{log}"), Rect.new(x: 0, y: 0, width: 40, height: 1))
+      colors.draw(frame, panes(area)[:colors])
+      toast.draw(frame, area) unless toast.message.empty?
+    end
+  end
+
+  class StillController < RenderBaseController
+    key "r", :tick, scope: :global
+    command("Notify") { @notice = "Saved" }
+    on_select :colors, :pick
+    on_cancel :toast, :dismiss
+    slot(:colors) { Ratacharm::Components::List.new(items: %w[red green blue]) }
+    slot(:toast) { Ratacharm::Components::Toast.new(message: -> { @notice }) }
+
+    def show = nil
+
+    def tick = draw(ClockView.new(ticks: @ticks = @ticks.to_i + 1, log: @log, colors: colors, toast: toast))
+
+    def pick(color) = (@log = color) && tick
+
+    def dismiss
+      @notice = nil
+      pick("dismissed")
+    end
+  end
+
+  # A timer draws these: it ticks once, before the first event of run_app, so
+  # every other frame comes before the next tick.
+  class ClockController < StillController
+    timer :tick, every: 1e-9, action: :tick
+
+    def tick
+      stop_timer(:tick)
+      super
+    end
+  end
+
+  class TextClockController < RenderBaseController
+    layout FrameLayout
+    timer :tick, every: 1e-9, action: :tick
+
+    def show = nil
+
+    def tick
+      stop_timer(:tick)
+      render("text clock")
+    end
+  end
+
   # run_app starts from the root: one application per screen.
   class TextApplication < Charming::Application
     routes { root "text#show" }
@@ -253,6 +308,18 @@ module ShellSpec
 
   class PanesApplication < Charming::Application
     routes { root "panes#show" }
+  end
+
+  class StillApplication < Charming::Application
+    routes { root "still#show" }
+  end
+
+  class ClockApplication < Charming::Application
+    routes { root "clock#show" }
+  end
+
+  class TextClockApplication < Charming::Application
+    routes { root "text_clock#show" }
   end
 end
 
@@ -549,6 +616,85 @@ RSpec.describe Ratacharm::Shell do
         frames = run_app(ShellSpec::BlankApplication.new, keystroke("enter"), width: 60, height: 12)
 
         expect(frames.last).to include("│> Search commands")
+      end
+    end
+
+    # Shell has no frame of the default action to put the palette over: the
+    # last one of the screen stays under it, and on the screen once it closed.
+    describe "over a screen whose default action renders nothing" do
+      {
+        "a timer draws" => [ShellSpec::ClockApplication, [], ["clock 1", "> red"]],
+        "a timer renders" => [ShellSpec::TextClockApplication, [], ["layout top", "text clock", "layout bottom"]],
+        "another action draws" => [ShellSpec::StillApplication, ["r"], ["clock 1", "> red"]]
+      }.each do |screen, (application, keys, content)|
+        it "keeps the last frame that #{screen}" do
+          frames = run_app(application.new, *keys.map { |key| keystroke(key) }, keystroke("ctrl+p"), keystroke("b"), keystroke("escape"), width: 60, height: 14)
+          _blank, last, *open, closed = frames
+
+          expect(frames.length).to eq(5)
+          expect([last, *open]).to all(satisfy { |frame| content.all? { |text| frame.scan(text).length == 1 } })
+          expect(open.first).to include("│> Search commands")
+          expect(open.last).to include("│> b").and include("Log bye").and not_include("Log hello")
+          expect(closed).to eq(last)
+        end
+      end
+
+      it "shows over a screen that painted nothing yet" do
+        expect(build_controller(ShellSpec::StillController).dispatch(:open_palette)).to render_text("Search commands")
+      end
+
+      it "gives the keys and the clicks back to the panes of the frame it leaves" do
+        frames = run_app(ShellSpec::ClockApplication.new, keystroke("ctrl+p"), keystroke("escape"), keystroke("down"), keystroke("enter"), width: 60, height: 14)
+        expect(frames.last).to include("clock 2 log=green")
+
+        frames = run_app(ShellSpec::ClockApplication.new, keystroke("ctrl+p"), keystroke("escape"), click(2, 3), keystroke("enter"), width: 60, height: 14)
+        expect(frames.last).to include("clock 2 log=blue")
+      end
+
+      it "takes the clicks on a pane that a command opened in the frame it leaves" do
+        frames = run_app(ShellSpec::ClockApplication.new, keystroke("ctrl+p"), *type("noti"), keystroke("enter"), click(55, 1), width: 60, height: 14)
+
+        expect(frames[-2]).to include("clock 1").and include("│ Saved │").and not_include("Command palette")
+        expect(frames.last).to include("clock 2 log=dismissed").and not_include("Saved")
+      end
+
+      it "keeps the panes of a body rendered with its own" do
+        screen = build_controller(Class.new(ShellSpec::PanesController) do
+          define_method(:show) { nil }
+          define_method(:tick) { render(ShellSpec::PanesBody.new("panes")) }
+        end)
+        screen.dispatch(:tick)
+        press_sequence(screen, %w[tab ctrl+p escape])
+        screen.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 2, y: 11))
+
+        expect([screen.focus.current, screen.component_for(:second).clicks]).to eq([:second, 1])
+      end
+
+      it "paints the last frame, a Ratacharm::Layout and its content, with the theme picked over it" do
+        named = Module.new { def named(part) = "#{part}=#{ShellSpec::Application.themes.key(theme)}" }
+        view = Class.new(Ratacharm::View) do
+          include named
+
+          def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: named("content")), area)
+        end
+        frame_layout = Class.new(Ratacharm::Layout) do
+          include named
+
+          def content_area(area) = ShellSpec::Rect.new(x: 0, y: 1, width: area.width, height: area.height - 1)
+
+          def draw(frame, area)
+            frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: named("layout")), area)
+            super
+          end
+        end
+        screen = build_controller(Class.new(ShellSpec::StillController) do
+          layout frame_layout
+          key "ctrl+t", :open_theme_palette, scope: :global
+          define_method(:tick) { draw(view.new) }
+        end, app: app)
+
+        expect(screen.dispatch(:tick)).to render_text("layout=nord").and render_text("content=nord")
+        expect(press_sequence(screen, %w[ctrl+t t o k enter])).to render_text("layout=tokyo_night").and render_text("content=tokyo_night")
       end
     end
   end

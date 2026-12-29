@@ -16,6 +16,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- With `Ratacharm::Shell`, a screen whose default action renders nothing (one drawn by a timer or by another action) keeps its last frame under the palette, and on the screen once the palette closes: each key replaced it with an empty screen until the next tick (ICH-715).
 - A `slot(:theme)` with a pane named `theme` in a `Ratacharm::Layout` is drawn instead of showing the error screen with "undefined method 'style'": in the layout of a controller `theme` is always the app theme, and `controller.component_for(:theme)` the component (ICH-667).
 - A view that only makes a method of every object private or public, such as `private :presence` or `public :select`, itself or in a module it includes, reads the assign of that name: the assign was lost, or reading it or `View.new` raised (ICH-718).
 - `warn("…", uplevel: 0)` in a view with a `warn:` assign names the line that calls it, not one of ratacharm (ICH-718).
