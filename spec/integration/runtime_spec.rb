@@ -411,6 +411,8 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
       utf8_line = "/home/jos\u00e9/app.rb:1:in 'explode'"
       c_locale_line = utf8_line.dup.force_encoding(Encoding::US_ASCII)
+      let(:bytes_error) { RuntimeError.new("caf\xC3\xA9".b).tap { it.set_backtrace([utf8_line]) } }
+
       {
         "bytes, in a folder that is not ASCII" => [RuntimeError.new("caf\xC3\xA9 \xFF".b), utf8_line, "caf\u00e9 \u{FFFD}"],
         "UTF-8, in a C locale and a folder that is not ASCII" => [RuntimeError.new("caf\u00e9"), c_locale_line, "caf\u00e9"],
@@ -425,14 +427,13 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
           frames = run_open(app, keystroke("m"), keystroke("z"), keystroke("m"), keystroke("q"))
 
           expect(frames.map { |frame| frame.include?(shown) }).to eq([false, true, false, true])
-          entry = "#{error.class}: ".b + error.message.b + "\n".b + line.b + "\n".b + line.b + "\n".b
-          expect(log.string.scan(entry).size).to eq(2)
+          expect(log.string.scan("#{error.class}: #{error.message.b}\n#{line.b}\n#{line.b}\n").size).to eq(2)
           expect(log.string.scan("ERROR -- ").size).to eq(2)
         end
       end
 
       it "shows the error of the first frame's action, and of the action a key runs again" do
-        app.error = RuntimeError.new("caf\xC3\xA9".b).tap { it.set_backtrace([utf8_line]) }
+        app.error = bytes_error
         app.fail_on_show = true
 
         frames = run_open(app, keystroke("z"), keystroke("q"))
@@ -442,8 +443,7 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
       end
 
       it "shows the error of a draw" do
-        error = RuntimeError.new("caf\xC3\xA9".b).tap { it.set_backtrace([utf8_line]) }
-        frames = run_open(RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: error)), keystroke("q"))
+        frames = run_open(RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: bytes_error)), keystroke("q"))
 
         expect(frames).to match([include("RuntimeError", "caf\u00e9")])
       end
