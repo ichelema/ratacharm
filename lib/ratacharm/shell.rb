@@ -74,8 +74,6 @@ module Ratacharm
         palette_open? ? PaletteOverlay.new(body, ratacharm_palette) : body
       end
 
-      def ratacharm_bare(body) = body.is_a?(PaletteOverlay) ? body.__getobj__ : body
-
       # The palette's full-screen mouse target, for the responses draw did not
       # register it for: it goes after the targets of the response, on the
       # current screen, and the first commit without the palette drops it, or a
@@ -83,11 +81,10 @@ module Ratacharm
       # change: an artifact would carry focus slots too, and with none of its
       # own to copy it would end the layout focus scope of a draw the same
       # screen answered with before.
-      # The response, without the palette, is the frame render_default_action
-      # answers with again.
+      # The response is the frame render_default_action answers with again.
       def commit_render_artifacts
         super
-        @ratacharm_frame = response.with(body: ratacharm_bare(response.body)) if response
+        @ratacharm_frame = response if response
         open = @focus && palette_open?
         return unless open || ratacharm_palette_target?
 
@@ -116,6 +113,7 @@ module Ratacharm
         return render unless @ratacharm_frame # the palette opened before the first frame
 
         bare = @ratacharm_frame.body
+        bare = bare.__getobj__ if bare.is_a?(PaletteOverlay)
         body = ratacharm_under_palette(bare)
         return assign_response(@ratacharm_frame.with(body: body), "render") if bare.is_a?(String)
 
