@@ -12,6 +12,7 @@ RSpec.describe Ratacharm::SlotNames do
     render_with_layout render_default_action screen_exited
   ]
 
+  let(:plain) { Class.new(Charming::Controller) }
   let(:helpers) { Class.new(Charming::Controller) { include Ratacharm::ControllerHelpers } }
   let(:shell) { Class.new(helpers) { include Ratacharm::Shell } }
 
@@ -77,17 +78,15 @@ RSpec.describe Ratacharm::SlotNames do
 
     it "is not the app's, with Shell or without, before Shell or after" do
       reserved = /slot\(:ratacharm_palette\) takes a name reserved/
-      plain = Class.new(Charming::Controller).tap { |controller_class| declare(controller_class, :ratacharm_palette) }
 
       expect { declare(Class.new(shell), :ratacharm_palette) }.to raise_error(ArgumentError, reserved)
       expect { declare(helpers, :ratacharm_palette) }.to raise_error(ArgumentError, reserved)
+      declare(plain, :ratacharm_palette)
       expect { plain.include(Ratacharm::Shell) }.to raise_error(ArgumentError, reserved)
     end
   end
 
   describe "slots declared before the mixin" do
-    let(:plain) { Class.new(Charming::Controller) }
-
     it "refuses the mixin in the class of the slot" do
       declare(plain, :draw)
 

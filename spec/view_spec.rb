@@ -111,8 +111,7 @@ RSpec.describe Ratacharm::View do
 
   # The reader forwarded keywords as a positional Hash: warn printed them, and a
   # method taking keywords only (ActiveSupport 7.1's Object#with) raised.
-  it "passes keywords on to the method an assign reads over" do
-    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
+  it "passes keywords on to the method an assign reads over", :warnings do
     deprecated = Warning[:deprecated]
     Warning[:deprecated] = true
     Object.define_method(:with) { |**options, &block| block ? :block : options }
@@ -121,15 +120,13 @@ RSpec.describe Ratacharm::View do
     expect([view.with, view.with(name: "x"), view.with {}]).to eq(["assign", {name: "x"}, :block])
     expect { view.warn("low disk", category: :deprecated) }.to output("low disk\n").to_stderr
   ensure
-    $VERBOSE = verbose
     Warning[:deprecated] = deprecated
     Object.remove_method(:with)
   end
 
   # warn counts uplevel: from its caller: the reader's own frame came first, and
   # the warning named view.rb.
-  it "names the caller's line in a warning over an assign named warn, as Kernel#warn does" do
-    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
+  it "names the caller's line in a warning over an assign named warn, as Kernel#warn does", :warnings do
     view = Class.new(described_class) do
       def low_disk(level) = warn("low disk", uplevel: level)
     end.new(warn: "assign")
@@ -140,8 +137,6 @@ RSpec.describe Ratacharm::View do
     expect { view.low_disk(1) }.to output("#{__FILE__}:#{__LINE__}: warning: low disk\n").to_stderr
     expect { view.warn("low disk", uplevel: nil) }.to output("low disk\n").to_stderr
     expect { view.warn("low disk", uplevel: -1) }.to raise_error(ArgumentError, /negative level \(-1\)/)
-  ensure
-    $VERBOSE = verbose
   end
 
   it "passes an uplevel: on as it is to a method that is not warn" do

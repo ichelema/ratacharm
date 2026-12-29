@@ -394,10 +394,9 @@ RSpec.describe Ratacharm::Layout do
 
   # The slot's component took the place of the layout's theme: NoMethodError on style.
   it "draws a slot named theme in a layout pane and paints with the app theme" do
-    app = LayoutSpec::ThemedApplication.new
-    [app, nil].each do |themed|
-      picking = build_controller(LayoutSpec::ThemeController, app: themed, screen: Charming::Screen.new(width: 10, height: 4))
-      theme = themed&.class&.themes&.fetch(:nord)
+    [LayoutSpec::ThemedApplication.new, nil].each do |app|
+      picking = build_controller(LayoutSpec::ThemeController, app: app, screen: Charming::Screen.new(width: 10, height: 4))
+      theme = app && app.class.themes[:nord]
 
       body = picking.dispatch(:show).body
       rows, background = headless(10, 4) do
@@ -427,8 +426,7 @@ RSpec.describe Ratacharm::Layout do
   end
 
   # warn counts uplevel: from its caller: the reader's own frame came first.
-  it "names the layout's line in a warning from panes, over a slot named warn" do
-    verbose, $VERBOSE = $VERBOSE, false # nil under -W0: warn prints nothing
+  it "names the layout's line in a warning from panes, over a slot named warn", :warnings do
     line = __LINE__ + 3
     warned = picker_named(:warn) do
       def panes(area)
@@ -438,8 +436,6 @@ RSpec.describe Ratacharm::Layout do
     end
 
     expect { warned.dispatch(:show) }.to output("#{__FILE__}:#{line}: warning: narrow\n" * 2).to_stderr # the probe's panes, then the layout's
-  ensure
-    $VERBOSE = verbose
   end
 
   it "gives the layout Charming's layout assigns" do
