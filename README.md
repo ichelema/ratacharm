@@ -134,7 +134,8 @@ raises ArgumentError. Methods a library adds to every object (ActiveSupport's
 (Kernel's `select`, a top-level `def`): the view reads the assign over them,
 and called with arguments, keywords or a block they keep working. A method of
 the view's own class, or of a module it includes, stays the view's: an assign
-of the same name does not replace it.
+of the same name does not replace it. A `theme:` assign is the theme
+the view paints with: give the component of a `slot(:theme)` another assign name.
 
 `ControllerHelpers#draw` responds with the view itself. Do not pass Ratacharm
 views to Charming's `render`: `render` turns every body into a String.
@@ -297,7 +298,8 @@ an assign of the same name; `panes` and `content_area` can read it too. Slots
 without a layout pane, and slots whose pane has a name no assign can take
 (`display`, `hash`), are no assigns of the layout: read them with
 `controller.component_for(:name)`, which hands them their focus flag and the
-app theme too.
+app theme too. Read a `slot(:theme)` that way as well, with or without a pane: in
+a layout `theme` is always the app theme.
 Charming's string layouts keep wrapping `render` only; with a `Ratacharm::Layout`,
 Charming's `render` (and its implicit `render("")`) shows the String without the
 layout. `ratacharm generate layout` writes this layout into an app; see also

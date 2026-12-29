@@ -26,6 +26,10 @@ module Ratacharm
   #
   # Charming's string layouts keep wrapping `render`; `draw` skips them.
   class Layout < View
+    # The app's theme, also with a slot named theme in a pane: that assign is the
+    # slot's component, which the layout reads with controller.component_for(:theme).
+    def theme = assigns[:theme].is_a?(Charming::UI::Theme) ? super : @app_theme
+
     # Never a negative content_area (tall chrome): Layout.split in the view rejects it.
     def draw(frame, area)
       content.draw(frame, Component.visible_area(content_area(area)))
