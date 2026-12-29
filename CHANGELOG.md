@@ -12,6 +12,7 @@ All notable changes to ratacharm are listed here. The format follows
 - The `:key` of a Tree row whose node has no `:id` is no longer the Array of labels from the root: pass `expanded?` a node's `:id` or the `:key` of a row in `rows`, as `expanded?(["src"])` now answers `false` (ICH-207).
 - The `nodes:` of a Tree and the `children:` of a node are read with `Array()`, as in Charming: an object with `each` but no `to_a` is now taken as one node, not as a list of nodes, and most often raises `NoMethodError` or `TypeError`. Include `Enumerable` in it, or pass its Array (ICH-391).
 - A Tree node that contains itself no longer raises `SystemStackError`: `Tree.new` and `nodes=` never return and use up the memory. Keep cycles out of `nodes:` (ICH-207).
+- A `slot` named like a method of `ControllerHelpers` (`draw`, `component_for`, `mouse_response`) or of an included `Shell` (`close_palette`, `screen_exited`), or with a name that starts with `ratacharm_`, raises an `ArgumentError` that names the class, the slot and the method, also when the module is included after the slot or the slot is inherited. It broke the app far from the slot: with `slot(:close_palette)` neither escape nor `q` closed the palette. An app that replaced Shell's palette with its own `slot(:ratacharm_palette)` gets the error too: that name was reserved already (ICH-721).
 
 ### Fixed
 

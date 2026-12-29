@@ -16,6 +16,8 @@ module Ratacharm
     # The mouse target behind an open dialog whose slots have panes (ratacharm_overlay_slot).
     BACKDROP = :"overlay backdrop"
 
+    def self.included(base) = base.extend(SlotNames)
+
     def draw(view)
       body = ratacharm_compose(view)
       ratacharm_sync_view(body)
@@ -57,7 +59,8 @@ module Ratacharm
 
     # A slot's reader is a private method of the screen's controller, so it
     # hides a mixin method of the same name (slot(:compose) broke every draw):
-    # the helpers are named ratacharm_*, and those slot names are reserved.
+    # the helpers are named ratacharm_*, and SlotNames refuses those slot names
+    # and the ones of the methods below.
     # layout_body, commit_render_artifacts, resolved_focus_ring and
     # mouse_response keep their names: they override Charming's hooks, which
     # Charming calls by name.
