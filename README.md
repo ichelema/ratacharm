@@ -300,7 +300,8 @@ without a layout pane, and slots whose pane has a name no assign can take
 (`display`, `hash`), are no assigns of the layout: read them with
 `controller.component_for(:name)`, which hands them their focus flag and the
 app theme too. Read a `slot(:theme)` that way as well, with or without a pane: in
-a layout `theme` is always the app theme.
+the layout of a controller `theme` is always the app theme. Only a layout built by
+hand, as in a spec, keeps the Charming theme given as `theme:`.
 Charming's string layouts keep wrapping `render` only; with a `Ratacharm::Layout`,
 Charming's `render` (and its implicit `render("")`) shows the String without the
 layout. `ratacharm generate layout` writes this layout into an app; see also
