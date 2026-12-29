@@ -556,7 +556,7 @@ RSpec.describe "ratacharm generators" do
       "print" => "Kernel",
       "draw" => "Ratacharm::ControllerHelpers",
       "component_for" => "Ratacharm::ControllerHelpers",
-      "ratacharm_compose" => "Ratacharm::ControllerHelpers",
+      "ratacharm_compose" => "Ratacharm::Shell::DrawsPalette",
       "open_palette" => "Ratacharm::Shell",
       "screen_exited" => "Ratacharm::Shell"
     }.each do |action, owner|
@@ -570,37 +570,92 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
-  # ApplicationController's own instance methods (go_to from generate layout)
-  # are read with Prism, without loading the app; a missing, unreadable or
-  # unparsable file defines none. `def self.x` and another class's defs are
-  # not its instance methods.
+  # The methods other libraries add when the app runs (ActiveSupport's presence)
+  # and Shell's own slot, ratacharm_palette, are not in the modules of the mixins.
+  it "refuses every method the controller of a running app has" do
+    app = generate_app
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    script = <<~SCRIPT
+      require "demo"
+      require "ratacharm/test_helper"
+      Ratacharm::TestHelper.run_app(Demo::Application.new)
+      puts Demo::ApplicationController.instance_methods + Demo::ApplicationController.private_instance_methods
+    SCRIPT
+    lib = File.join(Ratacharm::Generators::AppGenerator::ROOT, "lib")
+    output, error, status = Open3.capture3(RbConfig.ruby, "-I", lib, "-I", "lib", "-e", script, chdir: app)
+    expect(status).to be_success, error
+
+    actions = output.split("\n").grep(Charming::Generators::Name::VALID_NAME)
+    expect(actions).to include("presence", "to_json", "ratacharm_palette", "dispatch")
+    accepted = actions.select do |action|
+      Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app)
+    rescue Charming::Generators::Error
+      false
+    end
+    expect(accepted).to be_empty
+  end
+
+  # ApplicationController's own instance methods (go_to and the sidebar slot
+  # from generate layout) are read with Prism, without loading the app; a
+  # missing, unreadable or unparsable file defines none. `def self.x` and
+  # another class's defs are not its instance methods.
   it "refuses controller actions that ApplicationController defines, read with Prism" do
     app = generate_app
     Ratacharm::Generators::LayoutGenerator.new("application", [], out: out, destination: app).generate
     expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["go_to"], out: out, destination: app) }
       .to raise_error(Charming::Generators::Error,
         "Invalid action: go_to is ApplicationController#go_to, a method of every controller; choose another name")
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["sidebar"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, /sidebar is ApplicationController#sidebar, a method of every controller/)
 
     File.write(File.join(app, "app/controllers/application_controller.rb"), <<~RUBY)
       module Demo
+        class Earlier
+          def earlier_action; end
+        end
+
         class ApplicationController < Charming::Controller
+          slot(:help_pane) { Help.new }
+          attr :attr_action
+          attr_reader :reader_action, "string_action"
+          private attr_accessor :accessor_action
+          define_method(:block_action) { nil }
+          alias alias_action hidden_action
+          alias_method :method_alias_action, :hidden_action
+
           private
 
           def hidden_action; end
           private def inline_action; end
           def self.class_action; end
+          def plain_action = other(:argument_action)
+
+          if RUBY_VERSION > "4"
+            def conditional_action; end
+          end
+
+          class << self
+            def singleton_action; end
+          end
 
           class Helper
             def helper_action; end
           end
         end
+
+        class ApplicationController
+          def reopened_action; end
+        rescue NameError
+          def rescued_action; end
+        end
       end
     RUBY
-    %w[hidden_action inline_action].each do |action|
+    %w[hidden_action inline_action help_pane attr_action reader_action string_action accessor_action block_action alias_action
+      method_alias_action conditional_action reopened_action rescued_action].each do |action|
       expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
         .to raise_error(Charming::Generators::Error, /#{action} is ApplicationController##{action}, a method of every controller/)
     end
-    %w[class_action helper_action].each do |action|
+    %w[class_action helper_action singleton_action earlier_action argument_action].each do |action|
       expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }.not_to raise_error
     end
 
@@ -609,6 +664,19 @@ RSpec.describe "ratacharm generators" do
 
     File.delete(File.join(app, "app/controllers/application_controller.rb"))
     expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["go_to"], out: out, destination: app) }.not_to raise_error
+  end
+
+  # Every controller has its own show: generate screen and a controller without
+  # actions write it too.
+  it "accepts show, named or implicit, when ApplicationController defines it" do
+    app = generate_app
+    File.write(File.join(app, "app/controllers/application_controller.rb"),
+      "module Demo\n  class ApplicationController < Charming::Controller\n    def show; end\n  end\nend\n")
+
+    [[], ["show"]].each do |actions|
+      Ratacharm::Generators::ControllerGenerator.new("docs", actions, out: out, destination: app, force: true).generate
+      expect(read(app, "app/controllers/docs_controller.rb")).to include("def show\n")
+    end
   end
 
   # The check is the controller generator's: a view names a file, not a method.

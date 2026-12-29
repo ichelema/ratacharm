@@ -9,11 +9,18 @@ module Ratacharm
       include ModuleNameCheck
       include ActionNameCheck
 
+      # The calls that define the methods they name.
+      DEFINERS = %i[alias_method attr attr_accessor attr_reader define_method slot].freeze
+      # What the libraries of a running app (ActiveSupport, json, psych) add to
+      # every object: not loaded here.
+      RUNTIME_METHODS = %w[deep_dup presence to_json to_param to_query to_yaml try].freeze
+
       # The action is a method of the controller: `def initialize` or `def
-      # dispatch` would replace the one Charming calls.
+      # dispatch` would replace the one Charming calls. Every controller has its
+      # own show, which generate writes when no action is named.
       def initialize(name, args, **options)
         super
-        args.each do |action|
+        (args - ["show"]).each do |action|
           next unless (owner = method_owner(action))
 
           raise Charming::Generators::Error,
@@ -25,27 +32,47 @@ module Ratacharm
 
       def derived_constants = {name.controller_class_name => app_path("app", "controllers")}
 
-      # What a generated controller inherits, in lookup order: the methods of the
-      # app's ApplicationController, of its mixins and of Charming's controller,
-      # private ones included (Kernel's open and select too).
+      # What a generated controller inherits: the methods the app's
+      # ApplicationController defines, those of a new one (Shell declares a slot
+      # on it), private ones included (Kernel's open and select too), and what
+      # other libraries add when the app runs.
       def method_owner(action)
-        return "ApplicationController" if application_controller_methods.include?(action.to_sym)
+        return "ApplicationController" if application_controller_methods.include?(action)
 
-        [Ratacharm::Shell, Ratacharm::ControllerHelpers, Charming::Controller]
-          .find { |mod| mod.method_defined?(action) || mod.private_method_defined?(action) }&.instance_method(action)&.owner
+        base = Class.new(Charming::Controller) { include ControllerHelpers, Shell }
+        if base.method_defined?(action) || base.private_method_defined?(action)
+          base.instance_method(action).owner.name || "ApplicationController"
+        elsif RUNTIME_METHODS.include?(action)
+          "Object"
+        end
       end
 
-      # The methods ApplicationController defines (go_to, from `generate layout`),
-      # read without running the app.
+      # The methods ApplicationController defines (go_to and the sidebar slot, from
+      # `generate layout`), read without running the app.
       def application_controller_methods
-        app = Prism.parse_file(File.join(destination, "app", "controllers", "application_controller.rb")).value
-        controller = app.breadth_first_search { |node| node.is_a?(Prism::ClassNode) && node.name == :ApplicationController }
-        nodes = controller&.body&.compact_child_nodes.to_a
-        # In `private def x` the def is an argument of a call.
-        nodes += nodes.grep(Prism::CallNode).flat_map { |call| call.arguments&.arguments.to_a }
-        nodes.grep(Prism::DefNode).reject(&:receiver).map(&:name)
+        file = File.join(destination, "app", "controllers", "application_controller.rb")
+        controller_bodies(Prism.parse_file(file).value).flat_map { |body| defined_methods(body) }
       rescue SystemCallError
         []
+      end
+
+      def controller_bodies(node)
+        return [node.body].compact if node.is_a?(Prism::ClassNode) && node.name == :ApplicationController
+
+        node.compact_child_nodes.flat_map { |child| controller_bodies(child) }
+      end
+
+      # A def, an alias or a call that defines methods, also in an `if` or as an
+      # argument (`private def x`). Not those of a class inside.
+      def defined_methods(node)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then return []
+        when Prism::DefNode then return node.receiver ? [] : [node.name.to_s]
+        when Prism::AliasMethodNode then names = [node.new_name]
+        when Prism::CallNode then names = node.arguments&.arguments if DEFINERS.include?(node.name)
+        end
+        literals = names.to_a.grep(Prism::SymbolNode) + names.to_a.grep(Prism::StringNode)
+        literals.map(&:unescaped) + node.compact_child_nodes.flat_map { |child| defined_methods(child) }
       end
 
       def action_method(action)
