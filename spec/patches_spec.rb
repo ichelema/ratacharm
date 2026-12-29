@@ -459,6 +459,16 @@ RSpec.describe Ratacharm::Patches do
 
       expect { controller.dispatch_mouse(drag.with(motion: false)) }.to raise_error(Charming::UnhandledComponentEvent, /:selected/)
     end
+
+    {submitted: [1], cancelled: []}.each do |kind, value|
+      it "still raises on a component #{kind} without a handler" do
+        pad = PatchesSpec::Pad.new
+        allow(pad).to receive(:handle_mouse).and_return(Charming::Components::Result.public_send(kind, *value))
+        controller = routing_changes(pad)
+
+        expect { controller.dispatch_mouse(drag) }.to raise_error(Charming::UnhandledComponentEvent, /:#{kind}/)
+      end
+    end
   end
 
   describe "FinishedSound" do
