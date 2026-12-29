@@ -51,30 +51,12 @@ module PatchesSpec
     routes { root "pad#show" }
   end
 
-  # The app's component on the whole screen; :moved is there for on_change.
-  module Change
-    class ShowView < Ratacharm::View
-      def panes(area) = {widget: area}
+  # The session's component in the pad's pane; :moved is there for on_change.
+  class ChangeController < PadController
+    slot(:pad) { session[:pad] }
+    attr_reader :value
 
-      def draw(frame, area) = widget.draw(frame, area)
-    end
-
-    class HomeController < Charming::Controller
-      include Ratacharm::ControllerHelpers
-
-      slot(:widget) { application.widget }
-      attr_reader :value
-
-      def show = draw(ShowView.new(widget: widget))
-
-      def moved(value) = (@value = value) && show
-    end
-
-    class Application < Charming::Application
-      attr_accessor :widget
-
-      routes { root "home#show" }
-    end
+    def moved(value) = (@value = value) && show
   end
 
   # Records out-of-band escapes and painted frames in one list, without writing
@@ -428,9 +410,9 @@ RSpec.describe Ratacharm::Patches do
 
   describe "UnhandledChange" do
     # A Charming that routes :changed like :selected, as it announces for on_change.
-    def routing_changes(widget)
-      app = PatchesSpec::Change::Application.new.tap { it.widget = widget }
-      build_controller(PatchesSpec::Change::HomeController, app: app).tap do |controller|
+    def routing_changes(pad)
+      app = PatchesSpec::Application.new.tap { it.session[:pad] = pad }
+      build_controller(PatchesSpec::ChangeController, app: app).tap do |controller|
         screen_text(controller.dispatch(:show)) # the mouse maps through the drawn area
         dispatch = controller.send(:component_dispatch)
         allow(dispatch).to receive(:component_event_dsl).and_return("on_change")
@@ -442,30 +424,30 @@ RSpec.describe Ratacharm::Patches do
 
     let(:drag) { Charming::Events::MouseEvent.new(button: 0, x: 4, y: 2, motion: true) }
 
-    {
-      "Calendar" => [-> { Ratacharm::Components::Calendar.new(date: Date.new(2026, 1, 15)) }, "right", :date],
-      "Scrollbar" => [-> { Ratacharm::Components::Scrollbar.new(content_length: 50) }, "down", :position],
-      "Paginator" => [-> { Ratacharm::Components::Paginator.new(total: 30, per_page: 10) }, "right", :page],
-      "BarChart" => [-> { Ratacharm::Components::BarChart.new(data: {"a" => 1, "b" => 2}) }, "right", :highlighted],
-      "Chart" => [-> { Ratacharm::Components::Chart.new(series: [1, 2, 3]) }, "right", :cursor_point]
-    }.each do |name, (build, key, state)|
-      it "repaints on the arrows of a #{name} without a handler" do
-        controller = routing_changes(widget = build.call)
-        before = widget.send(state)
+    [
+      [Ratacharm::Components::Calendar.new(date: Date.new(2026, 1, 15)), "right", :date],
+      [Ratacharm::Components::Scrollbar.new(content_length: 50), "down", :position],
+      [Ratacharm::Components::Paginator.new(total: 30, per_page: 10), "right", :page],
+      [Ratacharm::Components::BarChart.new(data: {"a" => 1, "b" => 2}), "right", :highlighted],
+      [Ratacharm::Components::Chart.new(series: [1, 2, 3]), "right", :cursor_point]
+    ].each do |pad, key, state|
+      it "repaints on the arrows of a #{pad.class.name.split("::").last} without a handler" do
+        controller = routing_changes(pad)
+        before = pad.send(state)
 
-        expect(controller.dispatch_key(key_event(key))&.body).to be_a(PatchesSpec::Change::ShowView)
-        expect(widget.send(state)).not_to eq(before)
+        expect(controller.dispatch_key(key_event(key))&.body).to be_a(PatchesSpec::PaneView)
+        expect(pad.send(state)).not_to eq(before)
       end
     end
 
     it "repaints on a drag over a Canvas without a handler" do
       controller = routing_changes(Ratacharm::Components::Canvas.new)
 
-      expect(controller.dispatch_mouse(drag)&.body).to be_a(PatchesSpec::Change::ShowView)
+      expect(controller.dispatch_mouse(drag)&.body).to be_a(PatchesSpec::PaneView)
     end
 
     it "gives the value to a declared handler" do
-      allow(PatchesSpec::Change::HomeController).to receive(:component_event_bindings).and_return({[:widget, :changed] => :moved})
+      allow(PatchesSpec::ChangeController).to receive(:component_event_bindings).and_return({[:pad, :changed] => :moved})
       controller = routing_changes(Ratacharm::Components::Paginator.new(total: 30, per_page: 10))
       controller.dispatch_key(key_event("right"))
 
@@ -480,12 +462,9 @@ RSpec.describe Ratacharm::Patches do
   end
 
   describe "FinishedSound" do
-    let(:running) { [] } # pids still playing
-    let(:pids) { [41, 42].each }
     let(:system) do
-      instance_double(Charming::Audio::System, which?: true, terminate: nil, wait: nil).tap do |system|
-        allow(system).to receive(:spawn) { pids.next.tap { |pid| running << pid } }
-        allow(system).to receive(:alive?) { |pid| running.include?(pid) }
+      instance_double(Charming::Audio::System, which?: true, alive?: true, terminate: nil, wait: nil).tap do |system|
+        allow(system).to receive(:spawn).and_return(41, 42)
       end
     end
     let(:player) { Charming::Audio::Player.new(system: system) }
@@ -493,7 +472,7 @@ RSpec.describe Ratacharm::Patches do
     # Its pid may be another process by now.
     it "sends no signal to a sound that playing? found finished" do
       player.play("a.wav")
-      running.clear
+      allow(system).to receive(:alive?).with(41).and_return(false)
 
       expect(player).not_to be_playing
       expect(player.stop).to be_nil
@@ -513,7 +492,7 @@ RSpec.describe Ratacharm::Patches do
 
     it "plays, and stops, another sound after the first one finished" do
       player.play("a.wav")
-      running.clear
+      allow(system).to receive(:alive?).with(41).and_return(false)
 
       expect(player).not_to be_playing
       expect(player.play("b.wav")).to eq(42)
@@ -524,11 +503,7 @@ RSpec.describe Ratacharm::Patches do
 
     it "keeps a sound another thread starts while playing? looks at the finished one" do
       player.play("a.wav")
-      running.clear
-      allow(system).to receive(:alive?).with(41) do
-        player.play("b.wav") if running.empty? && running.push(:starting)
-        false
-      end
+      allow(system).to receive(:alive?).with(41).and_invoke(->(_pid) { player.play("b.wav") && false }, ->(_pid) { false })
 
       expect(player).not_to be_playing
       expect(player).to be_playing
