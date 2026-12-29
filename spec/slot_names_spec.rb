@@ -116,6 +116,21 @@ RSpec.describe Ratacharm::SlotNames do
       end
     end
 
+    # The nearest slot is the one the class gets, and the first to rename.
+    it "names the nearest class of a slot declared again" do
+      stub_const("BaseController", plain)
+      stub_const("HomeController", Class.new(BaseController))
+      [BaseController, HomeController].each { |controller_class| declare(controller_class, :draw) }
+
+      [[], [:list]].each do |own|
+        heir = Class.new(HomeController)
+        own.each { |name| declare(heir, name) }
+
+        expect { heir.include(Ratacharm::ControllerHelpers) }.to raise_error(ArgumentError, /slot\(:draw\) from HomeController clashes/)
+      end
+      expect { HomeController.include(Ratacharm::ControllerHelpers) }.to raise_error(ArgumentError, /\AHomeController: slot\(:draw\) clashes/)
+    end
+
     it "takes the mixins after slots of other names" do
       declare(plain, :list)
       plain.include(Ratacharm::ControllerHelpers, Ratacharm::Shell)

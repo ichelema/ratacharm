@@ -12,9 +12,12 @@ module Ratacharm
       # The slots declared so far, the superclasses' too. Not slot_definitions:
       # its first call copies the superclass's, which could still get a slot.
       # From the top, as a subclass may hold such a copy: the first is the slot's class.
+      owners = {}
       base.ancestors.grep(Class).reverse_each do |owner|
-        owner.instance_variable_get(:@slot_definitions)&.each { |name, factory| base.send(:ratacharm_check_slot, name, factory, owner) }
+        owner.instance_variable_get(:@slot_definitions)&.each { |slot| owners[slot] ||= owner }
       end
+      # The nearest slot first: of two with the same name, base gets that one.
+      owners.reverse_each { |(name, factory), owner| base.send(:ratacharm_check_slot, name, factory, owner) }
     end
 
     def slot(name, &factory)
