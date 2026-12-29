@@ -11,8 +11,8 @@ module Ratacharm
 
       # The calls that define the methods they name.
       DEFINERS = %i[alias_method attr attr_accessor attr_reader define_method slot].freeze
-      # What the libraries of a running app (ActiveSupport, json, psych) add to
-      # every object: not loaded here.
+      # What Charming's libraries add to every object of a running app: not loaded
+      # here.
       RUNTIME_METHODS = %w[deep_dup presence to_json to_param to_query to_yaml try].freeze
 
       # The action is a method of the controller: `def initialize` or `def
@@ -21,10 +21,11 @@ module Ratacharm
       def initialize(name, args, **options)
         super
         (args - ["show"]).each do |action|
-          next unless (owner = method_owner(action))
-
-          raise Charming::Generators::Error,
-            "Invalid action: #{action} is #{owner}##{action}, a method of every controller; choose another name"
+          reason =
+            if RUNTIME_METHODS.include?(action) then "a method ActiveSupport, json or psych adds to every object of a running app"
+            elsif (owner = method_owner(action)) then "#{owner}##{action}, a method of every controller"
+            end
+          raise Charming::Generators::Error, "Invalid action: #{action} is #{reason}; choose another name" if reason
         end
       end
 
@@ -33,18 +34,15 @@ module Ratacharm
       def derived_constants = {name.controller_class_name => app_path("app", "controllers")}
 
       # What a generated controller inherits: the methods the app's
-      # ApplicationController defines, those of a new one (Shell declares a slot
-      # on it), private ones included (Kernel's open and select too), and what
-      # other libraries add when the app runs.
+      # ApplicationController defines and those of a new one (Shell declares a slot
+      # on it), private ones included (Kernel's open and select too).
       def method_owner(action)
         return "ApplicationController" if application_controller_methods.include?(action)
 
         base = Class.new(Charming::Controller) { include ControllerHelpers, Shell }
-        if base.method_defined?(action) || base.private_method_defined?(action)
-          base.instance_method(action).owner.name || "ApplicationController"
-        elsif RUNTIME_METHODS.include?(action)
-          "Object"
-        end
+        return unless base.method_defined?(action) || base.private_method_defined?(action)
+
+        base.instance_method(action).owner.name || "ApplicationController"
       end
 
       # The methods ApplicationController defines (go_to and the sidebar slot, from

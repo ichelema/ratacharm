@@ -595,6 +595,16 @@ RSpec.describe "ratacharm generators" do
     expect(accepted).to be_empty
   end
 
+  # Their module is not loaded here: try is ActiveSupport::Tryable's, not Object's.
+  it "names no owner for the methods other libraries add when the app runs" do
+    app = generate_app
+    %w[presence try to_json].each do |action|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error,
+          "Invalid action: #{action} is a method ActiveSupport, json or psych adds to every object of a running app; choose another name")
+    end
+  end
+
   # ApplicationController's own instance methods (go_to and the sidebar slot
   # from generate layout) are read with Prism, without loading the app; a
   # missing, unreadable or unparsable file defines none. `def self.x` and

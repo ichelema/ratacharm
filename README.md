@@ -542,11 +542,13 @@ screen's own view, without the layout's sidebar.
 
 `generate controller` refuses an action named like a method the controller
 inherits: Charming's and Ratacharm's (`initialize`, `dispatch`, `draw`), Ruby's
-own (`send`, `open`, `select`), ActiveSupport's (`presence`, `try`) and those
-the app's `ApplicationController` defines, slots included (`go_to` and `sidebar`
-after `generate layout`). `show` is always accepted. The generator reads
-`ApplicationController` without running it: it does not see the methods of a
-module the app includes there, nor those another gem adds to every object.
+own (`send`, `open`, `select`), the ones Charming's libraries add to every object
+(`presence`, `try`, `to_json`) and those the app's `ApplicationController`
+defines, slots included (`go_to` and `sidebar` after `generate layout`). `show`
+is always accepted. The generator reads `ApplicationController` without running
+it, so it does not see a method whose name is not written there (a module the app
+includes, `define_method(name)`), nor what the app's other gems, or a part of
+ActiveSupport the app requires itself, add to every object.
 
 `generate screen` and `generate model` check every file before they write the
 first one: when they exit with 1 for a file that exists or that they cannot
