@@ -219,6 +219,22 @@ RSpec.describe Ratacharm::Components::List do
     end
   end
 
+  it "filters styled labels by the text they show, not by their class or style" do
+    span = ->(content) { RatatuiRuby::Text::Span.new(content: content, style: {fg: :red}) }
+    logs = [
+      RatatuiRuby::Widgets::ListItem.new(content: "error.log", style: {fg: :red}),
+      RatatuiRuby::Text::Line.new(spans: [span["warn"], ".log"]),
+      span["info.log"],
+      RatatuiRuby::Widgets::ListItem.new(content: span["life span"])
+    ]
+    found = ->(query) { described_class.new(items: logs, filter: query).items }
+
+    expect([found["style"], found["content"], found["Text"]]).to eq([[], [], []])
+    expect(found["Span"]).to eq([logs[3]])
+    expect(found["nl"]).to eq([logs[1], logs[2]]) # across the spans of the Line
+    expect(found["error"].first).to equal(logs[0])
+  end
+
   describe "styling" do
     it "paints the highlight with the focus style while focused, else highlight_style or the theme's :selected" do
       expect(cell(list, 2, 0).fg).to be_nil # ratatui's plain highlight without a theme

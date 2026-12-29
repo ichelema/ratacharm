@@ -9,15 +9,17 @@ module Ratacharm
     # `selected_row` returns the row as given.
     #
     # handle_key: up/k / down/j move (`keymap: nil` turns the letters off, as
-    # in Charming), page_up/page_down move by the visible rows, home/end jump,
-    # enter → Result.selected(row).
+    # in Charming), page_up/page_down move by the visible rows (by fewer when
+    # rows of mixed heights would go by unseen), home/end jump, enter →
+    # Result.selected(row).
     # handle_mouse: a click on a row selects it (offset- and header-aware), a
     # click on the header's label line toggles the sort of the column under
     # it, the wheel moves the selection.
     #
     # Sorting follows Charming's Table: `sort_by!(column, direction: :asc)` and
     # `toggle_sort(column)` take a header label or a 0-based index, compare
-    # numeric-looking cells as numbers and mark the header with ▲/▼. `rows=`
+    # numeric-looking cells as numbers and mark the header with ▲/▼. Styled
+    # cells and labels (Span, Line, Cell, Paragraph) count as their text. `rows=`
     # keeps the active sort; the selection keeps its index.
     #
     #   slot(:files) { Ratacharm::Components::Table.new(rows: [], header: ["name", "size"]) }
@@ -71,8 +73,8 @@ module Ratacharm
         case key
         when :up then move(-1)
         when :down then move(+1)
-        when :page_up then move(-page)
-        when :page_down then move(+page)
+        when :page_up then page(-1)
+        when :page_down then page(+1)
         when :home then move(-rows.length)
         when :end then move(+rows.length)
         when :enter
@@ -96,14 +98,20 @@ module Ratacharm
 
       def draw(frame, area)
         @area = area
-        rewind(area.height - header_lines)
+        @columns = split_columns
+        rewind
+        drawn = rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row).map { |cell| Ansi.utf8(cell) } }
+        index = [selected_index, drawn.length - 1].min if selected_index && drawn.any?
+        drawn[index] = trim(drawn[index]) if index
         widget = {
-          rows: rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row).map { |cell| Ansi.utf8(cell) } },
-          highlight_symbol: HIGHLIGHT_SYMBOL, **selection_kwargs(:row_highlight_style)
+          rows: drawn,
+          widths: @columns.map(&:width), highlight_symbol: HIGHLIGHT_SYMBOL, **selection_kwargs(:row_highlight_style)
         }
         widget[:header] = drawn_header if @header
-        widget[:widths] = @widths if @widths
-        frame.render_stateful_widget(RatatuiRuby::Widgets::Table.new(**widget), area, @state)
+        table = RatatuiRuby::Widgets::Table.new(**widget)
+        offset = @state.offset
+        frame.render_stateful_widget(table, area, @state)
+        frame.render_stateful_widget(table, area, @state) if rows_left_out?(offset)
       end
 
       private
@@ -121,12 +129,30 @@ module Ratacharm
       def line_count(row)
         return 1 unless row.is_a?(RatatuiRuby::Widgets::Row)
 
-        (row.height || 1) + row.top_margin.to_i + row.bottom_margin.to_i
+        row_height(row) + row.top_margin.to_i + row.bottom_margin.to_i
       end
+
+      # The same without the margins.
+      def row_height(row) = (row.height if row.is_a?(RatatuiRuby::Widgets::Row)) || 1
+
+      # The selected row without the lines of its bottom margin that never fit
+      # the pane: ratatui counts them when it scrolls down to it, and goes past a
+      # row that fits without them.
+      def trim(row)
+        return row unless row.is_a?(RatatuiRuby::Widgets::Row)
+
+        spare = body_height - row_height(row) - row.top_margin.to_i
+        (0...row.bottom_margin.to_i).cover?(spare) ? row.with(bottom_margin: spare) : row
+      end
+
+      def lines(range) = rows[range].sum { |row| line_count(row) }
 
       def header_lines
         @header ? line_count(@header) : 0
       end
+
+      # The lines left to the rows at the last draw (none before the first).
+      def body_height = (@area&.height || 0) - header_lines
 
       # Walks the drawn rows from the scroll offset to the one covering line y.
       def row_at(y)
@@ -139,30 +165,77 @@ module Ratacharm
 
       # Only the label lines sort: a header Row's margins are blank.
       def header_click(x, y)
-        top, height = @header.is_a?(RatatuiRuby::Widgets::Row) ? [@header.top_margin.to_i, @header.height || 1] : [0, 1]
-        column = @area && (top...top + height).cover?(y) && column_at(x)
+        top = @header.is_a?(RatatuiRuby::Widgets::Row) ? @header.top_margin.to_i : 0
+        column = (top...top + row_height(@header)).cover?(y) && column_at(x)
         return nil unless column
 
         toggle_sort(column)
         Result.handled
       end
 
-      # Column under pane-local x, split as ratatui's Table splits it: the
-      # highlight column when a row is selected, then the widths (default:
-      # equal Lengths) with 1-cell gaps. Layout.split has no spacing argument,
-      # so the gaps go in as Length(1) segments.
-      # ponytail: Percentage widths that overflow a pane a few cells wide split differently, so a header click there can miss its column; read ratatui's column rects if RatatuiRuby exposes them.
-      def column_at(x)
-        count = column_count
-        width = [@area.width, 0].max
-        gap = RatatuiRuby::Layout::Constraint.length(1)
-        constraints = (@widths || Array.new(count, width / [count, 1].max)).flat_map do |constraint|
-          [constraint.is_a?(Integer) ? RatatuiRuby::Layout::Constraint.length(constraint) : constraint, gap]
+      # Column drawn under pane-local x (widths may outnumber the columns).
+      def column_at(x) = @columns&.first(column_count)&.index { |column| column.contains?(x, 0) }
+
+      # The columns as ratatui's Table splits its area: the highlight column when
+      # a row is selected, then the widths (default: equal Lengths) with 1-cell
+      # gaps. draw hands them to ratatui as Lengths that fit, for header_click:
+      # over widths that do not, ratatui may split the same area in another way
+      # on each run. Layout.split has no spacing argument, and gaps given as
+      # segments shrink with the others: they come out of the area first.
+      def split_columns
+        widths = @widths.to_a
+        if widths.empty?
+          count = column_count # walks every row
+          widths = Array.new(count, @area.width / [count, 1].max)
         end
-        selection = selected_index ? RatatuiRuby::Text.width(HIGHLIGHT_SYMBOL) : 0
-        area = RatatuiRuby::Layout::Rect.new(x: [selection, width].min, width: [width - selection, 0].max, height: 1)
-        columns = RatatuiRuby::Layout::Layout.split(area, direction: :horizontal, constraints: constraints[0...-1]).each_slice(2)
-        columns.first(count).index { |column, _gap| column.contains?(x, 0) }
+        left = (selected_index && rows.any?) ? [RatatuiRuby::Text.width(HIGHLIGHT_SYMBOL), @area.width].min : 0
+        whole = @area.width - left
+        room = [whole - widths.length + 1, 0].max
+        area = RatatuiRuby::Layout::Rect.new(x: left, width: room, height: 1)
+        columns = RatatuiRuby::Layout::Layout.split(area, direction: :horizontal, constraints: shares(widths, whole, room))
+        # Layout.split drops a width it cannot read (negative, nil, a Float).
+        raise ArgumentError, "invalid widths: #{widths.inspect}" unless columns.length == widths.length
+
+        columns.each_with_index.map { |column, gaps| column.with(x: column.x + gaps) }
+      end
+
+      # The widths as constraints on *room*, the area without its gaps, where a
+      # Percentage or a Ratio stays a share of the *whole* area. ratatui keeps a
+      # Percentage before a Ratio: beside one it is a Length (the cells rounded
+      # off go to the next Percentage), and the Ratios get nothing where the
+      # other widths alone do not fit.
+      def shares(widths, whole, room)
+        constraint = RatatuiRuby::Layout::Constraint
+        ratios = widths.any? { |width| width in {type: :ratio} }
+        full = ratios && firm(widths, whole) > room
+        percent = 0
+        widths.map do |width|
+          case width
+          in Integer then constraint.length(width)
+          in {type: :percentage, value: 0.. => value} if ratios && !full
+            start = (percent * whole).fdiv(100).round
+            percent += value
+            constraint.length((percent * whole).fdiv(100).round - start)
+          in {type: :percentage, value: 0.. => value} then constraint.ratio(value * whole, 100 * room)
+          in {type: :ratio, value: [0.., 0..]} if full then constraint.length(0)
+          in {type: :ratio, value: [0.. => part, 0.. => total]}
+            terms = [part * whole, total * room]
+            constraint.ratio(*terms.map { |term| term / (terms.max / (2**32 - 1) + 1) }) # ratatui reads 32 bits
+          else width # a negative share too, for Layout.split to drop
+          end
+        end
+      end
+
+      # The cells ratatui gives to the widths before a Ratio gets any.
+      def firm(widths, whole)
+        widths.sum do |width|
+          case width
+          in Integer then width
+          in {type: :length | :min, value:} then value
+          in {type: :percentage, value:} then (value * whole).fdiv(100)
+          else 0
+          end
+        end
       end
 
       # ratatui's column count: the widest of the header and the rows.
@@ -173,8 +246,8 @@ module Ratacharm
       def column_index(column)
         return column if column.is_a?(Integer) && column.between?(0, column_count - 1)
 
-        labels = cells(@header).map { |label| Ansi.utf8(label.to_s) }
-        labels.index(Ansi.utf8(column.to_s)) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
+        labels = cells(@header).map { |label| Ansi.plain(label) }
+        labels.index(Ansi.plain(column)) || raise(ArgumentError, "unknown column: #{column.inspect} (columns: #{labels.join(", ")})")
       end
 
       def sort_rows
@@ -183,9 +256,8 @@ module Ratacharm
       end
 
       # [0, number] for numeric-looking cells, [1, text] otherwise, so mixed columns still sort.
-      # ponytail: styled cells (Span, Line, Cell) sort by their inspect text; read their content if styled tables need sorting.
       def sort_key(row)
-        cell = Ansi.utf8(cells(row)[@sort_column].to_s)
+        cell = Ansi.plain(cells(row)[@sort_column])
         cell.match?(/\A-?\d+(\.\d+)?\z/) ? [0, cell.to_f] : [1, cell]
       end
 
@@ -200,24 +272,72 @@ module Ratacharm
         @header.is_a?(RatatuiRuby::Widgets::Row) ? @header.with(cells: labels) : labels
       end
 
-      # Rows per page: those drawn whole under the header at the last draw,
-      # from the scroll offset (the last one's bottom margin may be cut).
-      # ponytail: with rows of mixed heights page_down can still pass over a row ratatui cannot fit beside the new selection; mirror ratatui's window math if such tables need exact paging.
-      def page
-        room = (@area&.height || 0) - header_lines
-        whole = rows.drop(@state.offset).take_while do |row|
+      # A page moves the selection by the rows drawn whole, or by fewer when the
+      # rows drawn after it would leave a gap to these: with rows of mixed heights
+      # the ones in the gap would go by unseen.
+      def page(step)
+        return Result.handled if rows.empty?
+
+        index = (selected_index || 0).clamp(0, rows.length - 1)
+        first, stop = window(@state.offset, index)
+        target = (index + step * [stop - first, 1].max).clamp(0, rows.length - 1)
+        target -= step until (target - index).abs <= 1 || window(first, target).then { |top, bottom| top <= stop && bottom >= first }
+        clamp(target)
+        Result.handled
+      end
+
+      # The rows a draw shows whole with row *index* selected, scrolled at
+      # *offset*: the first one, and the one after the last. As ratatui counts
+      # them (Table::visible_rows), after rewind: it scrolls down to the selected
+      # row when its lines, margins aside, do not fit below the rows above it.
+      def window(offset, index)
+        first = short?(offset) ? 0 : [offset, index].min
+        first = top_for(index) if lines(first...index) + row_height(rows[index]) > body_height
+        count = whole_rows(first)
+        count = [count, 1].min if first > index # one row past a selected one taller than the pane
+        [first, first + count]
+      end
+
+      # The first row of the window that ends with row *index*; the row after it
+      # when not even row *index* fits.
+      def top_for(index)
+        room = body_height - line_count(trim(rows[index]))
+        return index + 1 if room.negative?
+
+        first = index
+        first -= 1 while first.positive? && (room -= line_count(rows[first - 1])) >= 0
+        first
+      end
+
+      # How many rows from *first* on fit whole (the last one's bottom margin may be cut).
+      def whole_rows(first)
+        room = body_height
+        rows.drop(first).take_while do |row|
           room -= line_count(row)
           room + (row.is_a?(RatatuiRuby::Widgets::Row) ? row.bottom_margin.to_i : 0) >= 0
-        end
-        [whole.size, 1].max
+        end.size
+      end
+
+      # Under a row it scrolled down to, ratatui adds a single row, even with room
+      # for more: drawn again from there, the table shows them all. Not when it
+      # scrolled past the selected row: the second draw would start from that one,
+      # over the first.
+      def rows_left_out?(offset)
+        first = @state.offset
+        first > offset && first <= selected_index && rows.length > selected_index + 2 && lines(first..selected_index + 1) < body_height
+      end
+
+      # Whether the rows from *offset* on no longer fill the pane.
+      def short?(offset)
+        room = body_height
+        offset.positive? && room.positive? && rows.drop(offset).all? { |row| (room -= line_count(row)).positive? }
       end
 
       # ratatui keeps an offset the rows no longer fill (they shrank, the pane
       # grew), hiding rows above blank lines: select(nil) zeroes it and ratatui
       # scrolls back just enough to show the selection.
-      def rewind(height)
-        offset = @state.offset
-        return if offset.zero? || rows.drop(offset).sum { |row| line_count(row) } >= height
+      def rewind
+        return unless short?(@state.offset)
 
         index = selected_index
         @state.select(nil)

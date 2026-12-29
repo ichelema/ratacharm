@@ -170,6 +170,20 @@ module Ratacharm
     # The text of a Line of row or text as ratatui draws it, without its colors.
     def content(line) = visible(line.spans.map(&:content).join)
 
+    # The text of a *label* without its styles, to compare it with other text:
+    # what the spans of a Line, a Span, a ListItem or a Table cell (Cell,
+    # Paragraph, a Style: an empty one) hold, or the to_s of anything else,
+    # read by utf8.
+    def plain(label)
+      case label
+      when RatatuiRuby::Text::Line then (label.spans || []).map { |span| span_text(span) }.join
+      when RatatuiRuby::Widgets::ListItem, RatatuiRuby::Widgets::Cell then plain(label.content)
+      when RatatuiRuby::Widgets::Paragraph then plain(label.text)
+      when RatatuiRuby::Style::Style then ""
+      else span_text(label)
+      end
+    end
+
     # The spans of a Line (ratatui takes Strings among them) with their tabs expanded.
     def expand_spans(spans)
       contents = spans.map { |span| span_text(span) }

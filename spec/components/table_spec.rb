@@ -45,6 +45,30 @@ RSpec.describe Ratacharm::Components::Table do
 
   def lines(component, width:, height:) = screen_text(component, width: width, height: height).lines.map(&:rstrip)
 
+  # Rows of these heights, each line of a row with the row's name: r0, r1...
+  def stack(*heights, **margins)
+    heights.each_with_index.map do |height, i|
+      RatatuiRuby::Widgets::Row.new(cells: [(["r#{i}"] * height).join("\n")], height: height, **margins)
+    end
+  end
+
+  # The names of a stack on the screen, top to bottom.
+  def names(component, height:) = lines(component, width: 8, height: height).map { |line| line[/r\d+/] }
+
+  # The indices of a stack's rows on the screen with all their lines.
+  def whole(component, height:)
+    drawn = names(component, height: height).tally
+    component.rows.each_index.select { |i| drawn["r#{i}"] == component.rows[i].height }
+  end
+
+  def press(component, *keys, height:)
+    keys.map do |name|
+      component.handle_key(key(name))
+      names(component, height: height)
+      component.selected_index
+    end
+  end
+
   it "paints the selected row with the theme's :selected, and the focus style while focused" do
     nord = Charming::UI::Theme.load_builtin("nord")
     cell = -> {
@@ -142,6 +166,122 @@ RSpec.describe Ratacharm::Components::Table do
     expect(tall.selected_index).to eq(3)
   end
 
+  describe "paging over rows of mixed heights" do
+    it "stops on a row the last window did not show, down and up" do
+      down = described_class.new(rows: stack(1, 1, 7, 4, 1))
+      expect(press(down, :down, :page_down, :page_down, height: 7)).to eq([1, 2, 3]) # r2 fills the pane
+
+      up = described_class.new(rows: stack(4, 1, 4, 1, 1, 1, 1, 1))
+      press(up, :end, :up, :up, :up, :up, height: 5) # r3-r7
+      expect(press(up, :page_up, :page_up, height: 5)).to eq([1, 0]) # r0 and r1 alone leave out r2
+    end
+
+    it "shows every row that fits the pane, down to the last one and back" do
+      tables = [[1, 1, 1, 5, 5, 1, 1, 1, 3, 1, 6, 2, 1, 1], [4, 1, 2, 1, 1, 1, 6, 1, 3, 3, 1, 1], [2] * 9, [1, 3, 1, 3, 1, 3, 1, 3, 1, 3]]
+      pages = %i[page_down page_up]
+      tables.product((3..9).to_a, [nil, 1, 3]).each do |heights, height, margin|
+        mixed = described_class.new(rows: stack(*heights, bottom_margin: margin))
+        pages.each do |name|
+          seen = whole(mixed, height: height)
+          heights.length.times do
+            mixed.handle_key(key(name))
+            seen |= whole(mixed, height: height)
+          end
+
+          fitting = heights.each_index.select { |i| heights[i] <= height } # a margin may stay below the pane
+          expect(fitting - seen).to eq([]), "#{name} over #{heights} (margin #{margin.inspect}) in #{height} lines"
+        end
+      end
+    end
+
+    # ratatui counts the margin too when it scrolls down: it went past the row, on to the next one.
+    it "shows the selected row when only its bottom margin does not fit" do
+      rows = { # height, bottom and top margin of r1
+        [3, 1, 0] => %w[r1 r1 r1], [2, 5, 0] => ["r1", "r1", nil], [2, 1, 1] => [nil, "r1", "r1"]
+      }
+      rows.to_a.product([%i[down], %i[page_down], %i[end up], %i[end page_up]]).each do |((height, bottom, top), shown), keys|
+        spaced = described_class.new(rows: stack(2, height, 1).tap { |stack| stack[1] = stack[1].with(bottom_margin: bottom, top_margin: top) })
+        names(spaced, height: 3)
+
+        expect(press(spaced, *keys, height: 3).last).to eq(1)
+        expect(names(spaced, height: 3)).to eq(shown), "#{keys} on a row of #{height} lines, margins #{top} and #{bottom}"
+      end
+    end
+
+    it "counts the one row ratatui draws after a row taller than the pane" do
+      tall = described_class.new(rows: stack(7, 1, 1, 1, 3, 1, 1, 1))
+      press(tall, :end, :up, :up, :up, :up, height: 5) # r3-r5
+
+      expect(press(tall, :page_up, height: 5)).to eq([1]) # on r0 the pane shows r1 alone, never r2
+
+      near = described_class.new(rows: stack(7, 1, 1, 1, 1, 1))
+      expect(press(near, :end, :up, :up, :up, :page_up, height: 3).last(2)).to eq([2, 0]) # r2-r4, then r1
+    end
+
+    it "moves by the rows drawn whole, with their bottom margin or without" do
+      spaced = described_class.new(rows: stack(1, 1, 1, 1, 1, 3, 1, bottom_margin: 1))
+      names(spaced, height: 5)
+      expect(press(spaced, :page_down, :down, :page_up, height: 5)).to eq([3, 4, 1]) # r2-r4, then r1-r3
+
+      full = described_class.new(rows: stack(1, 1, 1, 3, 1).tap { |rows| rows[3] = rows[3].with(bottom_margin: 1) })
+      names(full, height: 3)
+      expect(press(full, :page_down, height: 3)).to eq([3])
+      expect(names(full, height: 3)).to eq(%w[r3 r3 r3])
+    end
+
+    it "draws the last row, its bottom margin cut, when the selection is past it" do
+      short = described_class.new(rows: stack(1, 3, bottom_margin: 1))
+      short.state.select(9)
+
+      expect(names(short, height: 3)).to eq(%w[r1 r1 r1])
+    end
+
+    # ratatui adds a single row under one it scrolled down to: the others came with the next draw.
+    it "fills the pane below the row it scrolls down to, with whole rows or a cut one" do
+      small = described_class.new(rows: stack(4, 1, 2, 1, 1, 1))
+      press(small, :down, height: 5)
+      small.handle_key(key(:down))
+      expect(names(small, height: 5)).to eq(%w[r1 r2 r2 r3 r4])
+
+      cut = described_class.new(rows: stack(6, 1, 1, 7))
+      names(cut, height: 6)
+      cut.handle_key(key(:down))
+      expect(names(cut, height: 6)).to eq(%w[r1 r2 r3 r3 r3 r3])
+    end
+
+    # A render walks every row: on a long table a second one doubles the cost of a scroll.
+    it "renders twice only when rows that fit were left out" do
+      renders = lambda do |heights, downs, height|
+        scrolled = described_class.new(rows: stack(*heights))
+        press(scrolled, *[:down] * (downs - 1), height: height)
+        scrolled.handle_key(key(:down))
+        count = 0
+        draw_text(width: 8, height: height) do |frame, area|
+          allow(frame).to(receive(:render_stateful_widget).and_wrap_original { |render, *args| (count += 1) && render.call(*args) })
+          scrolled.draw(frame, area)
+        end
+        count
+      end
+
+      expect(renders.call([4, 1, 2, 1, 1, 1], 2, 5)).to eq(2)
+      expect(renders.call([1] * 6, 1, 5)).to eq(1) # no scroll
+      expect(renders.call([1] * 6, 3, 3)).to eq(1) # rows of one height
+      expect(renders.call([4, 1, 3, 1, 1, 1], 2, 5)).to eq(1) # the row ratatui added fills the pane
+      expect(renders.call([4, 1, 2, 1], 2, 5)).to eq(1) # the row ratatui added is the last one
+    end
+
+    # Such a row fits without its margin only: ratatui scrolls past it, then back on it.
+    it "never draws a row over another when the selected one is too tall with its margin" do
+      rows = stack(1, 3, 1, 1)
+      rows[1] = rows[1].with(top_margin: 2)
+      spaced = described_class.new(rows: rows)
+      names(spaced, height: 3)
+      spaced.handle_key(key(:down))
+
+      expect(names(spaced, height: 3)).to eq(["r2", nil, nil])
+    end
+  end
+
   it "moves the selection with the wheel" do
     expect(table.handle_mouse(wheel(65))).to eq(result.handled)
     expect(table.selected_row).to eq(["b", 2])
@@ -198,6 +338,30 @@ RSpec.describe Ratacharm::Components::Table do
 
       long.rows = [["x"], ["y"], ["z"]]
       expect(lines(long, width: 8, height: 6)).to eq(["  h", "  x", "  y", "> z", "", ""])
+    end
+
+    # Between rows= and the next draw the scroll offset is the old table's.
+    it "moves by a page right after rows shrink the table, before a draw" do
+      moved = lambda do |count, *keys|
+        long = described_class.new(rows: numbered(30), header: ["h"])
+        long.handle_key(key(:end))
+        screen_text(long, width: 10, height: 6) # the header and rows 26-30
+        long.rows = numbered(count)
+        keys.each { |name| long.handle_key(key(name)) }
+        long.selected_index
+      end
+
+      expect([moved.call(20, :page_up), moved.call(27, :page_up)]).to eq([14, 21])
+      expect(moved.call(20, :home, :page_down)).to eq(5)
+    end
+
+    it "pages from the last row when the selection is past it" do
+      few = described_class.new(rows: numbered(5))
+      screen_text(few, width: 10, height: 3)
+      few.state.select(19)
+
+      expect(few.handle_key(key(:page_down))).to eq(result.handled)
+      expect(few.selected_index).to eq(4)
     end
 
     it "draws Hash and String rows as Charming does, selecting the original row" do
@@ -265,6 +429,36 @@ RSpec.describe Ratacharm::Components::Table do
       end
     end
 
+    it "sorts styled cells by the text they show, numbers numerically, and keeps the row objects" do
+      span = ->(content) { RatatuiRuby::Text::Span.new(content: content, style: {fg: :red}) }
+      line = ->(*spans) { RatatuiRuby::Text::Line.new(spans: spans) }
+      cell = ->(content) { RatatuiRuby::Widgets::Cell.new(content: content) }
+      sizes = [[span["10"]], ["9"], [line[span["1"], "00"]], [cell[span["-1"]]]]
+      names = [[span["delta"]], [line["al", span["pha"]]], ["charlie"], [cell["bravo"]], [RatatuiRuby::Widgets::Paragraph.new(text: "echo")]]
+
+      expect(described_class.new(rows: sizes).sort_by!(0).rows).to eq(sizes.values_at(3, 1, 0, 2))
+      sorted = described_class.new(rows: names).sort_by!(0, direction: :desc).rows
+      expect(sorted).to eq(names.values_at(4, 0, 2, 3, 1))
+      expect(sorted.first).to equal(names[4])
+    end
+
+    it "sorts a Style, a cell drawn empty in its colors, as empty text" do
+      blank = RatatuiRuby::Style::Style.new(bg: :red)
+
+      expect(described_class.new(rows: [["!"], [blank]]).sort_by!(0).rows).to eq([[blank], ["!"]])
+    end
+
+    it "finds the column of a styled header label by its text, or by the label itself" do
+      name = RatatuiRuby::Text::Span.new(content: "name", style: {fg: :red})
+      size = RatatuiRuby::Text::Line.new(spans: ["si", RatatuiRuby::Text::Span.new(content: "ze")])
+      styled = described_class.new(rows: [["b", "10"], ["a", "9"]], header: [name, size])
+
+      expect(styled.sort_by!("name").rows.map(&:first)).to eq(%w[a b])
+      expect(styled.toggle_sort(name).rows.map(&:first)).to eq(%w[b a])
+      expect(styled.sort_by!("size").rows.map(&:last)).to eq(%w[9 10])
+      expect { styled.sort_by!("owner") }.to raise_error(ArgumentError, "unknown column: \"owner\" (columns: name, size)")
+    end
+
     it "keeps the active sort when the rows are replaced" do
       files.sort_by!("name", direction: :desc)
       files.rows = [["m"], ["z"]]
@@ -284,20 +478,148 @@ RSpec.describe Ratacharm::Components::Table do
     end
 
     # Labels longer than their columns: every cell of a column shows its letter,
-    # so the blank cells are the gaps between columns. A click redraws the header
-    # (▲) and the order: a new table for each x.
-    it "sorts the column drawn under the click, on every cell of the header" do
-      rows = [%w[2 1 3], %w[3 2 1], %w[1 3 2]]
-      [8, 10, 13].each do |width|
-        (0...width).each do |x|
-          grid = described_class.new(rows: rows, header: %w[AAAAA BBBBB CCCCC])
-          letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
-          column = "ABC".index(letter)
-          expected = column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]
+    # so the blank cells are the gaps between columns.
+    def long_labels(count) = %w[A B C D].first(count).map { |letter| letter * 60 }
 
-          expect([grid.handle_mouse(click_at(0, x: x)), grid.rows]).to eq(expected), "x #{x} of #{width}, on #{letter.inspect}"
-        end
+    # A click redraws the header (▲) and the order: a new table for each x.
+    def expect_clicks_on_drawn_columns(widths, width)
+      count = widths.to_a.empty? ? 3 : widths.length
+      rows = [%w[2 1 3 2], %w[3 2 1 3], %w[1 3 2 1]].map { |row| row.first(count) }
+      (0...width).each do |x|
+        grid = described_class.new(rows: rows, header: long_labels(count), widths: widths)
+        letter = lines(grid, width: width, height: 4).first.ljust(width)[x]
+        column = "ABCD".index(letter)
+        expected = column ? [result.handled, rows.sort_by { |row| row[column] }] : [nil, rows]
+
+        expect([grid.handle_mouse(click_at(0, x: x)), grid.rows]).to eq(expected), "x #{x} of #{width}, on #{letter.inspect}, widths #{widths.inspect}"
       end
+    end
+
+    it "sorts the column drawn under the click, on every cell of the header" do
+      [1, 3, 6, 7, 8, 9, 10, 13].each { |width| expect_clicks_on_drawn_columns(nil, width) }
+      [7, 20].each { |width| expect_clicks_on_drawn_columns([], width) }
+    end
+
+    it "draws and sorts shares of a pane narrower than the highlight column" do
+      constraint = RatatuiRuby::Layout::Constraint
+      expect_clicks_on_drawn_columns([constraint.percentage(50)] * 2, 1)
+      expect_clicks_on_drawn_columns([constraint.ratio(1, 2)] * 2, 1)
+    end
+
+    it "sorts the column drawn under the click with widths that do not fit the pane" do
+      constraint = RatatuiRuby::Layout::Constraint
+      expect_clicks_on_drawn_columns([constraint.percentage(33)] * 3, 7)
+      expect_clicks_on_drawn_columns([constraint.percentage(25)] * 4, 11)
+      expect_clicks_on_drawn_columns([12, 14], 6)
+      expect_clicks_on_drawn_columns([constraint.max(10), constraint.min(6)], 9)
+    end
+
+    # Over these widths ratatui's solver has several answers and picks one per process.
+    it "sorts the column drawn under the click where ratatui may split the pane in several ways" do
+      percentage, min, max = %i[percentage min max].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      [
+        [[percentage[60], percentage[10], 4], 44], [[percentage[40], min[6], percentage[30], min[7]], 39],
+        [[percentage[30], 12, percentage[10], 11], 41], [[percentage[50], percentage[40], 12, 5], 52],
+        [[min[3], min[3], 8, 4], 46], [[min[6], min[7], min[7], 5], 34], [[min[3], min[7], 4, 8], 37],
+        [[max[9], max[10], 5, min[4]], 32], [[percentage[20], percentage[40], 7, 7], 26], [[percentage[10], percentage[40], 9], 15]
+      ].each { |widths, width| expect_clicks_on_drawn_columns(widths, width) }
+    end
+
+    # The header of a table with a row selected, over these widths: ours and ratatui's own.
+    def headers(widths, width)
+      labels = long_labels(widths&.length || 3)
+      own = RatatuiRuby::Widgets::Table.new(header: labels, rows: [labels], widths: widths || [], highlight_symbol: "> ", selected_row: 0)
+      plain = draw_text(width: width, height: 2) { |frame, area| frame.render_widget(own, area) }.lines.first.rstrip
+
+      [lines(described_class.new(header: labels, rows: [labels], widths: widths), width: width, height: 2).first, plain]
+    end
+
+    it "draws the columns where ratatui's own Table puts them" do
+      constraint = RatatuiRuby::Layout::Constraint
+      [
+        nil, [constraint.percentage(50), constraint.percentage(25), constraint.percentage(25)], [constraint.percentage(20), constraint.fill(1), 6],
+        [8, constraint.fill(1), 4], [constraint.ratio(1, 2), constraint.ratio(1, 4), constraint.ratio(1, 4)], [constraint.min(4), 6, 3],
+        [constraint.percentage(80), constraint.length(30), constraint.ratio(1, 3)], [constraint.ratio(1, 3), constraint.percentage(80), 30],
+        [constraint.percentage(50), constraint.min(20), 10, constraint.ratio(1, 3)], [constraint.percentage(80), 7, constraint.ratio(1, 3)],
+        [constraint.percentage(50), constraint.max(40), constraint.ratio(1, 3)], [constraint.percentage(50), constraint.fill(40), constraint.ratio(1, 3)]
+      ].product([12, 25, 40, 58]).each do |widths, width|
+        ours, plain = headers(widths, width)
+
+        expect(ours).to eq(plain), "#{widths.inspect} in #{width}"
+      end
+    end
+
+    # Sizes in bytes, say: ratatui reads terms of 32 bits.
+    it "draws a Ratio of large terms as its share, in a pane of any width" do
+      large = [[20_000_000, 60_000_000], [40_000_000, 60_000_000]].map { |terms| RatatuiRuby::Layout::Constraint.ratio(*terms) }
+      limit = [1_400_000_000, 2_800_000_000].map { |part| RatatuiRuby::Layout::Constraint.ratio(part, 2**32 - 1) }
+
+      [large, limit].product([10, 80, 200]).each do |widths, width|
+        ours, plain = headers(widths, width)
+
+        expect(ours).to eq(plain), "#{widths.inspect} in #{width}"
+      end
+    end
+
+    it "draws a Ratio of terms over 32 bits as its share" do
+      header = lambda do |unit|
+        widths = [unit, 2 * unit].map { |part| RatatuiRuby::Layout::Constraint.ratio(part, 3 * unit) }
+        lines(described_class.new(header: long_labels(2), widths: widths), width: 80, height: 1)
+      end
+
+      expect(header.call(2**40)).to eq(header.call(1))
+    end
+
+    it "draws a Percentage beside a Ratio within a cell of ratatui's own Table, in a wide pane too" do
+      percentage, ratio = %i[percentage ratio].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      [
+        *[12, 25, 40, 58].map { |width| [[ratio[1, 3], percentage[50]], width] },
+        [[percentage[30], percentage[33], ratio[1, 3]], 152], [[percentage[30], percentage[10], percentage[30], ratio[1, 6]], 247],
+        [[ratio[1, 9], percentage[25], percentage[25], percentage[25]], 152]
+      ].each do |widths, width|
+        ours, plain = headers(widths, width).map { |header| "ABCD"[...widths.length].chars.map { |letter| header.index(letter) } }
+
+        expect(ours.zip(plain).map { |a, b| (a - b).abs }.max).to be <= 1, "#{widths.inspect} in #{width}: #{ours} for #{plain}"
+      end
+    end
+
+    it "sorts nothing on a click past the last column, where a width has no cells" do
+      wide = described_class.new(rows: [["b"], ["a"]], header: ["name"], widths: [6, 6])
+      screen_text(wide, width: 15, height: 3) # columns at 2-7 and 9-14
+
+      expect([wide.handle_mouse(click_at(0, x: 9)), wide.rows]).to eq([nil, [["b"], ["a"]]])
+      expect(wide.handle_mouse(click_at(0, x: 7))).to eq(result.handled)
+    end
+
+    it "sorts a column the header has no label for on a click above it" do
+      wide = described_class.new(rows: [%w[a 2], %w[b 1]], header: ["name"])
+      screen_text(wide, width: 15, height: 3) # columns at 2-8 and 10-14
+
+      expect(wide.handle_mouse(click_at(0, x: 12))).to eq(result.handled)
+      expect(wide.rows).to eq([%w[b 1], %w[a 2]])
+    end
+
+    it "raises on a width ratatui cannot read" do
+      expect { screen_text(described_class.new(rows: [%w[a b]], widths: [-1, 5]), width: 20, height: 2) }.to raise_error(ArgumentError, /widths.*-1/)
+    end
+
+    # In a narrow pane too, where -5% is no cell, and where the others leave no room to a Ratio.
+    it "raises on a negative share, in a pane of any width" do
+      percentage, ratio = %i[percentage ratio].map { |kind| RatatuiRuby::Layout::Constraint.method(kind) }
+      [[percentage[-5], 5], [percentage[-5], ratio[1, 3]], [ratio[-1, 3], 5], [ratio[-1, 3], 90], [ratio[-1, -3], 5]].product([2, 8, 80]).each do |widths, width|
+        negative = described_class.new(rows: [%w[a b]], widths: widths)
+
+        expect { screen_text(negative, width: width, height: 1) }.to raise_error(ArgumentError, /invalid widths/), "#{widths.inspect} in #{width}"
+      end
+    end
+
+    it "sorts the drawn column when the app left a selection on a table without rows" do
+      empty = described_class.new(header: %w[AAAAAA BBBBBB])
+      empty.state.select(0)
+      header = lines(empty, width: 13, height: 2).first
+
+      expect(header).to eq("AAAAAA BBBBBB")
+      expect([0, 5, 6, 12].map { |x| empty.handle_mouse(click_at(0, x: x)) }).to eq([result.handled, result.handled, nil, result.handled])
     end
 
     it "sorts from the first cell of a header without rows, which has no \"> \" column" do

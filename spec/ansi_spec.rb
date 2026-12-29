@@ -167,6 +167,28 @@ RSpec.describe Ratacharm::Ansi do
     end
   end
 
+  describe ".plain" do
+    span = RatatuiRuby::Text::Span.new(content: "red", style: {fg: :red})
+
+    it "reads the text of a ratatui label, whatever wraps it" do
+      line = RatatuiRuby::Text::Line.new(spans: [span, " or ", "caf\xC3\xA9".b])
+      labels = [span, line, RatatuiRuby::Widgets::ListItem.new(content: line), RatatuiRuby::Widgets::Cell.new(content: span),
+        RatatuiRuby::Widgets::Paragraph.new(text: "note"), RatatuiRuby::Text::Line.new(spans: nil)]
+
+      expect(labels.map { |label| described_class.plain(label) }).to eq(["red", "red or caf\u00E9", "red or caf\u00E9", "red", "note", ""])
+    end
+
+    it "reads a Style, a Table cell drawn empty in its colors, as empty text" do
+      style = RatatuiRuby::Style::Style.new(bg: :red)
+
+      expect([style, RatatuiRuby::Widgets::Cell.new(content: style)].map { |label| described_class.plain(label) }).to eq(["", ""])
+    end
+
+    it "reads anything else as its to_s, in UTF-8" do
+      expect([:sym, 42, nil, "caf\xC3\xA9".b].map { |label| described_class.plain(label) }).to eq(["sym", "42", "", "caf\u00E9"])
+    end
+  end
+
   describe ".expand_rows" do
     it "starts the tab stops again on every line, and keeps the empty ones" do
       expect(described_class.expand_rows("abc\nx\ty\n\n\tz\n")).to eq("abc\nx       y\n\n        z\n")
