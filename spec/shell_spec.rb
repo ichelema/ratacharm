@@ -505,12 +505,12 @@ RSpec.describe Ratacharm::Shell do
         expect(frames.last).to include("plain string screen log= ").and include("Command palette")
       end
 
-      it "leaves a screen that never opened it as Charming keeps it" do
+      it "adds no mouse target to a screen that never opened it" do
         controller.define_singleton_method(:help) { render("help") }
-        targets = controller.dispatch(:show) && controller.mouse_targets
+        controller.dispatch(:show)
 
         expect(controller.dispatch(:help).artifacts).to be_nil
-        expect(controller.mouse_targets).to equal(targets).and include(a_hash_including(name: :sidebar))
+        expect(controller.mouse_targets).to be_empty
       end
 
       it "builds no slot for the first frame, nor after a rescue_from handler that renders nothing" do

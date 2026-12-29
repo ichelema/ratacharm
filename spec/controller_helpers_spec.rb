@@ -496,6 +496,43 @@ module ControllerHelpersSpec
     end
   end
 
+  # Two panes that take keys, and actions that answer without any: Charming's
+  # render of a String, and nothing at all (its implicit render("")).
+  module TextFrame
+    class ShowView < Ratacharm::View
+      def panes(_area) = {colors: Rect.new(x: 0, y: 0, width: 10, height: 3), name: Rect.new(x: 0, y: 4, width: 20, height: 1)}
+
+      def draw(frame, area)
+        panes(area).each { |slot, rect| public_send(slot).draw(frame, rect) }
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "log=#{log} active=#{active}"), Rect.new(x: 0, y: 6, width: 40, height: 1))
+      end
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "f1", :help, scope: :global
+      key "f2", :noop, scope: :global
+      key "x", :show
+      on_select :colors, :log
+      on_submit :name, :log
+      slot(:colors) { Ratacharm::Components::List.new(items: %w[red green blue]) }
+      slot(:name) { Ratacharm::Components::TextInput.new }
+
+      def show = draw(ShowView.new(colors: colors, name: name, log: @log, active: focus.current))
+
+      def help = render("help text")
+
+      def noop = nil
+
+      def log(value) = (@log = value) && show
+    end
+
+    class Application < Charming::Application
+      routes { root "home#show" }
+    end
+  end
+
   # Charming's own palette next to its sidebar, on a screen that answers with
   # render: Charming registers no mouse target for the palette, so the body's
   # pane keeps its own under it.
@@ -1255,6 +1292,79 @@ RSpec.describe Ratacharm::ControllerHelpers do
 
     expect(controller.dispatch(:show)).to render_text("lambda", width: 10, height: 1)
     expect(controller.mouse_targets).to be_empty
+  end
+
+  # A String has no panes: the components of the draw before it are not on the
+  # screen, and Charming kept their mouse targets and their keys.
+  describe "a frame without panes after a draw with some" do
+    let(:screen) { build_controller(ControllerHelpersSpec::TextFrame::HomeController, app: ControllerHelpersSpec::TextFrame::Application.new) }
+
+    def frames(*events) = run_app(ControllerHelpersSpec::TextFrame::Application.new, *events, width: 40, height: 8)
+
+    {"f1" => "help text", "f2" => ""}.each do |key, text|
+      it "hands neither clicks nor keys to the hidden panes (#{text.inspect})" do
+        [[click(2, 1), keystroke("enter")], [keystroke("down"), keystroke("enter")]].each do |events|
+          shown = frames(keystroke(key), *events)
+
+          expect(shown.length).to eq(2) # no event reached a component: nothing drew again
+          expect(shown.last.strip).to eq(text)
+        end
+      end
+    end
+
+    it "leaves the keys to the bindings, and gives the focus back with the next draw" do
+      shown = frames(keystroke("tab"), keystroke("f1"), keystroke("a"), paste("bc"), keystroke("tab"), keystroke("x"), keystroke("d"), keystroke("enter"))
+
+      expect(shown.length).to eq(6)
+      expect(shown[3]).to include("log= active=name") # x, a binding, not a letter of the name
+      expect(shown.last).to include("log=d active=name")
+    end
+
+    it "runs a content binding whatever pane had the focus" do
+      halves = Class.new(Ratacharm::View) { def panes(area) = {sidebar: area, content: area} }
+      split = Class.new(ControllerHelpersSpec::TextFrame::HomeController) do
+        focus_ring :sidebar, :content
+        slot(:sidebar) { Ratacharm::Components::List.new(items: %w[a b]) }
+        slot(:content) { Ratacharm::Components::TextInput.new }
+        define_method(:show) { draw(halves.new) }
+      end
+      hidden = build_controller(split)
+      hidden.dispatch(:show)
+      expect(press(hidden, "x")).to be_nil # the sidebar has the focus: no content binding
+      press(hidden, "f1")
+
+      expect(press(hidden, "x")&.artifacts&.focus_slots).to eq(%i[sidebar content])
+    end
+
+    it "leaves the keys to an open overlay scope" do
+      screen.dispatch(:show)
+      screen.focus.push_scope([:name], origin: :modal)
+      screen.dispatch(:help)
+      press_sequence(screen, %w[h i])
+
+      expect(screen.component_for(:name).value).to eq("hi")
+    end
+
+    it "drops the panes a Charming body registered, too" do
+      panes = Class.new(ControllerHelpersSpec::TextFrame::HomeController) do
+        define_method(:show) { render(ControllerHelpersSpec::CharmingPalette::Body.new) }
+        slot(:notes) { Ratacharm::Components::List.new(items: %w[a b]) }
+        on_select :notes, :log
+      end
+      hidden = build_controller(panes)
+      hidden.dispatch(:show)
+      expect(press(hidden, "down")).to render_text("notes")
+      press(hidden, "f1")
+
+      expect([press(hidden, "enter"), hidden.mouse_targets]).to eq([nil, []])
+    end
+
+    it "keeps the keys of a screen that had no panes" do
+      text = build_controller(Class.new(ControllerHelpersSpec::TextFrame::HomeController) { define_method(:show) { render("log=#{@log}") } })
+      text.dispatch(:show)
+
+      expect(press_sequence(text, %w[down enter])).to render_text("log=green")
+    end
   end
 
   describe "theming" do

@@ -212,6 +212,12 @@ artifacts:
   `Result.cancelled` and is still `open?` after the draw: a dismissed Toast
   that shows the next notice, or a component of yours that stays open. The pane
   to go back to needs a cell on the screen.
+- A response without panes of its own, such as Charming's `render` of a String or
+  its implicit `render("")` when an action renders nothing, hides the panes of the
+  frame before it: clicks, pasted text, Tab and the keys of the components go
+  nowhere, and only the `key` bindings answer, whatever their scope. Bind a key
+  that draws the panes again; the focus is back where it was. A scope opened with
+  `focus.push_scope` keeps its keys.
 - A `nil` or `false` rect hides a pane. A pane that names no `slot`, no
   `focus_ring` entry and no method of the app's controller classes (Charming's
   own, like `screen` or `route`, do not count) is layout-only and is skipped.
@@ -370,8 +376,9 @@ A slot's reader is a private controller method, so a slot named like a method of
 method. Such a `slot` raises an `ArgumentError` that names the class, the slot and
 the method, and so does including the module after the slot or in a subclass of the
 controller that declares it, which the error names too. With `ControllerHelpers` the
-names are `draw`, `component_for`, and Charming's hooks `layout_body`,
-`commit_render_artifacts`, `resolved_focus_ring` and `mouse_response`; with Shell
+names are `draw`, `component_for`, and Charming's hooks `dispatch_key`,
+`dispatch_paste`, `layout_body`, `commit_render_artifacts`, `resolved_focus_ring`
+and `mouse_response`; with Shell
 also `palette_open?`, `open_palette`, `open_theme_palette`, `close_palette`,
 `run_palette_command`, and the hooks `render_with_layout`, `render_default_action`
 and `screen_exited`. Names that start with `ratacharm_` are reserved too,

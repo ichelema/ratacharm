@@ -6,7 +6,9 @@ require "spec_helper"
 # mixin's method it hid that method, and the app broke far from the slot.
 RSpec.describe Ratacharm::SlotNames do
   # The names the README lists under "App shell".
-  helper_names = %i[draw component_for layout_body commit_render_artifacts resolved_focus_ring mouse_response]
+  helper_names = %i[
+    draw component_for dispatch_key dispatch_paste layout_body commit_render_artifacts resolved_focus_ring mouse_response
+  ]
   shell_names = %i[
     palette_open? open_palette open_theme_palette close_palette run_palette_command
     render_with_layout render_default_action screen_exited
