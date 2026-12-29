@@ -97,8 +97,7 @@ module Ratacharm
       def error_response(error)
         super
       rescue Encoding::CompatibilityError
-        lines = ["#{error.class}: ".b + error.message.to_s.b, *Array(error.backtrace).map(&:b)]
-        @application.logger.error(lines.join("\n"))
+        @application.logger.error("#{error.class.to_s.b}: #{error.message.to_s.b}\n#{Array(error.backtrace).map(&:b).join("\n")}")
         ratacharm_error_screen(error)
       end
 
