@@ -84,6 +84,14 @@ RSpec.describe Ratacharm::SlotNames do
       declare(plain, :ratacharm_palette)
       expect { plain.include(Ratacharm::Shell) }.to raise_error(ArgumentError, reserved)
     end
+
+    # The class gets Shell's palette, not the one above it.
+    it "covers a slot of its name that a superclass gets later" do
+      screen = Class.new(plain) { include Ratacharm::ControllerHelpers, Ratacharm::Shell }
+      declare(plain, :ratacharm_palette)
+
+      expect(Class.new(screen) { include Ratacharm::Shell }.slot_definitions).to eq(ratacharm_palette: Ratacharm::Shell::PALETTE)
+    end
   end
 
   describe "slots declared before the mixin" do
@@ -129,6 +137,24 @@ RSpec.describe Ratacharm::SlotNames do
         expect { heir.include(Ratacharm::ControllerHelpers) }.to raise_error(ArgumentError, /slot\(:draw\) from HomeController clashes/)
       end
       expect { HomeController.include(Ratacharm::ControllerHelpers) }.to raise_error(ArgumentError, /\AHomeController: slot\(:draw\) clashes/)
+    end
+
+    # Only the same factory in the class right above makes a copy.
+    it "names the nearest class also when its factory comes back from higher up" do
+      shared = proc { SpecSupport::Tag.new(text: "shared") }
+      stub_const("SectionController", Class.new(plain))
+      stub_const("HomeController", Class.new(SectionController))
+      plain.slot(:draw, &shared)
+      declare(SectionController, :draw)
+      HomeController.slot(:draw, &shared)
+
+      expect { Class.new(HomeController) { include Ratacharm::ControllerHelpers } }.to raise_error(ArgumentError, /slot\(:draw\) from HomeController clashes/)
+    end
+
+    it "refuses the mixin over an inherited slot without a factory" do
+      plain.slot(:draw)
+
+      expect { Class.new(plain) { include Ratacharm::ControllerHelpers } }.to raise_error(ArgumentError, /slot\(:draw\) from #{Regexp.escape(plain.to_s)} clashes/)
     end
 
     it "takes the mixins after slots of other names" do
