@@ -410,6 +410,23 @@ RSpec.describe Ratacharm::Layout do
     end
   end
 
+  # A slot can build more than a Ratacharm::Component, and none of it is a theme.
+  it "paints with the app theme over a slot named theme that builds anything else" do
+    app = LayoutSpec::ThemedApplication.new
+    layout_class = Class.new(Ratacharm::Layout) { def panes(area) = {**super, theme: area.with(height: 1)} }
+
+    [Ratacharm::View.new, Charming::Components::Badge.new("new"), "text", nil].each do |built|
+      controller_class = Class.new(LayoutSpec::HomeController) do
+        layout layout_class
+        slot(:theme) { built }
+      end
+      body = build_controller(controller_class, app: app).dispatch(:show).body
+
+      expect(screen_text(body, width: 10, height: 2)).to include("main")
+      expect(body.theme).to equal(app.class.themes[:nord])
+    end
+  end
+
   it "gives a slot named theme the clicks, the focus and the screen's area of its layout pane" do
     picking = build_controller(LayoutSpec::ThemeController, app: LayoutSpec::ThemedApplication.new, screen: Charming::Screen.new(width: 10, height: 4))
     picking.dispatch(:show)
