@@ -361,7 +361,9 @@ RSpec.describe "ratacharm generators" do
       "empty app module" => "module Demo\nend\n",
       "singleton class" => "module Demo\n  class << self\n    module Home\n    end\n  end\nend\n",
       "conditional" => "module Demo\n  if true\n    module Home\n    end\n  end\nend\n",
-      "another namespace" => "module Other\n  module Home\n  end\nend\n"
+      "another namespace" => "module Other\n  module Home\n  end\nend\n",
+      "no app namespace" => "module Home\nend\n",
+      "a namespace inside the app's" => "module Demo\n  module Other::Home\n  end\nend\n"
     }
     sources.each do |label, source|
       File.write(File.join(app, "app/views/home.rb"), source)
