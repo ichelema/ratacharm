@@ -531,6 +531,19 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
         run_app(app, keystroke("x"), resize(40, 6), keystroke("z"), width: 40, height: 6)
       end
+
+      it "wipes the screen before it draws the error again, not with the frame after it" do
+        drawn = []
+        allow(RatatuiRuby).to receive(:draw).and_wrap_original do |draw, *widget, &block|
+          drawn.concat(widget)
+          draw.call(*widget, &block)
+        end
+
+        run_app(app, keystroke("x"), resize(40, 6), keystroke("q"), quit: false, width: 40, height: 6)
+
+        error = be_a(RatatuiRuby::Widgets::Paragraph)
+        expect(drawn).to match([error, Ratacharm::Renderer::HIDDEN_BLANKS, be_a(RatatuiRuby::Widgets::Clear), error])
+      end
     end
   end
 
