@@ -85,7 +85,8 @@ module RuntimeSpecApps
   end
 
   # An action that raises on "x", on "y" with a truncated truecolor SGR in the message, on "b"
-  # with a message read as bytes, and on "e" with an Errno on a file name read in a C locale.
+  # with a message read as bytes, on "e" with an Errno on a file name read in a C locale, and on
+  # "m" with the app's error; so does every show with fail_on_show.
   module Errors
     class HomeController < Charming::Controller
       include Ratacharm::ControllerHelpers
@@ -94,8 +95,13 @@ module RuntimeSpecApps
       key "y", :explode_sgr
       key "b", :explode_bytes
       key "e", :explode_errno
+      key "m", :explode_mixed
 
-      def show = draw(Ratacharm::View.new.tap { |v| v.define_singleton_method(:draw) { |f, a| f.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "fine"), a) } })
+      def show
+        raise application.error if application.fail_on_show
+
+        draw(Ratacharm::View.new.tap { |v| v.define_singleton_method(:draw) { |f, a| f.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "fine"), a) } })
+      end
 
       def explode = raise("kaboom")
 
@@ -104,9 +110,13 @@ module RuntimeSpecApps
       def explode_bytes = raise("caf\xC3\xA9 \xFF".b)
 
       def explode_errno = raise(Errno::EACCES, "caf\xC3\xA9.txt".dup.force_encoding(Encoding::US_ASCII))
+
+      def explode_mixed = raise(application.error)
     end
 
     class Application < Charming::Application
+      attr_accessor :error, :fail_on_show
+
       routes { root "home#show" }
     end
   end
@@ -388,6 +398,72 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
       expect(log.string).to include("RuntimeError: caf\xC3\xA9 \xFF".b)
     end
 
+    # ICH-641: Charming's log line joins the message and the backtrace, and raised
+    # inside the rescue on two encodings that don't mix: the app exited.
+    describe "whose message and backtrace don't mix" do
+      # An app that exits fails the example here: RSpec crashes while it prints
+      # an error whose cause has such a backtrace.
+      def run_open(app, *events)
+        frames = nil
+        expect { frames = run_app(app, *events, quit: false, width: 70, height: 16) }.not_to raise_error
+        frames
+      end
+
+      utf8_line = "/home/jos\u00e9/app.rb:1:in 'explode'"
+      c_locale_line = utf8_line.dup.force_encoding(Encoding::US_ASCII)
+      named_error = ->(name, message) { Class.new(StandardError).set_temporary_name(name).new(message) }
+      let(:bytes_error) { RuntimeError.new("caf\xC3\xA9".b).tap { it.set_backtrace([utf8_line]) } }
+
+      {
+        "bytes, in a folder that is not ASCII" => [RuntimeError.new("caf\xC3\xA9 \xFF".b), utf8_line, "caf\u00e9 \u{FFFD}"],
+        "UTF-8, in a C locale and a folder that is not ASCII" => [RuntimeError.new("caf\u00e9"), c_locale_line, "caf\u00e9"],
+        "an Errno, in a C locale and a folder that is not ASCII" => [Errno::ENOENT.new("caf\u00e9.txt"), c_locale_line, "caf\u00e9.txt"],
+        "UTF-16, in an ASCII folder" => [RuntimeError.new("caf\u00e9".encode("UTF-16LE")), "/srv/app.rb:1:in 'explode'", "caf\u00e9"],
+        "bytes, from a class whose name is not ASCII" => [named_error.call("Erreur r\u00e9seau", "caf\xC3\xA9 \xFF".b), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"],
+        "UTF-8, from a class whose name is ISO-8859-1" => [named_error.call("Erreur r\u00e9seau".encode("ISO-8859-1"), "caf\u00e9"), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"],
+        # These mix in the log: only the error screen raised, after Charming's log entry.
+        "ASCII, from a class whose name is ISO-8859-1" => [named_error.call("Erreur r\u00e9seau".encode("ISO-8859-1"), "kaboom"), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"]
+      }.each do |name, (error, line, shown)|
+        it "shows the error until a key, q quits, and the log gets the original bytes once (#{name})" do
+          log = StringIO.new(+"".b)
+          app.logger = Logger.new(log)
+          app.error = error.tap { it.set_backtrace([line, line]) }
+
+          frames = run_open(app, keystroke("m"), keystroke("z"), keystroke("m"), keystroke("q"))
+
+          expect(frames.map { |frame| frame.include?(shown) }).to eq([false, true, false, true])
+          expect(log.string.scan("#{error.class.to_s.b}: #{error.message.b}\n#{line.b}\n#{line.b}\n").size).to eq(2)
+          expect(log.string.scan("ERROR -- ").size).to eq(2)
+        end
+      end
+
+      it "shows the error of the first frame's action, and of the action a key runs again" do
+        app.error = bytes_error
+        app.fail_on_show = true
+
+        frames = run_open(app, keystroke("z"), keystroke("q"))
+
+        expect(frames.size).to eq(2)
+        expect(frames).to all(include("RuntimeError", "caf\u00e9"))
+      end
+
+      it "shows the error of a draw" do
+        frames = run_open(RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: bytes_error)), keystroke("q"))
+
+        expect(frames).to match([include("RuntimeError", "caf\u00e9")])
+      end
+
+      it "leaves the log line to Charming when they mix" do
+        logged = []
+        app.logger = Logger.new(StringIO.new, formatter: ->(_severity, _time, _program, message) { logged << message && "" })
+        app.error = RuntimeError.new("caf\u00e9").tap { it.set_backtrace([utf8_line]) }
+
+        run_app(app, keystroke("m"), keystroke("q"), quit: false, width: 70, height: 16)
+
+        expect(logged).to eq(["RuntimeError: caf\u00e9\n#{utf8_line}"])
+      end
+    end
+
     it "shows draw errors on the first frame and after a dismissal instead of crashing" do
       frames = run_app(RuntimeSpecApps::DrawErrors.app(RuntimeSpecApps::DrawErrors::RaisingView.new(error: "draw failed")), keystroke("z"), keystroke("q"), quit: false, width: 50, height: 14)
 
@@ -438,9 +514,20 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
         frames = run_app(app, keystroke("x"), resize(80, 6), keystroke("z"), width: 40, height: 6)
 
+        expect(frames.size).to eq(4)
+        expect(frames[1..2]).to all(include("kaboom"))
+        expect(frames[3]).to include("shows=2").and not_include("kaboom")
+      end
+
+      it "draws the error screen again at the new size, as an error raised there, and logs it once" do
+        log = StringIO.new(+"".b)
+        app.logger = Logger.new(log)
+        frames = run_app(app, keystroke("x"), resize(70, 20), keystroke("q"), quit: false, width: 100, height: 30)
+        raised_there = run_app(RuntimeSpecApps::ErrorResize::Application.new, resize(70, 20), keystroke("x"), keystroke("q"), quit: false, width: 100, height: 30)
+
         expect(frames.size).to eq(3)
-        expect(frames[1]).to include("kaboom")
-        expect(frames[2]).to include("shows=2").and not_include("kaboom")
+        expect(frames.last).to include("kaboom").and eq(raised_there.last)
+        expect(log.string.scan("RuntimeError: kaboom").size).to eq(1)
       end
 
       # ICH-376: the first frame after the error screen writes every cell.
@@ -448,6 +535,19 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
         expect_any_instance_of(Ratacharm::Renderer).to receive(:invalidate).once
 
         run_app(app, keystroke("x"), resize(40, 6), keystroke("z"), width: 40, height: 6)
+      end
+
+      it "wipes the screen before it draws the error again, not with the frame after it" do
+        drawn = []
+        allow(RatatuiRuby).to receive(:draw).and_wrap_original do |draw, *widget, &block|
+          drawn.concat(widget)
+          draw.call(*widget, &block)
+        end
+
+        run_app(app, keystroke("x"), resize(40, 6), keystroke("q"), quit: false, width: 40, height: 6)
+
+        error = be_a(RatatuiRuby::Widgets::Paragraph)
+        expect(drawn).to match([error, Ratacharm::Renderer::HIDDEN_BLANKS, be_a(RatatuiRuby::Widgets::Clear), error])
       end
     end
   end

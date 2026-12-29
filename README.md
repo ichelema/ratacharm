@@ -228,7 +228,8 @@ results with Charming's DSL:
 - `Result.submitted(value)` → `on_submit :slot, :action`
 - `Result.cancelled` → `on_cancel :slot, :action`
 - `Result.changed(value)` and `Result.handled` need no handler: Charming repaints
-  with the default action, which reads the component's state.
+  with the default action, which reads the component's state. This also holds
+  if Charming adds the `on_change` it keeps `changed` for.
 
 Without a handler, `selected`, `submitted` and `cancelled` raise
 `Charming::UnhandledComponentEvent` in development and test.
@@ -592,23 +593,28 @@ work. When the terminal closes (window, SSH, tmux pane) the app stops and saves
 its session, as on Charming's TTY.
 
 `Ratacharm::Patches` compensates for Charming bugs. Each patch is a no-op where
-Charming already has the fix (one more, no bug fix, notes which slot answered
-`Result.cancelled`, for the focus of a dismissed Toast):
+Charming already has the fix (two more fix no bug: one notes which slot answered
+`Result.cancelled`, for the focus of a dismissed Toast, the other lets a
+`Result.changed` go without a handler under a future `on_change`):
 
 - pane-local mouse events keep their drag and release flags (a drag over a pane
   was a click);
 - on Windows, `Charming::Audio::System` finds `ffplay.exe` and stops players with
   KILL;
+- `Charming::Audio::Player#stop` sends no signal to a sound that `playing?` found
+  finished (its pid could already be another process);
 - `content_focused?` exists on every controller (a `:content` entry in the focus
   ring raised `NoMethodError` on every key);
 - an error raised while a Ratacharm view draws, or a view or component without
   `draw`, shows Charming's error screen instead of killing the app;
-- a resize while the error screen shows updates the screen size, so once a key
-  dismisses the error the panes and the mouse use the new size (Charming dropped
-  the resize and clicks hit the wrong component);
-- an error whose message or backtrace is not UTF-8 (a message read as bytes, an
-  Errno in a C locale) shows the error screen, stray bytes as U+FFFD, instead of
-  killing the app; the log still gets the original message;
+- a resize while the error screen shows draws it again at the new size, and once a
+  key dismisses the error the panes and the mouse use that size (Charming dropped
+  the resize and clicks hit the wrong component); so does a resume after a
+  suspend, which left the screen empty until a key;
+- an error whose class name, message or backtrace is not UTF-8 (a message read as
+  bytes, an Errno in a C locale) shows the error screen, stray bytes as U+FFFD,
+  instead of killing the app; the log still gets the original message, also when its encoding
+  and the backtrace's don't mix (Charming's log line raised, and the app quit);
 - a SIGTSTP that arrives while a frame draws suspends the app as soon as the
   frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell
   stayed in raw mode on the alternate screen and `fg` showed a blank screen);
@@ -641,11 +647,9 @@ Charming already has the fix (one more, no bug fix, notes which slot answered
   sent from outside.
 - On Charming's error screen only keys work: `q` quits, any other key closes the
   screen.
-- An app under a non-ASCII folder can still exit before the error screen when
-  the error's message is non-ASCII in another encoding than its backtrace: a
-  message read as bytes, or, in a C locale, a UTF-8 message or an Errno on a
-  non-ASCII file name. Charming's log line joins message and backtrace, and
-  raises.
+- An app whose logger adds non-ASCII text of its own (`progname: "café"`, a
+  formatter) can still exit before the error screen, when the logged error is in
+  another encoding: the logger joins the two, and raises.
 - A Select or Autocomplete inside a `Form` or a `Block` always lists its options
   below the field: on the screen's last rows they stay out of sight.
 - `rect` counts every screen row below the field as free, a status bar or other

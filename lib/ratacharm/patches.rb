@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Ratacharm
-  # Compensations for charming bugs (four for how Ratacharm draws and one for
-  # where the focus goes), applied on require. Each bug fix must stay a no-op
-  # where charming already carries it (the Windows checkout on PR #26's branch).
+  # Compensations for charming bugs (four for how Ratacharm draws, one for
+  # where the focus goes and one for an event charming keeps for later), applied
+  # on require. Each bug fix must stay a no-op where charming already carries it
+  # (the Windows checkout on PR #26's branch).
   module Patches
     # charming main rebuilds the pane-local MouseEvent without motion/release, so a
     # drag over a pane reaches its component as a click (fixed upstream by
@@ -84,11 +85,37 @@ module Ratacharm
 
     Charming::Runtime.prepend(SafeRender)
 
+    # charming logs an error as one string: its class, message and backtrace.
+    # Two encodings that don't mix (a message read as bytes in an app under a
+    # folder that is not ASCII, a UTF-8 one there in a C locale, a UTF-16 one
+    # anywhere) raised inside the runtime's rescue, and the app quit instead of
+    # showing the error. The same line then goes to the log as bytes, every part
+    # as it was; super has already noted the error.
+    module MixedEncodingError
+      private
+
+      def error_response(error)
+        super
+      rescue Encoding::CompatibilityError
+        @application.logger.error("#{error.class.to_s.b}: #{error.message.to_s.b}\n#{Array(error.backtrace).map(&:b).join("\n")}")
+        ratacharm_error_screen(error)
+      end
+
+      # What charming's error_response returns, without its log entry.
+      def ratacharm_error_screen(error)
+        panel = Charming::Components::ErrorScreen.new(error: error, theme: @application.theme).render
+        Charming::Response.render(Charming::UI.center(panel, width: screen.width, height: screen.height))
+      end
+    end
+
+    Charming::Runtime.prepend(MixedEncodingError)
+
     # charming's error mode drops every event but keys, resizes included: once a
     # key dismissed the error screen, the action ran at the old screen size and
     # ControllerHelpers registered the panes there, so clicks hit the wrong
-    # component until the next resize. A resize now updates the screen, without
-    # running an action, and the frame after the error screen writes every cell.
+    # component until the next resize, and a resume (SIGCONT), which repaints
+    # through a resize, left the screen empty until a key. A resize now updates
+    # the screen and draws the same error there, without running an action.
     module ErrorModeResize
       private
 
@@ -97,6 +124,7 @@ module Ratacharm
           @screen = Charming::Screen.new(width: event.width, height: event.height)
           @controller&.update_screen(@screen)
           @renderer.invalidate if @renderer.respond_to?(:invalidate)
+          render(ratacharm_error_screen(@error))
         end
         super
       end
@@ -180,6 +208,33 @@ module Ratacharm
     end
 
     Charming::Controller::ComponentDispatch.prepend(CancelledSlot)
+
+    # Not a charming bug yet: charming keeps `Result.changed` for an on_change
+    # it has not written. Routed there like a selection, a change without a
+    # handler would raise on every arrow key in a Calendar, Scrollbar, Paginator,
+    # BarChart or Chart, and on a drag over a Canvas. It repaints instead, as
+    # today; a declared handler still gets the value.
+    module UnhandledChange
+      private
+
+      def unhandled_component_event(slot, suffix)
+        super unless suffix == :changed
+      end
+    end
+
+    Charming::Controller::ComponentDispatch.prepend(UnhandledChange)
+
+    # charming's Audio::Player reaps a finished sound in playing? and keeps its
+    # pid: a later stop signalled it, and by then it could be another process.
+    # playing? now forgets it, unless another thread has just started a sound.
+    module FinishedSound
+      def playing?
+        pid = @pid
+        super.tap { |playing| @pid = nil if !playing && @pid == pid }
+      end
+    end
+
+    Charming::Audio::Player.prepend(FinishedSound)
 
     # charming's Timer keeps the float error of every tick: ten ticks of 0.1
     # left 1.4e-16 of a second, so it expired one tick late. A remainder within
@@ -290,14 +345,17 @@ module Ratacharm
 
     Charming::Components::Form::Multiselect.prepend(Utf8MultiselectValue)
 
-    # charming's ErrorScreen measures the error's message and backtrace with
-    # UTF-8 regexps: a message read as bytes (BINARY), or an Errno and a
-    # backtrace in a C locale (US-ASCII with UTF-8 bytes), raised inside the
-    # runtime's rescue, and the app quit instead of showing the error. The
-    # screen reads them as UTF-8, U+FFFD where they are not; the log still
-    # gets the original message.
+    # charming's ErrorScreen measures the error's class name, message and
+    # backtrace with UTF-8 regexps: a message read as bytes (BINARY), an Errno
+    # and a backtrace in a C locale (US-ASCII with UTF-8 bytes), or a class named
+    # in an ISO-8859-1 source raised inside the runtime's rescue, and the app
+    # quit instead of showing the error. The screen reads them as UTF-8, U+FFFD
+    # where they are not; the log still gets the original message.
     module Utf8ErrorScreen
       private
+
+      # The class name goes straight here.
+      def text(value, **options) = super(Ansi.utf8(value), **options)
 
       def wrapped_message = Charming::UI::TextWrapper.new(width: inner_width).wrap(Ansi.utf8(error.message.to_s))
 

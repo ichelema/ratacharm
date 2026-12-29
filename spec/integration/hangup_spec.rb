@@ -22,6 +22,7 @@ module HangupSpec
 
       key "space", :count
       key "s", :nap
+      key "x", :explode
 
       def show
         text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
@@ -37,6 +38,8 @@ module HangupSpec
         sleep(0.6)
         show
       end
+
+      def explode = raise("kaboom")
     end
 
     class PersistApp < Charming::Application
@@ -75,6 +78,17 @@ module HangupSpec
     # Like dragging the window: the kernel sends SIGWINCH to the app. Rows and
     # columns, optionally with the pixel width and height.
     def resize(*winsize) = (@reader.winsize = winsize)
+
+    # True when the app has stopped (SIGSTOP) within *seconds*.
+    def stopped_within?(seconds)
+      deadline = now + seconds
+      until Process.waitpid(@pid, Process::WNOHANG | Process::WUNTRACED)
+        return false if now > deadline
+
+        drain
+      end
+      Process.last_status.stopped?
+    end
 
     # CPU time the app has used so far (Linux /proc).
     def cpu_seconds
@@ -260,6 +274,30 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
       app.signal("CONT")
 
       expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+    end
+  end
+
+  # ICH-807: the resume opens an empty alternate screen, and Charming's error
+  # mode drops the resize that repaints any other screen. The panel is centered:
+  # its message starts at another cell in a larger window.
+  {"" => [24, 80, "\e[9;9H"], ", at the size the window took meanwhile" => [30, 100, "\e[12;19H"]}.each do |name, (rows, columns, cell)|
+    it "shows the error screen again after SIGTSTP and SIGCONT, until a key#{name}" do
+      with_persist_app do |app|
+        app.write("x")
+        expect(app.wait_for("continue")).to be(true), "no error screen:\n#{app.output.inspect}"
+        app.signal("TSTP")
+        expect(app.wait_for("\e[?1049l")).to be(true), "never suspended:\n#{app.output.inspect}"
+        # The STOP comes after the terminal restore: a CONT between them is lost.
+        expect(app.stopped_within?(10)).to be(true), "never stopped"
+        app.resize(rows, columns)
+        app.output.clear
+        app.signal("CONT")
+
+        expect(app.wait_for(cell, seconds: 3) && app.wait_for("kaboom")).to be(true), "no error screen after the resume:\n#{app.output.inspect}"
+        expect(app.output).not_to include("HANGUP-NOW")
+        app.write("z")
+        expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "the key never dismissed it:\n#{app.output.inspect}"
+      end
     end
   end
 
