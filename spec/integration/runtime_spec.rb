@@ -419,7 +419,10 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
         "UTF-8, in a C locale and a folder that is not ASCII" => [RuntimeError.new("caf\u00e9"), c_locale_line, "caf\u00e9"],
         "an Errno, in a C locale and a folder that is not ASCII" => [Errno::ENOENT.new("caf\u00e9.txt"), c_locale_line, "caf\u00e9.txt"],
         "UTF-16, in an ASCII folder" => [RuntimeError.new("caf\u00e9".encode("UTF-16LE")), "/srv/app.rb:1:in 'explode'", "caf\u00e9"],
-        "bytes, from a class whose name is not ASCII" => [named_error.call("Erreur r\u00e9seau", "caf\xC3\xA9 \xFF".b), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"]
+        "bytes, from a class whose name is not ASCII" => [named_error.call("Erreur r\u00e9seau", "caf\xC3\xA9 \xFF".b), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"],
+        "UTF-8, from a class whose name is ISO-8859-1" => [named_error.call("Erreur r\u00e9seau".encode("ISO-8859-1"), "caf\u00e9"), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"],
+        # These mix in the log: only the error screen raised, after Charming's log entry.
+        "ASCII, from a class whose name is ISO-8859-1" => [named_error.call("Erreur r\u00e9seau".encode("ISO-8859-1"), "kaboom"), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"]
       }.each do |name, (error, line, shown)|
         it "shows the error until a key, q quits, and the log gets the original bytes once (#{name})" do
           log = StringIO.new(+"".b)

@@ -611,9 +611,9 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
   key dismisses the error the panes and the mouse use that size (Charming dropped
   the resize and clicks hit the wrong component); so does a resume after a
   suspend, which left the screen empty until a key;
-- an error whose message or backtrace is not UTF-8 (a message read as bytes, an
-  Errno in a C locale) shows the error screen, stray bytes as U+FFFD, instead of
-  killing the app; the log still gets the original message, also when its encoding
+- an error whose class name, message or backtrace is not UTF-8 (a message read as
+  bytes, an Errno in a C locale) shows the error screen, stray bytes as U+FFFD,
+  instead of killing the app; the log still gets the original message, also when its encoding
   and the backtrace's don't mix (Charming's log line raised, and the app quit);
 - a SIGTSTP that arrives while a frame draws suspends the app as soon as the
   frame is drawn (RatatuiRuby lends its terminal out during a draw, so the shell

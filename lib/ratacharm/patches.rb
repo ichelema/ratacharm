@@ -345,14 +345,17 @@ module Ratacharm
 
     Charming::Components::Form::Multiselect.prepend(Utf8MultiselectValue)
 
-    # charming's ErrorScreen measures the error's message and backtrace with
-    # UTF-8 regexps: a message read as bytes (BINARY), or an Errno and a
-    # backtrace in a C locale (US-ASCII with UTF-8 bytes), raised inside the
-    # runtime's rescue, and the app quit instead of showing the error. The
-    # screen reads them as UTF-8, U+FFFD where they are not; the log still
-    # gets the original message.
+    # charming's ErrorScreen measures the error's class name, message and
+    # backtrace with UTF-8 regexps: a message read as bytes (BINARY), an Errno
+    # and a backtrace in a C locale (US-ASCII with UTF-8 bytes), or a class named
+    # in an ISO-8859-1 source raised inside the runtime's rescue, and the app
+    # quit instead of showing the error. The screen reads them as UTF-8, U+FFFD
+    # where they are not; the log still gets the original message.
     module Utf8ErrorScreen
       private
+
+      # The class name goes straight here.
+      def text(value, **options) = super(Ansi.utf8(value), **options)
 
       def wrapped_message = Charming::UI::TextWrapper.new(width: inner_width).wrap(Ansi.utf8(error.message.to_s))
 
