@@ -411,13 +411,15 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
 
       utf8_line = "/home/jos\u00e9/app.rb:1:in 'explode'"
       c_locale_line = utf8_line.dup.force_encoding(Encoding::US_ASCII)
+      named_error = ->(name, message) { Class.new(StandardError).set_temporary_name(name).new(message) }
       let(:bytes_error) { RuntimeError.new("caf\xC3\xA9".b).tap { it.set_backtrace([utf8_line]) } }
 
       {
         "bytes, in a folder that is not ASCII" => [RuntimeError.new("caf\xC3\xA9 \xFF".b), utf8_line, "caf\u00e9 \u{FFFD}"],
         "UTF-8, in a C locale and a folder that is not ASCII" => [RuntimeError.new("caf\u00e9"), c_locale_line, "caf\u00e9"],
         "an Errno, in a C locale and a folder that is not ASCII" => [Errno::ENOENT.new("caf\u00e9.txt"), c_locale_line, "caf\u00e9.txt"],
-        "UTF-16, in an ASCII folder" => [RuntimeError.new("caf\u00e9".encode("UTF-16LE")), "/srv/app.rb:1:in 'explode'", "caf\u00e9"]
+        "UTF-16, in an ASCII folder" => [RuntimeError.new("caf\u00e9".encode("UTF-16LE")), "/srv/app.rb:1:in 'explode'", "caf\u00e9"],
+        "bytes, from a class whose name is not ASCII" => [named_error.call("Erreur r\u00e9seau", "caf\xC3\xA9 \xFF".b), "/srv/app.rb:1:in 'explode'", "Erreur r\u00e9seau"]
       }.each do |name, (error, line, shown)|
         it "shows the error until a key, q quits, and the log gets the original bytes once (#{name})" do
           log = StringIO.new(+"".b)
@@ -427,7 +429,7 @@ RSpec.describe "Ratacharm on the Charming runtime (end to end)" do
           frames = run_open(app, keystroke("m"), keystroke("z"), keystroke("m"), keystroke("q"))
 
           expect(frames.map { |frame| frame.include?(shown) }).to eq([false, true, false, true])
-          expect(log.string.scan("#{error.class}: #{error.message.b}\n#{line.b}\n#{line.b}\n").size).to eq(2)
+          expect(log.string.scan("#{error.class.to_s.b}: #{error.message.b}\n#{line.b}\n#{line.b}\n").size).to eq(2)
           expect(log.string.scan("ERROR -- ").size).to eq(2)
         end
       end
