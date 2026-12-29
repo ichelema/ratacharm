@@ -17,6 +17,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 - `page_down` and `page_up` in a Table with rows of mixed heights no longer go past a row without showing it, and right after a `rows=` that shrinks the table they move by a page instead of one row (ICH-200).
 - A Table that scrolls down to a row shows at once all the rows that fit below it, not with the next draw (ICH-200).
+- A Table scrolled down to a `Row` that fits the pane without its `bottom_margin` shows that row, not the one after it (ICH-200).
 - A click on the header of a Table sorts the column drawn under it with any `widths:`, and nothing on a blank cell past the columns: with the default widths in a pane of 6, 7 or 9 cells it sorted the column beside. Where `widths:` mix Percentage and Ratio, the edge of a column may move by one cell (ICH-200).
 - A Table with a `widths:` entry ratatui cannot read (negative, nil, a Float) raises an `ArgumentError` that shows the widths, instead of a `RangeError` or "wrong number of arguments" (ICH-200).
 - The `filter:` of a List or MultiSelectList and the sort of a Table compare a styled label (`Line`, `Span`, `ListItem`, `Cell`, `Paragraph`) by the text it shows: the filter "Span" no longer finds every styled row, styled numbers sort as numbers, and a cell that is only a `Style` sorts as the empty text it shows. `sort_by!` and `toggle_sort` also find a styled header label by its text (ICH-206).

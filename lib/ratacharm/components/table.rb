@@ -100,8 +100,11 @@ module Ratacharm
         @area = area
         @columns = split_columns
         rewind
+        drawn = rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row).map { |cell| Ansi.utf8(cell) } }
+        index = [selected_index, drawn.length - 1].min if selected_index && drawn.any?
+        drawn[index] = trim(drawn[index]) if index
         widget = {
-          rows: rows.map { |row| row.is_a?(RatatuiRuby::Widgets::Row) ? row : cells(row).map { |cell| Ansi.utf8(cell) } },
+          rows: drawn,
           widths: @columns.map(&:width), highlight_symbol: HIGHLIGHT_SYMBOL, **selection_kwargs(:row_highlight_style)
         }
         widget[:header] = drawn_header if @header
@@ -131,6 +134,16 @@ module Ratacharm
 
       # The same without the margins.
       def row_height(row) = (row.height if row.is_a?(RatatuiRuby::Widgets::Row)) || 1
+
+      # The selected row without the lines of its bottom margin that never fit
+      # the pane: ratatui counts them when it scrolls down to it, and goes past a
+      # row that fits without them.
+      def trim(row)
+        return row unless row.is_a?(RatatuiRuby::Widgets::Row)
+
+        spare = body_height - row_height(row) - row.top_margin.to_i
+        (0...row.bottom_margin.to_i).cover?(spare) ? row.with(bottom_margin: spare) : row
+      end
 
       def lines(range) = rows[range].sum { |row| line_count(row) }
 
@@ -288,8 +301,10 @@ module Ratacharm
       # The first row of the window that ends with row *index*; the row after it
       # when not even row *index* fits.
       def top_for(index)
-        room = body_height
-        first = index + 1
+        room = body_height - line_count(trim(rows[index]))
+        return index + 1 if room.negative?
+
+        first = index
         first -= 1 while first.positive? && (room -= line_count(rows[first - 1])) >= 0
         first
       end

@@ -179,7 +179,7 @@ RSpec.describe Ratacharm::Components::Table do
     it "shows every row that fits the pane, down to the last one and back" do
       tables = [[1, 1, 1, 5, 5, 1, 1, 1, 3, 1, 6, 2, 1, 1], [4, 1, 2, 1, 1, 1, 6, 1, 3, 3, 1, 1], [2] * 9, [1, 3, 1, 3, 1, 3, 1, 3, 1, 3]]
       pages = %i[page_down page_up]
-      tables.product((3..9).to_a, [nil, 1]).each do |heights, height, margin|
+      tables.product((3..9).to_a, [nil, 1, 3]).each do |heights, height, margin|
         mixed = described_class.new(rows: stack(*heights, bottom_margin: margin))
         pages.each do |name|
           seen = whole(mixed, height: height)
@@ -188,9 +188,23 @@ RSpec.describe Ratacharm::Components::Table do
             seen |= whole(mixed, height: height)
           end
 
-          fitting = heights.each_index.select { |i| heights[i] + margin.to_i <= height }
+          fitting = heights.each_index.select { |i| heights[i] <= height } # a margin may stay below the pane
           expect(fitting - seen).to eq([]), "#{name} over #{heights} (margin #{margin.inspect}) in #{height} lines"
         end
+      end
+    end
+
+    # ratatui counts the margin too when it scrolls down: it went past the row, on to the next one.
+    it "shows the selected row when only its bottom margin does not fit" do
+      rows = { # height, bottom and top margin of r1
+        [3, 1, 0] => %w[r1 r1 r1], [2, 5, 0] => ["r1", "r1", nil], [2, 1, 1] => [nil, "r1", "r1"]
+      }
+      rows.to_a.product([%i[down], %i[page_down], %i[end up], %i[end page_up]]).each do |((height, bottom, top), shown), keys|
+        spaced = described_class.new(rows: stack(2, height, 1).tap { |stack| stack[1] = stack[1].with(bottom_margin: bottom, top_margin: top) })
+        names(spaced, height: 3)
+
+        expect(press(spaced, *keys, height: 3).last).to eq(1)
+        expect(names(spaced, height: 3)).to eq(shown), "#{keys} on a row of #{height} lines, margins #{top} and #{bottom}"
       end
     end
 
@@ -199,6 +213,27 @@ RSpec.describe Ratacharm::Components::Table do
       press(tall, :end, :up, :up, :up, :up, height: 5) # r3-r5
 
       expect(press(tall, :page_up, height: 5)).to eq([1]) # on r0 the pane shows r1 alone, never r2
+
+      near = described_class.new(rows: stack(7, 1, 1, 1, 1, 1))
+      expect(press(near, :end, :up, :up, :up, :page_up, height: 3).last(2)).to eq([2, 0]) # r2-r4, then r1
+    end
+
+    it "moves by the rows drawn whole, with their bottom margin or without" do
+      spaced = described_class.new(rows: stack(1, 1, 1, 1, 1, 3, 1, bottom_margin: 1))
+      names(spaced, height: 5)
+      expect(press(spaced, :page_down, :down, :page_up, height: 5)).to eq([3, 4, 1]) # r2-r4, then r1-r3
+
+      full = described_class.new(rows: stack(1, 1, 1, 3, 1).tap { |rows| rows[3] = rows[3].with(bottom_margin: 1) })
+      names(full, height: 3)
+      expect(press(full, :page_down, height: 3)).to eq([3])
+      expect(names(full, height: 3)).to eq(%w[r3 r3 r3])
+    end
+
+    it "draws the last row, its bottom margin cut, when the selection is past it" do
+      short = described_class.new(rows: stack(1, 3, bottom_margin: 1))
+      short.state.select(9)
+
+      expect(names(short, height: 3)).to eq(%w[r1 r1 r1])
     end
 
     # ratatui adds a single row under one it scrolled down to: the others came with the next draw.
