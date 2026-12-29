@@ -403,8 +403,9 @@ screen and its layout, whether the screen answers with `draw` or with Charming's
 default action renders nothing (a timer or another action draws the screen), the
 last frame stays under the palette, and on the screen once it closes. Charming's
 implicit `render("")` counts as one: after a resize of a screen only a timer
-draws, or a key whose action renders nothing, the screen is blank until
-something draws it, with the palette or without.
+draws, or, in a controller without `auto_render`, a key whose action renders
+nothing, the screen is blank until something draws it, with the palette or
+without.
 `open_palette`, `open_theme_palette` and `close_palette` answer for the action
 that calls them (they render the screen's default action): do not render after
 them. Add a `Components::Sidebar` slot for route navigation.
