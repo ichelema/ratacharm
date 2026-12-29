@@ -516,18 +516,37 @@ not bundle or does not start.
 `generate screen`, `generate view`, `generate controller` and `generate model`
 refuse a name whose view module or model class would hide a constant the
 generated code uses (`ratacharm`, `ratatui_ruby`, `charming`, `file`,
-`active_record`) or clash
-with the app's `VERSION` (`version`). A view module and a model class cannot
-share a name: `generate screen`, `generate view` and `generate controller`
-refuse a name whose constant a file of the app already defines
-(`app/models/task.rb`, `lib/demo/application.rb`, also `task.rb` for `task_`),
-even an explicit namespace module, and `generate model` refuses the name of a
-screen's views (`app/views/task/`), of a controller that draws them
-(`app/controllers/task_controller.rb`) and of another file of the app. `generate screen` also refuses names its view cannot read as an
-assign: `Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own
-methods of every object (`display`, `hash`), the `frame` and `area` parameters
-of `draw`, and Ruby keywords (`case`, `self`). The generated controller spec
-checks the screen's own view, without the layout's sidebar.
+`active_record`) or clash with the app's `VERSION` (`version`).
+
+Two files of the app cannot share a constant either:
+
+- `generate screen`, `generate view` and `generate controller` refuse a name
+  whose constant a file of the app already defines (`app/models/task.rb`,
+  `lib/demo/application.rb`, also `task.rb` for `task_`), unless every such file
+  only declares the namespace, as `module Demo; module Task` or
+  `module Demo::Task`.
+- `generate screen` also refuses a name whose state or controller class another
+  file or directory of the app takes (`app/models/task_state.rb` or
+  `app/views/task_state/` for `task`), and `generate controller` one whose
+  controller class is taken.
+- `generate model` refuses the name of a screen's views (`app/views/task/`), of a
+  controller that draws them (`app/controllers/task_controller.rb`) and of
+  another file of the app. With `--force` it rewrites its own model, but not a
+  file that declares a module.
+
+`generate screen` also refuses names its view cannot read as an assign:
+`Ratacharm::View` methods (`draw`, `theme`, `theme_style`), Ruby's own methods of
+every object (`display`, `hash`), the `frame` and `area` parameters of `draw`,
+and Ruby keywords (`case`, `self`). The generated controller spec checks the
+screen's own view, without the layout's sidebar.
+
+`generate controller` refuses an action named like a method the controller
+inherits: Charming's and Ratacharm's (`initialize`, `dispatch`, `draw`), Ruby's
+own (`send`, `open`, `select`) and those of the app's `ApplicationController`.
+
+`generate screen` and `generate model` check every file before they write the
+first one: when they exit with 1 for a file that exists or that they cannot
+update, the app stays as it was.
 
 ## Testing
 

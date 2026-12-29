@@ -9,7 +9,43 @@ module Ratacharm
       include ModuleNameCheck
       include ActionNameCheck
 
+      # The action is a method of the controller: `def initialize` or `def
+      # dispatch` would replace the one Charming calls.
+      def initialize(name, args, **options)
+        super
+        args.each do |action|
+          next unless (owner = method_owner(action))
+
+          raise Charming::Generators::Error,
+            "Invalid action: #{action} is #{owner}##{action}, a method of every controller; choose another name"
+        end
+      end
+
       private
+
+      def derived_constants = {name.controller_class_name => app_path("app", "controllers")}
+
+      # What a generated controller inherits, in lookup order: the methods of the
+      # app's ApplicationController, of its mixins and of Charming's controller,
+      # private ones included (Kernel's open and select too).
+      def method_owner(action)
+        return "ApplicationController" if application_controller_methods.include?(action.to_sym)
+
+        [Ratacharm::Shell, Ratacharm::ControllerHelpers, Charming::Controller]
+          .find { |mod| mod.method_defined?(action) || mod.private_method_defined?(action) }&.instance_method(action)&.owner
+      end
+
+      # The methods ApplicationController defines (go_to, from `generate layout`),
+      # read without running the app.
+      def application_controller_methods
+        app = Prism.parse_file(File.join(destination, "app", "controllers", "application_controller.rb")).value
+        body = app.breadth_first_search { |node| node.is_a?(Prism::ClassNode) && node.name == :ApplicationController }&.body
+        # In `private def x` the def is an argument of a call.
+        nodes = body.is_a?(Prism::StatementsNode) ? body.body.flat_map { |node| [node, *(node.arguments&.arguments if node.is_a?(Prism::CallNode))] } : []
+        nodes.grep(Prism::DefNode).reject(&:receiver).map(&:name)
+      rescue SystemCallError
+        []
+      end
 
       def action_method(action)
         "    def #{action}\n" \

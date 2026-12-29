@@ -15,6 +15,10 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- `ratacharm generate screen`, `generate view` and `generate controller` accept a name whose module an app file declares, such as `app/views/home.rb` with only `module Demo; module Home`: an explicit namespace is no longer taken for a class (ICH-574).
+- `ratacharm generate screen game` exits with 1 when another file or directory of the app takes `GameState` or `GameController` (`app/models/game_state.rb`, `app/views/game_state/`), and `generate controller` when one takes its controller class, instead of writing a class the app does not load (ICH-575).
+- `ratacharm generate controller` refuses an action named like a method the controller inherits, such as `initialize`, `dispatch`, `send`, `open` or a method of the app's `ApplicationController`: it replaced that method (ICH-563).
+- `ratacharm generate screen` and `generate model` no longer leave files behind when they exit with 1 for a file that exists or that they cannot write or update: they check every file before they write the first one (ICH-824).
 - An error whose message and backtrace are in encodings that do not mix shows Charming's error screen instead of closing the app, and the log gets both with their original bytes: a message read as bytes in an app under a folder that is not ASCII, a UTF-8 message or an Errno there in a C locale, a UTF-16 message anywhere. So does an error whose class name is not ASCII in a source that is not UTF-8 (ICH-641).
 - An app suspended while Charming's error screen shows draws it again when it resumes, instead of an empty screen until a key. The error screen also centers itself again after a resize; in `run_app` such a resize now records a frame (ICH-807).
 - `Charming::Audio::Player#stop` no longer sends a signal to a sound that `playing?` found finished: its process id could already belong to another process (ICH-828).

@@ -11,6 +11,7 @@ module Ratacharm
     class ScreenGenerator < Charming::Generators::ScreenGenerator
       include TemplateOverrides
       include ModuleNameCheck
+      include DeferredWrites
 
       # The view reads the state through an assign named after the screen
       # (`home.title` inside draw(frame, area)), so the name cannot be one of
@@ -38,6 +39,10 @@ module Ratacharm
       end
 
       private
+
+      def derived_constants
+        {"#{name.class_name}State" => state_path, name.controller_class_name => controller_path}
+      end
 
       # The controller draws a Ratacharm view instead of rendering a string view.
       # The view lives under the resource module (Home::ShowView), so qualify it.
