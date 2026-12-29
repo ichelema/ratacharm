@@ -51,6 +51,32 @@ module PatchesSpec
     routes { root "pad#show" }
   end
 
+  # The app's component on the whole screen; :moved is there for on_change.
+  module Change
+    class ShowView < Ratacharm::View
+      def panes(area) = {widget: area}
+
+      def draw(frame, area) = widget.draw(frame, area)
+    end
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      slot(:widget) { application.widget }
+      attr_reader :value
+
+      def show = draw(ShowView.new(widget: widget))
+
+      def moved(value) = (@value = value) && show
+    end
+
+    class Application < Charming::Application
+      attr_accessor :widget
+
+      routes { root "home#show" }
+    end
+  end
+
   # Records out-of-band escapes and painted frames in one list, without writing
   # to stdout.
   class LogBackend < Ratacharm::Backend
@@ -167,7 +193,7 @@ module PatchesSpec
         paint("progress #{event.current}")
       end
 
-      def broken_progress = draw(->(_frame) { raise session[:error] || "kaboom-draw" })
+      def broken_progress = draw(->(_frame) { raise "kaboom-draw" })
 
       def finish
         Charming::Escape.register(Charming::Escape.title("done"))
@@ -390,14 +416,124 @@ RSpec.describe Ratacharm::Patches do
       expect(app.session[:seen]).to be_nil
     end
 
-    # Charming's log line joins the message and the backtrace, and raises on this
-    # pair: drawn outside the runtime's rescue, the frame closed the app.
+    # Drawn outside the runtime's rescue, the frame closed the app.
     it "stays open on the error screen when logging the progress frame's error raises" do
-      app.session[:error] = RuntimeError.new("\xC3\xA9".b).tap { |error| error.set_backtrace(["/srv/caffè/app.rb:1:in 'draw'"]) }
+      allow(app.logger).to receive(:error).and_invoke(->(_line) { raise "no space left" }, ->(_line) {})
       frames = run_app(app, keystroke("b"), keystroke("q"))
 
-      expect(frames.last).to include("Encoding::CompatibilityError").and include("press any key")
+      expect(frames.last).to include("no space left").and include("press any key")
       expect(app.session[:seen]).to be_nil
+    end
+  end
+
+  describe "UnhandledChange" do
+    # A Charming that routes :changed like :selected, as it announces for on_change.
+    def routing_changes(widget)
+      app = PatchesSpec::Change::Application.new.tap { it.widget = widget }
+      build_controller(PatchesSpec::Change::HomeController, app: app).tap do |controller|
+        screen_text(controller.dispatch(:show)) # the mouse maps through the drawn area
+        dispatch = controller.send(:component_dispatch)
+        allow(dispatch).to receive(:component_event_dsl).and_return("on_change")
+        allow(dispatch).to receive(:component_result_action) do |slot, result|
+          dispatch.send(:component_action, slot, result.kind, result.value) unless result.handled?
+        end
+      end
+    end
+
+    let(:drag) { Charming::Events::MouseEvent.new(button: 0, x: 4, y: 2, motion: true) }
+
+    {
+      "Calendar" => [-> { Ratacharm::Components::Calendar.new(date: Date.new(2026, 1, 15)) }, "right", :date],
+      "Scrollbar" => [-> { Ratacharm::Components::Scrollbar.new(content_length: 50) }, "down", :position],
+      "Paginator" => [-> { Ratacharm::Components::Paginator.new(total: 30, per_page: 10) }, "right", :page],
+      "BarChart" => [-> { Ratacharm::Components::BarChart.new(data: {"a" => 1, "b" => 2}) }, "right", :highlighted],
+      "Chart" => [-> { Ratacharm::Components::Chart.new(series: [1, 2, 3]) }, "right", :cursor_point]
+    }.each do |name, (build, key, state)|
+      it "repaints on the arrows of a #{name} without a handler" do
+        controller = routing_changes(widget = build.call)
+        before = widget.send(state)
+
+        expect(controller.dispatch_key(key_event(key))&.body).to be_a(PatchesSpec::Change::ShowView)
+        expect(widget.send(state)).not_to eq(before)
+      end
+    end
+
+    it "repaints on a drag over a Canvas without a handler" do
+      controller = routing_changes(Ratacharm::Components::Canvas.new)
+
+      expect(controller.dispatch_mouse(drag)&.body).to be_a(PatchesSpec::Change::ShowView)
+    end
+
+    it "gives the value to a declared handler" do
+      allow(PatchesSpec::Change::HomeController).to receive(:component_event_bindings).and_return({[:widget, :changed] => :moved})
+      controller = routing_changes(Ratacharm::Components::Paginator.new(total: 30, per_page: 10))
+      controller.dispatch_key(key_event("right"))
+
+      expect(controller.value).to eq(1)
+    end
+
+    it "still raises on a selection without a handler" do
+      controller = routing_changes(Ratacharm::Components::Canvas.new)
+
+      expect { controller.dispatch_mouse(drag.with(motion: false)) }.to raise_error(Charming::UnhandledComponentEvent, /:selected/)
+    end
+  end
+
+  describe "FinishedSound" do
+    let(:running) { [] } # pids still playing
+    let(:pids) { [41, 42].each }
+    let(:system) do
+      instance_double(Charming::Audio::System, which?: true, terminate: nil, wait: nil).tap do |system|
+        allow(system).to receive(:spawn) { pids.next.tap { |pid| running << pid } }
+        allow(system).to receive(:alive?) { |pid| running.include?(pid) }
+      end
+    end
+    let(:player) { Charming::Audio::Player.new(system: system) }
+
+    # Its pid may be another process by now.
+    it "sends no signal to a sound that playing? found finished" do
+      player.play("a.wav")
+      running.clear
+
+      expect(player).not_to be_playing
+      expect(player.stop).to be_nil
+      expect(player.wait).to be_nil
+      expect(system).not_to have_received(:terminate)
+      expect(system).not_to have_received(:wait)
+    end
+
+    it "stops and reaps a sound that still plays" do
+      player.play("a.wav")
+
+      expect(player).to be_playing
+      player.stop
+      expect(system).to have_received(:terminate).with(41).once
+      expect(system).to have_received(:wait).with(41).once
+    end
+
+    it "plays, and stops, another sound after the first one finished" do
+      player.play("a.wav")
+      running.clear
+
+      expect(player).not_to be_playing
+      expect(player.play("b.wav")).to eq(42)
+      expect(player).to be_playing
+      player.stop
+      expect(system).to have_received(:terminate).with(42).once
+    end
+
+    it "keeps a sound another thread starts while playing? looks at the finished one" do
+      player.play("a.wav")
+      running.clear
+      allow(system).to receive(:alive?).with(41) do
+        player.play("b.wav") if running.empty? && running.push(:starting)
+        false
+      end
+
+      expect(player).not_to be_playing
+      expect(player).to be_playing
+      player.stop
+      expect(system).to have_received(:terminate).with(42).once
     end
   end
 

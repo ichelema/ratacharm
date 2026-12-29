@@ -15,6 +15,9 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- An error whose message and backtrace are in encodings that do not mix shows Charming's error screen instead of closing the app, and the log gets both with their original bytes: a message read as bytes in an app under a folder that is not ASCII, a UTF-8 message or an Errno there in a C locale, a UTF-16 message anywhere (ICH-641).
+- An app suspended while Charming's error screen shows draws it again when it resumes, instead of an empty screen until a key. The error screen also centers itself again after a resize; in `run_app` such a resize now records a frame (ICH-807).
+- `Charming::Audio::Player#stop` no longer sends a signal to a sound that `playing?` found finished: its process id could already belong to another process (ICH-828).
 - `page_down` and `page_up` in a Table with rows of mixed heights no longer go past a row without showing it, and right after a `rows=` that shrinks the table they move by a page instead of one row (ICH-200).
 - A Table that scrolls down to a row shows at once all the rows that fit below it, not with the next draw (ICH-200).
 - A Table scrolled down to a `Row` that fits the pane without its `bottom_margin` shows that row, not the one after it (ICH-200).
