@@ -98,7 +98,22 @@ RSpec.describe Ratacharm::SlotNames do
       declare(helpers, :close_palette)
 
       expect { Class.new(Class.new(plain)) { include Ratacharm::ControllerHelpers } }.to raise_error(ArgumentError, /slot\(:draw\)/)
-      expect { Class.new(helpers) { include Ratacharm::Shell } }.to raise_error(ArgumentError, /slot\(:close_palette\) clashes with Ratacharm::Shell#close_palette/)
+      expect { Class.new(helpers) { include Ratacharm::Shell } }
+        .to raise_error(ArgumentError, /slot\(:close_palette\) from #{Regexp.escape(helpers.to_s)} clashes with Ratacharm::Shell#close_palette/)
+    end
+
+    # A class with slots of its own holds copies of the superclass's.
+    it "names the superclass of an inherited slot, also in a class with slots of its own" do
+      stub_const("BaseController", plain)
+      declare(plain, :draw)
+
+      [[], [:list]].each do |own|
+        stub_const("HomeController", Class.new(Class.new(plain)))
+        own.each { |name| declare(HomeController, name) }
+
+        expect { HomeController.include(Ratacharm::ControllerHelpers) }
+          .to raise_error(ArgumentError, "HomeController: slot(:draw) from BaseController clashes with Ratacharm::ControllerHelpers#draw; give the slot another name")
+      end
     end
 
     it "takes the mixins after slots of other names" do

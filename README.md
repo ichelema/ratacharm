@@ -368,17 +368,17 @@ A slot's reader is a private controller method, so a slot named like a method of
 `ControllerHelpers` or, in a controller that includes it, of Shell would hide that
 method. Such a `slot` raises an `ArgumentError` that names the class, the slot and
 the method, and so does including the module after the slot or in a subclass of the
-controller that declares it. With `ControllerHelpers` the names are `draw`,
-`component_for`, and Charming's hooks `layout_body`, `commit_render_artifacts`,
-`resolved_focus_ring` and `mouse_response`; with Shell also `palette_open?`,
-`open_palette`, `open_theme_palette`, `close_palette`, `run_palette_command`, and
-the hooks `render_with_layout`, `render_default_action` and `screen_exited`. Names
-that start with `ratacharm_` are reserved too, `:ratacharm_palette` included. A
-screen can declare its own `slot(:palette)`. The check does not see the slots of a
-controller that gets the modules through a module of the app: include them in the
-controller itself. The open palette is the focus scope `[:ratacharm_palette]`
-(`focus.current` is `:ratacharm_palette`), and `component_for(:ratacharm_palette)`
-returns it.
+controller that declares it, which the error names too. With `ControllerHelpers` the
+names are `draw`, `component_for`, and Charming's hooks `layout_body`,
+`commit_render_artifacts`, `resolved_focus_ring` and `mouse_response`; with Shell
+also `palette_open?`, `open_palette`, `open_theme_palette`, `close_palette`,
+`run_palette_command`, and the hooks `render_with_layout`, `render_default_action`
+and `screen_exited`. Names that start with `ratacharm_` are reserved too,
+`:ratacharm_palette` included. A screen can declare its own `slot(:palette)`. The
+check does not see the slots of a controller that gets the modules through a module
+of the app: include them in the controller itself. The open palette is the focus
+scope `[:ratacharm_palette]` (`focus.current` is `:ratacharm_palette`), and
+`component_for(:ratacharm_palette)` returns it.
 
 ```ruby
 include Ratacharm::Shell

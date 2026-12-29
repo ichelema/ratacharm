@@ -11,8 +11,9 @@ module Ratacharm
     def self.extended(base)
       # The slots declared so far, the superclasses' too. Not slot_definitions:
       # its first call copies the superclass's, which could still get a slot.
-      base.ancestors.grep(Class).each do |owner|
-        owner.instance_variable_get(:@slot_definitions)&.each { |name, factory| base.send(:ratacharm_check_slot, name, factory) }
+      # From the top, as a subclass may hold such a copy: the first is the slot's class.
+      base.ancestors.grep(Class).reverse_each do |owner|
+        owner.instance_variable_get(:@slot_definitions)&.each { |name, factory| base.send(:ratacharm_check_slot, name, factory, owner) }
       end
     end
 
@@ -23,7 +24,7 @@ module Ratacharm
 
     private
 
-    def ratacharm_check_slot(name, factory)
+    def ratacharm_check_slot(name, factory, owner = self)
       return if factory.equal?(Shell::PALETTE)
 
       mixin = [ControllerHelpers, Shell, Shell::DrawsPalette].find do |mixin|
@@ -33,7 +34,8 @@ module Ratacharm
         if mixin then "clashes with #{mixin}##{name}"
         elsif name.start_with?("ratacharm_") then "takes a name reserved for Ratacharm (ratacharm_*)"
         end
-      raise ArgumentError, "#{self}: slot(:#{name}) #{problem}; give the slot another name" if problem
+      inherited = " from #{owner}" unless owner.equal?(self)
+      raise ArgumentError, "#{self}: slot(:#{name})#{inherited} #{problem}; give the slot another name" if problem
     end
   end
 end
