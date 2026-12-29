@@ -14,12 +14,32 @@ RSpec.describe "ratacharm generators" do
 
   let(:out) { StringIO.new }
 
-  def generate_app(**options)
-    Ratacharm::Generators::AppGenerator.new("demo", out: out, destination: @tmp, **options).generate
-    File.join(@tmp, "demo")
+  def generate_app(destination: @tmp, **options)
+    Ratacharm::Generators::AppGenerator.new("demo", out: out, destination: destination, **options).generate
+    File.join(destination, "demo")
   end
 
   def read(app, path) = File.read(File.join(app, path), encoding: "UTF-8")
+
+  # Every file and directory of the app, with its bytes.
+  def app_tree(app)
+    Dir.glob("#{app}/**/*", File::FNM_DOTMATCH).to_h { |path| [path, File.file?(path) && File.binread(path)] }
+  end
+
+  def expect_untouched(app, message, &generation)
+    before = app_tree(app)
+    expect(&generation).to raise_error(Charming::Generators::Error, message)
+    expect(app_tree(app)).to eq(before)
+  end
+
+  def with_mode(mode, *paths)
+    skip "root reads and writes every file" if Process.uid.zero? || Gem.win_platform?
+    modes = paths.to_h { |path| [path, File.stat(path).mode] }
+    File.chmod(mode, *paths)
+    yield
+  ensure
+    modes&.each { |path, old| File.chmod(old, path) }
+  end
 
   it "generates an app wired to Ratacharm, without the string layout" do
     app = generate_app
@@ -289,17 +309,167 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
-  # Telling an explicit namespace (a file that declares the module) from a
-  # class needs a Ruby parser: a text match let classes through (a `module
-  # Todo` line of an app named todo, a heredoc). Any file of the constant is a
-  # clash.
-  it "refuses screen, view and controller names an app file declares, even as a module" do
-    app = generate_app
-    File.write(File.join(app, "app/views/home.rb"), "module Demo\n  module Home\n  end\nend\n")
+  # A file that declares the constant as a module is an explicit namespace the
+  # generated view, screen or controller reopens. Prism parses it, never runs
+  # it. The app loads the namespace file beside the generated view directory.
+  it "accepts an app file that opens the constant as a module, and the app loads" do
+    generated = {
+      Ratacharm::Generators::ViewGenerator => [["edit"], "Demo::Home::EditView"],
+      Ratacharm::Generators::ScreenGenerator => [[], "Demo::Home::ShowView"],
+      Ratacharm::Generators::ControllerGenerator => [[], "Demo::HomeController"]
+    }
+    ["module Demo\n  module Home\n  end\nend\n", "module Demo::Home\nend\n"].product(generated.to_a) do |source, (generator, (args, constant))|
+      app = generate_app(destination: Dir.mktmpdir("namespace", @tmp))
+      File.write(File.join(app, "app/views/home.rb"), source)
+      generator.new("home", args, out: out, destination: app).generate
 
-    [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
-      expect { generator.new("home", [], out: out, destination: app) }.to raise_error(Charming::Generators::Error, %r{home would clash with app/views/home\.rb})
+      expect(load_package(app, constant)).to eq(constant)
     end
+  end
+
+  # Every file of the constant must be the module; a module beside a class is a
+  # clash, at the class file.
+  it "accepts the name when every app file of its constant declares the module" do
+    app = generate_app
+    source = "module Demo\n  module Home\n  end\nend\n"
+    File.write(File.join(app, "app/components/home.rb"), "module Demo\n  module Home\n    module ShowView\n    end\n  end\nend\n")
+    File.write(File.join(app, "app/state/home.rb"), source)
+
+    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app) }.not_to raise_error
+
+    File.write(File.join(app, "app/state/home.rb"), "class Home < Something\nend\n")
+    [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+      expect { generator.new("home", [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/state/home.rb; choose another name")
+    end
+  end
+
+  # A class, an assignment, an empty file, a syntax error, a module reached
+  # through a singleton class or a conditional, another namespace, a directory
+  # named home.rb or an unreadable file: none opens the constant as the app's
+  # namespace.
+  it "refuses screen, view and controller names an app file declares in any other way than a module" do
+    app = generate_app
+    sources = {
+      "class" => "module Demo\n  class Home\n  end\nend\n",
+      "class path" => "class Demo::Home\nend\n",
+      "class with a module in its text" => "module Demo\n  # module Home\n  class Home\n    TEXT = <<~TEXT\nmodule Demo\n  module Home\n  end\nend\n    TEXT\n  end\nend\n",
+      "Class.new" => "module Demo\n  Home = Class.new\nend\n",
+      "Module.new" => "module Demo\n  Home = Module.new\nend\n",
+      "empty file" => "",
+      "syntax error" => "module Demo\n  module Home\n",
+      "empty app module" => "module Demo\nend\n",
+      "singleton class" => "module Demo\n  class << self\n    module Home\n    end\n  end\nend\n",
+      "conditional" => "module Demo\n  if true\n    module Home\n    end\n  end\nend\n",
+      "another namespace" => "module Other\n  module Home\n  end\nend\n",
+      "no app namespace" => "module Home\nend\n",
+      "a namespace inside the app's" => "module Demo\n  module Other::Home\n  end\nend\n"
+    }
+    sources.each do |label, source|
+      File.write(File.join(app, "app/views/home.rb"), source)
+      [Ratacharm::Generators::ScreenGenerator, Ratacharm::Generators::ViewGenerator, Ratacharm::Generators::ControllerGenerator].each do |generator|
+        expect { generator.new("home", [], out: out, destination: app) }
+          .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/views/home.rb; choose another name"), label
+      end
+    end
+  end
+
+  it "refuses an app file that is a directory named home.rb" do
+    app = generate_app
+    FileUtils.mkdir_p(File.join(app, "app/views/home.rb"))
+
+    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/views/home.rb; choose another name")
+  end
+
+  it "refuses an unreadable app file of the name" do
+    app = generate_app
+    path = File.join(app, "app/views/home.rb")
+    File.write(path, "module Demo\n  module Home\n  end\nend\n")
+    with_mode(0o000, path) do
+      expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/views/home.rb; choose another name")
+    end
+  end
+
+  # `generate screen NAME` also defines NAMEState and NAMEController, and
+  # `generate controller NAME` NAMEController: an app file of those constants
+  # is a clash, a module file too. The generator's own file is not.
+  it "refuses screen and controller names whose derived classes an app file uses" do
+    app = generate_app
+    FileUtils.mkdir_p(File.join(app, "app/models"))
+    File.write(File.join(app, "app/models/game_state.rb"), "class GameState < ApplicationRecord\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("game", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: game would clash with app/models/game_state.rb; choose another name")
+
+    File.write(File.join(app, "app/views/puzzle_controller.rb"), "module Demo\n  module PuzzleController\n  end\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("puzzle", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: puzzle would clash with app/views/puzzle_controller.rb; choose another name")
+    expect { Ratacharm::Generators::ControllerGenerator.new("puzzle", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: puzzle would clash with app/views/puzzle_controller.rb; choose another name")
+  end
+
+  # A directory of a derived constant that holds Ruby files opens that
+  # constant as a module: a clash. An empty directory is not (Zeitwerk ignores
+  # it).
+  it "refuses a name whose derived class directory holds Ruby files, and accepts an empty one" do
+    app = generate_app
+    FileUtils.mkdir_p(File.join(app, "app/views/board_state/deep"))
+    expect { Ratacharm::Generators::ScreenGenerator.new("board", [], out: out, destination: app) }.not_to raise_error
+
+    File.write(File.join(app, "app/views/board_state/deep/filter.rb"), "class Filter\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("board", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: board would clash with app/views/board_state/; choose another name")
+
+    File.delete(File.join(app, "app/views/board_state/deep/filter.rb"))
+    FileUtils.mkdir_p(File.join(app, "app/views/board_controller"))
+    File.write(File.join(app, "app/views/board_controller/filter.rb"), "class Filter\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("board", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: board would clash with app/views/board_controller/; choose another name")
+    expect { Ratacharm::Generators::ControllerGenerator.new("board", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: board would clash with app/views/board_controller/; choose another name")
+
+    FileUtils.mkdir_p(File.join(app, "app/state/panel_state"))
+    File.write(File.join(app, "app/state/panel_state/filter.rb"), "class Filter\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("panel", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: panel would clash with app/state/panel_state/; choose another name")
+
+    FileUtils.mkdir_p(File.join(app, "lib/demo/panel_controller"))
+    File.write(File.join(app, "lib/demo/panel_controller/filter.rb"), "class Filter\nend\n")
+    expect { Ratacharm::Generators::ControllerGenerator.new("panel", [], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: panel would clash with lib/demo/panel_controller/; choose another name")
+  end
+
+  # The screen's own state and controller files are not a clash: --force
+  # rewrites them, and a directory of the state constant beside the own class
+  # file is an explicit namespace with it.
+  it "regenerates a screen and a controller whose own files exist, and keeps the own class beside a directory of its constant" do
+    app = generate_app
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    FileUtils.mkdir_p(File.join(app, "app/state/home_state"))
+    File.write(File.join(app, "app/state/home_state/filter.rb"), "class HomeState\nend\n")
+
+    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true).generate }
+      .not_to raise_error
+    expect { Ratacharm::Generators::ControllerGenerator.new("home", [], out: out, destination: app, force: true).generate }
+      .not_to raise_error
+    expect { Ratacharm::Generators::ViewGenerator.new("home", ["edit"], out: out, destination: app).generate }
+      .not_to raise_error
+  end
+
+  it "refuses a screen or a controller whose own file declares the constant as a module" do
+    app = generate_app
+    state = File.join(app, "app/state/home_state.rb")
+    File.write(state, "module Demo\n  module HomeState\n  end\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/state/home_state.rb; choose another name")
+    File.delete(state)
+
+    File.write(File.join(app, "app/controllers/home_controller.rb"), "module Demo\n  module HomeController\n  end\nend\n")
+    expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/controllers/home_controller.rb; choose another name")
+    expect { Ratacharm::Generators::ControllerGenerator.new("home", [], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/controllers/home_controller.rb; choose another name")
   end
 
   # The inverse: the model opens as a class the module of a screen's views (a
@@ -337,6 +507,23 @@ RSpec.describe "ratacharm generators" do
       .not_to raise_error
   end
 
+  # The model generator refuses any file declaring the constant as a module,
+  # its own model file with --force included: --force would rewrite a namespace
+  # as a class. Its own class file, an assignment included, is regenerated.
+  it "refuses a model whose own file declares the constant as a module, and regenerates its own class with --force" do
+    app = generate_app(database: "sqlite3")
+    model = File.join(app, "app/models/home.rb")
+    File.write(model, "module Demo\n  module Home\n  end\nend\n")
+
+    expect { Ratacharm::Generators::ModelGenerator.new("home", [], out: out, destination: app, force: true) }
+      .to raise_error(Charming::Generators::Error, "Invalid name: home would clash with app/models/home.rb; choose another name")
+
+    File.write(model, "Home = Class.new(ApplicationRecord)\n")
+    expect { Ratacharm::Generators::ModelGenerator.new("home", ["title:string"], out: out, destination: app, force: true).generate }
+      .not_to raise_error
+    expect(read(app, "app/models/home.rb")).to include("class Home < ApplicationRecord")
+  end
+
   # An ACTION becomes a file name (app/views/NAME/ACTION_view.rb), a method and a
   # class name: ../ wrote outside the app, edit-item, 1st and a mistyped option
   # wrote Ruby that does not parse.
@@ -354,6 +541,174 @@ RSpec.describe "ratacharm generators" do
     expect { Ratacharm::Generators::ViewGenerator.new("home", ["user_settings"], out: out, destination: app) }.not_to raise_error
   end
 
+  # A controller action is a `def ACTION` in a class that inherits Charming's
+  # controller with Ratacharm's mixins: it would replace a method every
+  # controller has, Kernel's private methods included.
+  it "refuses controller actions that are methods of every controller" do
+    app = generate_app
+    {
+      "initialize" => "Charming::Controller",
+      "render" => "Charming::Controller",
+      "navigate" => "Charming::Controller",
+      "send" => "Kernel",
+      "open" => "Kernel",
+      "select" => "Kernel",
+      "print" => "Kernel",
+      "draw" => "Ratacharm::ControllerHelpers",
+      "component_for" => "Ratacharm::ControllerHelpers",
+      "ratacharm_compose" => "Ratacharm::Shell::DrawsPalette",
+      "open_palette" => "Ratacharm::Shell",
+      "screen_exited" => "Ratacharm::Shell"
+    }.each do |action, owner|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error,
+          "Invalid action: #{action} is #{owner}##{action}, a method of every controller; choose another name")
+    end
+
+    %w[show edit user_settings].each do |action|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }.not_to raise_error
+    end
+  end
+
+  # The methods other libraries add when the app runs (ActiveSupport's presence)
+  # and Shell's own slot, ratacharm_palette, are not in the modules of the mixins.
+  it "refuses every method the controller of a running app has" do
+    app = generate_app
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    script = <<~SCRIPT
+      require "demo"
+      require "ratacharm/test_helper"
+      Ratacharm::TestHelper.run_app(Demo::Application.new)
+      puts Demo::ApplicationController.instance_methods + Demo::ApplicationController.private_instance_methods
+    SCRIPT
+    lib = File.join(Ratacharm::Generators::AppGenerator::ROOT, "lib")
+    output, error, status = Open3.capture3(RbConfig.ruby, "-I", lib, "-I", "lib", "-e", script, chdir: app)
+    expect(status).to be_success, error
+
+    actions = output.split("\n").grep(Charming::Generators::Name::VALID_NAME)
+    expect(actions).to include("presence", "to_json", "ratacharm_palette", "dispatch")
+    accepted = actions.select do |action|
+      Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app)
+    rescue Charming::Generators::Error
+      false
+    end
+    expect(accepted).to be_empty
+  end
+
+  # Their module is not loaded here: try is ActiveSupport::Tryable's, not Object's.
+  it "names no owner for the methods other libraries add when the app runs" do
+    app = generate_app
+    %w[presence try to_json].each do |action|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error,
+          "Invalid action: #{action} is a method ActiveSupport, json or psych adds to every object of a running app; choose another name")
+    end
+  end
+
+  # ApplicationController's own instance methods (go_to and the sidebar slot
+  # from generate layout) are read with Prism, without loading the app; a
+  # missing, unreadable or unparsable file defines none. `def self.x` and
+  # another class's defs are not its instance methods.
+  it "refuses controller actions that ApplicationController defines, read with Prism" do
+    app = generate_app
+    Ratacharm::Generators::LayoutGenerator.new("application", [], out: out, destination: app).generate
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["go_to"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error,
+        "Invalid action: go_to is ApplicationController#go_to, a method of every controller; choose another name")
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["sidebar"], out: out, destination: app) }
+      .to raise_error(Charming::Generators::Error, /sidebar is ApplicationController#sidebar, a method of every controller/)
+
+    File.write(File.join(app, "app/controllers/application_controller.rb"), <<~RUBY)
+      module Demo
+        class Earlier
+          def earlier_action; end
+        end
+
+        class ApplicationController < Charming::Controller
+          slot(:help_pane) { Help.new }
+          attr :attr_action
+          attr_reader :reader_action, "string_action"
+          private attr_accessor :accessor_action
+          define_method(:block_action) { nil }
+          alias alias_action hidden_action
+          alias_method :method_alias_action, :hidden_action
+          attr_reader(*%i[splat_action other_splat_action])
+          def_delegator :@state, :title, :delegator_action
+          def_instance_delegator :@state, :instance_delegator_action
+          def_delegators :@state, :delegators_action, :other_delegators_action
+          def_instance_delegators :@state, :instance_delegators_action
+          delegate %i[list_action other_list_action] => :@state, :pair_action => :target_action
+          instance_delegate instance_delegate_action: :@state, "string_pair_action" => :@state
+          delegate :support_action, to: :target_action
+
+          private
+
+          def hidden_action; end
+          private def inline_action; end
+          def self.class_action; end
+          def plain_action = other(:argument_action)
+
+          if RUBY_VERSION > "4"
+            def conditional_action; end
+          end
+
+          class << self
+            def singleton_action; end
+          end
+
+          class Helper
+            def helper_action; end
+          end
+        end
+
+        class ApplicationController
+          def reopened_action; end
+        rescue NameError
+          def rescued_action; end
+        end
+      end
+    RUBY
+    %w[hidden_action inline_action help_pane attr_action reader_action string_action accessor_action block_action alias_action
+      method_alias_action conditional_action reopened_action rescued_action splat_action other_splat_action
+      delegator_action instance_delegator_action delegators_action other_delegators_action
+      instance_delegators_action list_action other_list_action pair_action instance_delegate_action
+      string_pair_action support_action].each do |action|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }
+        .to raise_error(Charming::Generators::Error, /#{action} is ApplicationController##{action}, a method of every controller/)
+    end
+    # title and target_action are methods of the state, to is an option.
+    %w[class_action helper_action singleton_action earlier_action argument_action title target_action to].each do |action|
+      expect { Ratacharm::Generators::ControllerGenerator.new("settings", [action], out: out, destination: app) }.not_to raise_error
+    end
+
+    File.write(File.join(app, "app/controllers/application_controller.rb"), "def (\n")
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["go_to"], out: out, destination: app) }.not_to raise_error
+
+    File.delete(File.join(app, "app/controllers/application_controller.rb"))
+    expect { Ratacharm::Generators::ControllerGenerator.new("settings", ["go_to"], out: out, destination: app) }.not_to raise_error
+  end
+
+  # Every controller has its own show: generate screen and a controller without
+  # actions write it too.
+  it "accepts show, named or implicit, when ApplicationController defines it" do
+    app = generate_app
+    File.write(File.join(app, "app/controllers/application_controller.rb"),
+      "module Demo\n  class ApplicationController < Charming::Controller\n    def show; end\n  end\nend\n")
+
+    [[], ["show"]].each do |actions|
+      Ratacharm::Generators::ControllerGenerator.new("docs", actions, out: out, destination: app, force: true).generate
+      expect(read(app, "app/controllers/docs_controller.rb")).to include("def show\n")
+    end
+  end
+
+  # The check is the controller generator's: a view names a file, not a method.
+  it "accepts reserved controller method names as view actions" do
+    app = generate_app
+    %w[initialize send draw open_palette].each do |action|
+      expect { Ratacharm::Generators::ViewGenerator.new("home", [action], out: out, destination: app) }.not_to raise_error
+    end
+  end
+
   it "generates draw-based components, views, and controllers" do
     app = generate_app
     Ratacharm::Generators::ComponentGenerator.new("counter", [], out: out, destination: app).generate
@@ -366,6 +721,172 @@ RSpec.describe "ratacharm generators" do
       .to include("class EditView < Ratacharm::View").and include("def draw(frame, area)")
     expect(read(app, "app/controllers/settings_controller.rb"))
       .to include("draw Settings::ShowView.new").and include("draw Settings::EditView.new")
+  end
+
+  # Charming writes each file as it goes: a refusal halfway left the app half
+  # generated. Screen and model generators check every target before writing.
+  it "writes the screen files and its route and command in order" do
+    app = generate_app
+    log = StringIO.new
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: log, destination: app).generate
+
+    expect(log.string.lines(chomp: true)).to eq([
+      "create app/state/home_state.rb",
+      "create app/controllers/home_controller.rb",
+      "create app/views/home/show_view.rb",
+      "create spec/state/home_state_spec.rb",
+      "create spec/controllers/home_controller_spec.rb",
+      "create spec/views/home/show_view_spec.rb",
+      "insert route config/routes.rb",
+      "insert command app/controllers/application_controller.rb"
+    ])
+  end
+
+  it "writes the model files in order" do
+    app = generate_app(database: "sqlite3")
+    log = StringIO.new
+    Ratacharm::Generators::ModelGenerator.new("home", ["title:string"], out: log, destination: app).generate
+
+    expect(log.string.lines(chomp: true).map { |line| line.sub(%r{/\d{14}_}, "/TIMESTAMP_") }).to eq([
+      "create app/models/home.rb",
+      "create db/migrate/TIMESTAMP_create_homes.rb",
+      "create spec/models/home_spec.rb"
+    ])
+  end
+
+  # The view is the third file: the state and the controller were left behind.
+  it "writes nothing when a screen's view already exists" do
+    app = generate_app
+    Ratacharm::Generators::ViewGenerator.new("home", [], out: out, destination: app).generate
+
+    expect_untouched(app, "File already exists: app/views/home/show_view.rb") do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    end
+  end
+
+  it "writes nothing when a screen's route or command cannot be inserted, even with --force" do
+    {"config/routes.rb" => "Demo::Application.routes {\n}\n",
+     "app/controllers/application_controller.rb" => "class Demo::ApplicationController < Charming::Controller\nend\n"}.each do |path, source|
+      app = generate_app(destination: Dir.mktmpdir("insert", @tmp))
+      File.write(File.join(app, path), source)
+      expect_untouched(app, "Could not update #{path}") do
+        Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+      end
+
+      FileUtils.mkdir_p(File.join(app, "app/views/home"))
+      File.write(File.join(app, "app/views/home/show_view.rb"), "precious\n")
+      expect_untouched(app, "Could not update #{path}") do
+        Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true).generate
+      end
+    end
+  end
+
+  it "writes nothing when the screen's ApplicationController is missing" do
+    app = generate_app
+    File.delete(File.join(app, "app/controllers/application_controller.rb"))
+
+    expect_untouched(app, "Missing file: app/controllers/application_controller.rb") do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    end
+  end
+
+  it "writes nothing when a model's spec file already exists" do
+    app = generate_app(database: "sqlite3")
+    FileUtils.mkdir_p(File.join(app, "spec/models"))
+    File.write(File.join(app, "spec/models/home_spec.rb"), "precious\n")
+
+    expect_untouched(app, "File already exists: spec/models/home_spec.rb") do
+      Ratacharm::Generators::ModelGenerator.new("home", ["title:string"], out: out, destination: app).generate
+    end
+  end
+
+  it "writes nothing when a screen's target directory is not writable" do
+    app = generate_app
+    with_mode(0o555, File.join(app, "app/state")) do
+      expect_untouched(app, "Could not write app/state/home_state.rb") do
+        Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+      end
+    end
+  end
+
+  # Ruby reads the read-only attribute of a directory as its mode on Windows,
+  # which ignores it and creates the files.
+  it "writes in a directory with the read-only attribute on Windows, not over such a file" do
+    app = generate_app
+    allow(Gem).to receive(:win_platform?).and_return(true)
+    allow(File).to receive(:writable?).and_wrap_original { |original, path| !File.directory?(path) && original.call(path) }
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    expect(read(app, "app/views/home/show_view.rb")).to include("class ShowView")
+
+    allow(File).to receive(:writable?).and_return(false)
+    expect_untouched(app, "Could not write app/state/home_state.rb") do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true).generate
+    end
+  end
+
+  it "writes nothing when an existing screen file with --force is not writable" do
+    app = generate_app
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    with_mode(0o444, File.join(app, "app/state/home_state.rb")) do
+      expect_untouched(app, "Could not write app/state/home_state.rb") do
+        Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true).generate
+      end
+    end
+  end
+
+  it "refuses to write over a directory named as a screen target, even with --force" do
+    app = generate_app
+    FileUtils.mkdir_p(File.join(app, "app/state/home_state.rb"))
+
+    {false => "File already exists: app/state/home_state.rb", true => "Could not write app/state/home_state.rb"}.each do |force, message|
+      expect_untouched(app, message) do
+        Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: force).generate
+      end
+    end
+  end
+
+  it "writes nothing when a file stands where a screen's directory goes" do
+    app = generate_app
+    File.write(File.join(app, "app/views/home"), "")
+
+    expect_untouched(app, "Could not write app/views/home/show_view.rb") do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    end
+  end
+
+  it "writes nothing when a screen's route file is unreadable or read-only" do
+    app = generate_app
+    before = app_tree(app)
+    [0o000, 0o444].each do |mode|
+      with_mode(mode, File.join(app, "config/routes.rb")) do
+        expect { Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate }
+          .to raise_error(Charming::Generators::Error, "Could not update config/routes.rb")
+      end
+      expect(app_tree(app)).to eq(before)
+    end
+  end
+
+  # Content already inserted is a no-op before the end line and writability
+  # checks, with and without --force.
+  it "adds no route or command already present, even in a read-only file without an end line" do
+    app = generate_app
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    updated = {"config/routes.rb" => "end", "app/controllers/application_controller.rb" => "  end"}.to_h do |path, end_line|
+      content = read(app, path).lines.reject { |line| line.chomp == end_line }.join
+      File.write(File.join(app, path), content)
+      [path, content]
+    end
+    log = StringIO.new
+    with_mode(0o444, *updated.keys.map { |path| File.join(app, path) }) do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: log, destination: app, force: true).generate
+      generated = Dir.glob("{app,spec}/**/home{_,/}*", base: app).select { |path| File.file?(File.join(app, path)) }
+      generated.each { |path| File.delete(File.join(app, path)) }
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: log, destination: app).generate
+    end
+
+    expect(log.string).not_to include("insert")
+    expect(log.string.scan("create").size).to eq(12)
+    updated.each { |path, content| expect(read(app, path)).to eq(content) }
   end
 
   describe "a generated app, end to end" do

@@ -84,6 +84,29 @@ RSpec.describe Ratacharm::CLI do
     expect(cli("g", "component", "counter", "--force", pwd: app)).to eq(0)
   end
 
+  # A refusal halfway left the app half generated: screen and model generators
+  # check every target before writing.
+  it "writes nothing when a screen's route cannot be inserted or a model's spec file exists" do
+    cli("new", "demo")
+    routes = File.join(app, "config/routes.rb")
+    File.write(routes, "Demo::Application.routes do\n")
+    before = tree(app)
+
+    expect(cli("g", "screen", "home", pwd: app)).to eq(1)
+    expect(err.string).to include("Could not update config/routes.rb")
+    expect(tree(app)).to eq(before)
+
+    cli("new", "database_app", "--database", "sqlite3")
+    database_app = File.join(@tmp, "database_app")
+    FileUtils.mkdir_p(File.join(database_app, "spec/models"))
+    File.write(File.join(database_app, "spec/models/home_spec.rb"), "precious\n")
+    before = tree(database_app)
+
+    expect(cli("g", "model", "home", "title:string", pwd: database_app)).to eq(1)
+    expect(err.string).to include("File already exists: spec/models/home_spec.rb")
+    expect(tree(database_app)).to eq(before)
+  end
+
   # The ACTION is part of a file name: ../ walked out of the app, and --force
   # overwrote the file it found there. A mistyped option became an action.
   it "refuses actions that are not snake_case names, even with --force" do
@@ -101,6 +124,40 @@ RSpec.describe Ratacharm::CLI do
     expect(cli("g", "controller", "prefs", "--bogus", pwd: app)).to eq(1)
     expect(err.string).to include("Invalid action: --bogus")
     expect(File.exist?(File.join(app, "app/controllers/prefs_controller.rb"))).to be false
+  end
+
+  # A controller action would replace a method every controller has, or one
+  # ApplicationController defines (go_to, from generate layout).
+  it "refuses controller actions that are methods of every controller, and writes nothing" do
+    cli("new", "demo")
+    before = tree(app)
+
+    expect(cli("g", "controller", "home", "initialize", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid action: initialize is Charming::Controller#initialize, a method of every controller")
+    expect(tree(app)).to eq(before)
+
+    expect(cli("g", "layout", pwd: app)).to eq(0)
+    expect(cli("g", "controller", "home", "go_to", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid action: go_to is ApplicationController#go_to, a method of every controller")
+    expect(File.exist?(File.join(app, "app/controllers/home_controller.rb"))).to be false
+    expect(cli("g", "controller", "home", "show", pwd: app)).to eq(0)
+  end
+
+  # A screen's views directory names its state class: foo_state's views are a
+  # FooState the screen foo cannot also have. Regenerating a screen's own files
+  # with --force, and a view beside the screen's views, stay accepted.
+  it "refuses a screen whose derived class directory exists, and regenerates its own files with --force" do
+    cli("new", "demo")
+    expect(cli("g", "screen", "foo_state", pwd: app)).to eq(0)
+    before = tree(app)
+
+    expect(cli("g", "screen", "foo", pwd: app)).to eq(1)
+    expect(err.string).to include("Invalid name: foo would clash with app/views/foo_state/; choose another name")
+    expect(tree(app)).to eq(before)
+
+    expect(cli("g", "screen", "home", pwd: app)).to eq(0)
+    expect(cli("g", "screen", "home", "--force", pwd: app)).to eq(0)
+    expect(cli("g", "view", "home", "edit", pwd: app)).to eq(0)
   end
 
   it "generates models and delegates migrations to Charming" do

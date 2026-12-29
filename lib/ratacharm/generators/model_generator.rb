@@ -8,6 +8,7 @@ module Ratacharm
     # namespace with the module of those views.
     class ModelGenerator < Charming::Generators::ModelGenerator
       include ModuleNameCheck
+      include DeferredWrites
 
       private
 
@@ -15,20 +16,18 @@ module Ratacharm
       # model's class as a module, a generated NoteController draws
       # Note::ShowView, and of two files of one constant (app/views/note.rb,
       # lib/demo/application.rb) the loader reads one. The model's own
-      # app/models/NAME.rb is no clash: --force rewrites it.
+      # app/models/NAME.rb is no clash: --force rewrites it, unless it declares
+      # the constant as a module.
       def clashing_path
         Dir.glob("app/views/*/", base: destination).sort.find { |path| same_constant?(path) } ||
-          constant_files.reject { |path| own_model?(path) }.first ||
+          constant_files.find { |path| !own_model?(path) || namespace_module?(path) } ||
           Dir.glob("app/controllers/*.rb", base: destination).sort.find { |path| same_constant?(path, "#{name.class_name}Controller") }
       end
 
-      # The same file, also under another case on Windows (TASK.rb), in the
-      # model's directory: a link from lib/demo/task.rb is another app file. Not
-      # ApplicationRecord, the base of every model: --force would rewrite it as
-      # `class ApplicationRecord < ApplicationRecord`.
+      # Not ApplicationRecord, the base of every model: --force would rewrite it
+      # as `class ApplicationRecord < ApplicationRecord`.
       def own_model?(path)
-        name.class_name != "ApplicationRecord" && File.dirname(path) == File.dirname(model_path) &&
-          File.identical?(File.join(destination, path), File.join(destination, model_path))
+        name.class_name != "ApplicationRecord" && own_file?(path, model_path)
       end
     end
   end
