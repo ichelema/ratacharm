@@ -107,23 +107,6 @@ RSpec.describe Ratacharm::CLI do
     expect(tree(database_app)).to eq(before)
   end
 
-  # A permission refusal leaves the app as it was too, and is the generator's
-  # error rather than an EACCES. (root writes every file.)
-  it "writes nothing when a screen's file is not writable" do
-    skip "root writes every file" if Process.uid.zero? || Gem.win_platform?
-    cli("new", "demo")
-    routes = File.join(app, "config/routes.rb")
-    before = tree(app)
-    File.chmod(0o444, routes)
-    begin
-      expect(cli("g", "screen", "home", pwd: app)).to eq(1)
-    ensure
-      File.chmod(0o644, routes)
-    end
-    expect(err.string).to include("Could not update config/routes.rb")
-    expect(tree(app)).to eq(before)
-  end
-
   # The ACTION is part of a file name: ../ walked out of the app, and --force
   # overwrote the file it found there. A mistyped option became an action.
   it "refuses actions that are not snake_case names, even with --force" do
