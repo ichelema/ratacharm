@@ -137,7 +137,9 @@ module Ratacharm
         target = absolute_path
         target = File.dirname(target) until File.exist?(target)
         fits = (target == absolute_path) ? File.file?(target) : File.directory?(target)
-        raise Charming::Generators::Error, "Could not write #{path}" unless fits && File.writable?(target)
+        # Windows ignores the read-only attribute of a directory, Ruby does not.
+        writable = File.writable?(target) || (Gem.win_platform? && File.directory?(target))
+        raise Charming::Generators::Error, "Could not write #{path}" unless fits && writable
 
         @writes << -> { super(path, content, executable: executable) }
       end

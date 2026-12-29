@@ -719,6 +719,21 @@ RSpec.describe "ratacharm generators" do
     end
   end
 
+  # Ruby reads the read-only attribute of a directory as its mode on Windows,
+  # which ignores it and creates the files.
+  it "writes in a directory with the read-only attribute on Windows, not over such a file" do
+    app = generate_app
+    allow(Gem).to receive(:win_platform?).and_return(true)
+    allow(File).to receive(:writable?).and_wrap_original { |original, path| !File.directory?(path) && original.call(path) }
+    Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
+    expect(read(app, "app/views/home/show_view.rb")).to include("class ShowView")
+
+    allow(File).to receive(:writable?).and_return(false)
+    expect_untouched(app, "Could not write app/state/home_state.rb") do
+      Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app, force: true).generate
+    end
+  end
+
   it "writes nothing when an existing screen file with --force is not writable" do
     app = generate_app
     Ratacharm::Generators::ScreenGenerator.new("home", [], out: out, destination: app).generate
