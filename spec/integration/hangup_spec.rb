@@ -79,6 +79,17 @@ module HangupSpec
     # columns, optionally with the pixel width and height.
     def resize(*winsize) = (@reader.winsize = winsize)
 
+    # True when the app has stopped (SIGSTOP) within *seconds*.
+    def stopped_within?(seconds)
+      deadline = now + seconds
+      until Process.waitpid(@pid, Process::WNOHANG | Process::WUNTRACED)
+        return false if now > deadline
+
+        drain
+      end
+      Process.last_status.stopped?
+    end
+
     # CPU time the app has used so far (Linux /proc).
     def cpu_seconds
       fields = File.read("/proc/#{@pid}/stat").split(") ").last.split
@@ -276,7 +287,8 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
         expect(app.wait_for("continue")).to be(true), "no error screen:\n#{app.output.inspect}"
         app.signal("TSTP")
         expect(app.wait_for("\e[?1049l")).to be(true), "never suspended:\n#{app.output.inspect}"
-        sleep(0.2) # the STOP comes after the terminal restore
+        # The STOP comes after the terminal restore: a CONT between them is lost.
+        expect(app.stopped_within?(10)).to be(true), "never stopped"
         app.resize(rows, columns)
         app.output.clear
         app.signal("CONT")
