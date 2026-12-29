@@ -18,12 +18,22 @@ module Ratacharm
 
     def self.included(base) = base.extend(SlotNames)
 
-    def draw(view)
-      body = ratacharm_compose(view)
-      ratacharm_sync_view(body)
-      ratacharm_register_view_artifacts(body)
-      assign_response(Charming::Response.render(body), "draw(#{view.class})")
+    def draw(view) = ratacharm_answer(ratacharm_compose(view), "draw(#{view.class})")
+
+    # While a frame without panes hides the ones before it (see
+    # commit_render_artifacts), a key runs its binding, whatever its scope (the
+    # :sidebar that kept the :content keys off is hidden too), and nothing else:
+    # no component, no Tab, no Charming sidebar.
+    def dispatch_key(event = nil)
+      return super unless ratacharm_panes_hidden?
+
+      with_dispatch_state(event) do
+        action = self.class.key_bindings[binding_key_name]
+        dispatch(action) if action
+      end
     end
+
+    def dispatch_paste(event = nil) = (super unless ratacharm_panes_hidden?)
 
     # Charming's lookup, handing a Ratacharm component the app theme and its
     # focus flag on every read: a layout reads the slots no assign carries (no
@@ -64,6 +74,17 @@ module Ratacharm
     # layout_body, commit_render_artifacts, resolved_focus_ring and
     # mouse_response keep their names: they override Charming's hooks, which
     # Charming calls by name.
+
+    # Responds with a composed body: a view gets its theme, focus and panes.
+    def ratacharm_answer(body, attempted)
+      ratacharm_sync_view(body)
+      ratacharm_register_view_artifacts(body)
+      assign_response(Charming::Response.render(body), attempted)
+    end
+
+    # A pushed scope keeps the keys: whether the frame shows it (Shell's
+    # palette, a dialog in the String) or hides it, the focus cannot tell.
+    def ratacharm_panes_hidden? = @ratacharm_panes_hidden && !focus.overlay?
 
     # The body `draw` responds with: the view inside the controller's `layout`
     # when that is a Ratacharm::Layout, with Charming's layout assigns plus the
@@ -147,6 +168,10 @@ module Ratacharm
     # The slots built so far (Charming's memo, @slots) are read again first, as a
     # layout may keep a component it read in panes, before the move; the view's
     # assigns follow, so their rules (a component-less slot) have the last word.
+    # A response without artifacts (Charming's `render` of a String, its implicit
+    # render("") too) covers the panes before it, where Charming keeps their mouse
+    # targets and their keys. The layout focus scope stays, for the next draw to
+    # find the focus where it was: dispatch_key keeps the keys from it.
     def commit_render_artifacts
       cancelled, @ratacharm_cancelled = @ratacharm_cancelled, nil
       left, dismissed = ratacharm_return_layout_focus(cancelled)
@@ -159,6 +184,8 @@ module Ratacharm
       @ratacharm_layout_focus = current
       return unless response
 
+      @ratacharm_panes_hidden = response.artifacts.nil? && !current.nil?
+      register_mouse_targets([]) unless response.artifacts
       @slots&.keys&.each { |name| component_for(name) }
       ratacharm_sync_view(response.body)
     end
