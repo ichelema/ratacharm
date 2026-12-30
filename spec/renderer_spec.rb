@@ -42,6 +42,7 @@ RSpec.describe Ratacharm::Renderer do
       style = RatatuiRuby::Style::Style.new(fg: :red, bg: :blue, underline_color: :green, modifiers: %i[bold reversed])
       RatatuiRuby::Widgets::Paragraph.new(text: "x", style: style)
     end
+    let(:colorless) { RatatuiRuby::Buffer::Cell.new(symbol: "x", modifiers: %i[bold reversed]) }
 
     # The first cell once the block has drawn.
     def cell
@@ -58,7 +59,7 @@ RSpec.describe Ratacharm::Renderer do
       [->(frame) { frame.render_widget(styled, frame.area) }, drawable, "\e[1;7;31;44mx\e[0m"].each do |body|
         drawn = cell { |renderer| renderer.render(body) }
 
-        expect(drawn).to eq(RatatuiRuby::Buffer::Cell.new(symbol: "x", modifiers: %i[bold reversed]))
+        expect(drawn).to eq(colorless)
       end
     end
 
@@ -70,7 +71,7 @@ RSpec.describe Ratacharm::Renderer do
       end
       drawn = cell { |renderer| expect { renderer.render(body) }.to raise_error("halfway") }
 
-      expect(drawn).to eq(RatatuiRuby::Buffer::Cell.new(symbol: "x", modifiers: %i[bold reversed]))
+      expect(drawn).to eq(colorless)
     end
   end
 
