@@ -277,41 +277,35 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     app&.kill
   end
 
-  # *keyboard*: where the presses are typed, the app's terminal by default.
-  def with_persist_app(keyboard: nil, **options)
+  # Runs one of the apps above; yields it and the path of its session.
+  def with_source(source, env: {}, **options)
     Dir.mktmpdir do |dir|
       script = File.join(dir, "app.rb")
-      File.write(script, HangupSpec::PERSIST_APP)
+      File.write(script, source)
       session = File.join(dir, "session.json")
-      with_app(script, env: {"SESSION_PATH" => session}, **options) do |app|
-        expect(app.wait_for("presses=0")).to be(true), "no first frame:\n#{app.output.inspect}"
-        (keyboard || app).write("   ")
-        expect(app.wait_for("HANGUP-NOW")).to be(true), "the presses never landed:\n#{app.output.inspect}"
-        yield app, session
-      end
+      with_app(script, env: {"SESSION_PATH" => session, **env}, **options) { |app| yield app, session }
+    end
+  end
+
+  # *keyboard*: where the presses are typed, the app's terminal by default.
+  def with_persist_app(keyboard: nil, **options)
+    with_source(HangupSpec::PERSIST_APP, **options) do |app, session|
+      expect(app.wait_for("presses=0")).to be(true), "no first frame:\n#{app.output.inspect}"
+      (keyboard || app).write("   ")
+      expect(app.wait_for("HANGUP-NOW")).to be(true), "the presses never landed:\n#{app.output.inspect}"
+      yield app, session
     end
   end
 
   # *slow*: the method of SIZE_APP that takes long at the start.
-  def with_size_app(slow: nil)
-    Dir.mktmpdir do |dir|
-      script = File.join(dir, "app.rb")
-      File.write(script, HangupSpec::SIZE_APP)
-      with_app(script, env: {"SLOW" => slow}) do |app|
-        yield app
-      end
-    end
+  def with_size_app(slow: nil, &)
+    with_source(HangupSpec::SIZE_APP, env: {"SLOW" => slow}, &)
   end
 
   def with_tick_app
-    Dir.mktmpdir do |dir|
-      script = File.join(dir, "app.rb")
-      File.write(script, HangupSpec::TICK_APP)
-      session = File.join(dir, "session.json")
-      with_app(script, env: {"SESSION_PATH" => session}) do |app|
-        expect(app.wait_for("tick")).to be(true), "the timer never ran:\n#{app.output.inspect}"
-        yield app, session
-      end
+    with_source(HangupSpec::TICK_APP) do |app, session|
+      expect(app.wait_for("tick")).to be(true), "the timer never ran:\n#{app.output.inspect}"
+      yield app, session
     end
   end
 
