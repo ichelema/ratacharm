@@ -210,10 +210,18 @@ RSpec.describe Ratacharm::TestHelper do
     expect(Signal).not_to have_received(:trap).with("CONT", any_args)
   end
 
-  # On a terminal left raw it would answer the resizes of whoever runs rspec.
-  it "never listens to the terminal's resizes" do
-    expect(Ratacharm::TestHelper::HeadlessBackend.new).not_to respond_to(:install_resize_handler)
-    expect(Ratacharm::TestHelper::HeadlessBackend.new).not_to respond_to(:restore_resize_handler)
+  # It opened /dev/tty in every run and, on a terminal left raw, would answer the
+  # resizes of whoever runs rspec.
+  it "asks nothing of the terminal of whoever runs rspec" do
+    tty = instance_double(IO, tty?: true, echo?: false, wait_readable: nil, ioctl: 0)
+    allow(IO).to receive(:for_fd).and_call_original
+    allow(IO).to receive(:for_fd).with(0, autoclose: false).and_return(tty)
+    allow(Signal).to receive(:trap).and_call_original
+
+    run_app(TestHelperSpec::Application.new, width: 10, height: 1)
+
+    expect(IO).not_to have_received(:for_fd).with(0, autoclose: false)
+    expect(Signal).not_to have_received(:trap).with("WINCH", any_args)
   end
 
   # Charming's at_exit hook held every Runtime, with its app and frames, until the process exited.
