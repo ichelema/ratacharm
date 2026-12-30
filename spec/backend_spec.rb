@@ -94,6 +94,13 @@ RSpec.describe Ratacharm::Backend do
         expect(fields(key("\\", :ctrl, :alt))).to eq([:"\\", "\\", false, false, false])
       end
 
+      # ICH-553: they came as chords with no char, which no text field types.
+      it "types every space but the ASCII one" do
+        ["\u00A0", "\u1680", "\u2000", "\u200A", "\u202F", "\u205F", "\u3000"].each do |space|
+          expect(fields(key(space, :ctrl, :alt))).to eq([space.to_sym, space, false, false, false])
+        end
+      end
+
       it "keeps ctrl+alt letters, digits and space as chords, and ctrl or alt alone as before" do
         expect(fields(key("a", :ctrl, :alt))).to eq([:a, nil, true, true, false])
         expect(fields(key("A", :ctrl, :alt, :shift))).to eq([:a, nil, true, true, false])
@@ -108,6 +115,8 @@ RSpec.describe Ratacharm::Backend do
       allow(Gem).to receive(:win_platform?).and_return(false)
       expect(fields(key("@", :ctrl, :alt))).to eq([:"@", nil, true, true, false])
       expect(fields(key(" ", :ctrl, :alt))).to eq([:space, nil, true, true, false])
+      no_break = "\u00A0"
+      expect(fields(key(no_break, :ctrl, :alt))).to eq([no_break.to_sym, nil, true, true, false])
     end
 
     it "produces the binding signatures Charming resolves" do

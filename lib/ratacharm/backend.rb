@@ -293,10 +293,11 @@ module Ratacharm
 
     # Windows has no AltGr modifier: crossterm reports AltGr+ò as "@" with
     # ctrl+alt, and a real ctrl+alt+key the same way (the key's plain char).
-    # ASCII letters and digits stay chords; other visible chars are text, as
-    # Charming's TTY reads them. Unix terminals translate AltGr themselves.
+    # ASCII letters, digits and space stay chords; other chars are text, as
+    # Charming's TTY reads them, the no-break space some layouts type with AltGr
+    # included. Unix terminals translate AltGr themselves.
     def altgr_char?(code)
-      Gem.win_platform? && code.match?(/\A[[:graph:]&&[^A-Za-z0-9]]\z/)
+      Gem.win_platform? && code.match?(/\A[[:print:]&&[^A-Za-z0-9 ]]\z/)
     end
 
     def key_name(code, ctrl)
