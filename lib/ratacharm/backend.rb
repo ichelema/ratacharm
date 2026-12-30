@@ -44,7 +44,8 @@ module Ratacharm
     # takes the signal from crossterm, which must not see it: given a resize and a
     # key in one read, crossterm 0.29 returns the resize and leaves the key on the
     # tty until more bytes come (ICH-589). crossterm sets its own handler in its
-    # first poll_event, so that comes first, and a key it reads is kept.
+    # first poll_event, so that comes first, and a key it reads is kept. A resize
+    # from before the trap (a slow screen_entered) shows only in the size.
     def install_resize_handler
       return if !crossterm_tty? || hung_up?
 
@@ -53,6 +54,7 @@ module Ratacharm
         @resized = true
         @previous_winch.call(signal) if @previous_winch.respond_to?(:call)
       end || "DEFAULT" # nil: a handler Ruby did not set (crossterm's)
+      @resized = true if winsize_changed?
     end
 
     # Runtime#restore_terminal calls this first.
@@ -61,12 +63,16 @@ module Ratacharm
       @previous_winch = nil
     end
 
+    # A resize seen during the wait goes before the input that ended it: the app
+    # would handle a click at the old size.
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
+
+      @peeked ||= translate(poll(timeout || 0.05)) unless @resized
       return size_event if @resized
 
       event, @peeked = @peeked, nil
-      event || translate(poll(timeout || 0.05))
+      event
     end
 
     # Charming's EventLoop drains a held key's auto-repeat while this is true
@@ -162,18 +168,14 @@ module Ratacharm
     # Ruby, where signals interrupt it, and crossterm runs only when it has
     # something to read: bytes on the tty, or events left from its last read. A
     # hangup raises EOFError: Runtime#run's ensure saves the session and
-    # restores the terminal. A resize that ends the wait goes before the input
-    # that came with it: the app would handle a click at the old size.
+    # restores the terminal.
     def poll(timeout)
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
 
       ready = @buffered || tty.wait_readable(timeout)
-      return RatatuiRuby::Event::None.new if @resized
-      return poll_now(timeout) if ready
-      return RatatuiRuby::Event::None.new unless winsize_changed?
-
-      @resized = true
-      poll_now(0.0)
+      # Not ||=, which would write over a signal that comes during the check.
+      @resized = ready = true if !@resized && winsize_changed?
+      ready ? poll_now(timeout) : RatatuiRuby::Event::None.new
     end
 
     # ponytail: a hangup between this check and poll_event still spins crossterm

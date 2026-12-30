@@ -467,11 +467,10 @@ RSpec.describe Ratacharm::Backend do
             expect(backend.read_event(timeout: 0)).to eq(resized)
           end
 
-          it "reports the resize on the next read when crossterm has nothing yet" do
+          it "reports the resize when crossterm has nothing yet" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(none)
             resize_while_idle
 
-            expect(backend.read_event(timeout: 0)).to be_nil
             expect(backend.read_event(timeout: 0)).to eq(resized)
             expect(backend.read_event(timeout: 0)).to be_nil
             expect(RatatuiRuby).to have_received(:poll_event).once
@@ -501,12 +500,23 @@ RSpec.describe Ratacharm::Backend do
             expect(backend.read_event(timeout: 0)).to be_nil
           end
 
-          it "hands over a key crossterm read meanwhile, then the resize" do
+          # No signal here, as once the app has set its own trap: the app handled
+          # the key, or a click, at the old size.
+          it "reports the resize, then a key that waits on the tty" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none)
+            resize_while_idle
+            pty.first.write("j")
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
+          end
+
+          it "reports the resize, then a key crossterm read meanwhile" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none)
             resize_while_idle
 
-            expect(backend.read_event(timeout: 0).key).to eq(:j)
             expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
           end
         end
 
@@ -585,9 +595,31 @@ RSpec.describe Ratacharm::Backend do
         pty.last
       end
 
-      expect(backend.read_event).to be_nil
       expect(backend.read_event).to eq(resized)
       expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    # During a slow screen_entered nothing listens to the signal yet.
+    it "reports a resize from before the app started, then a key typed after it" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.winsize = [30, 100]
+      pty.first.write("j")
+      backend.install_resize_handler
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    it "keeps a signal that comes while it compares the sizes" do
+      backend.size
+      backend.install_resize_handler
+      allow(pty.last).to receive(:ioctl).and_wrap_original do |ioctl, *args|
+        winch
+        ioctl.call(*args)
+      end
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
     end
 
     # crossterm sets its own handler in its first poll_event.

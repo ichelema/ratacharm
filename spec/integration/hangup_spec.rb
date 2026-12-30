@@ -60,6 +60,7 @@ module HangupSpec
 
       key "t", :nap_in_timer
       key "r", :nap_after_task
+      key "k", :tell_size
       timer :nap, every: 0.05, action: :nap, autostart: false
       on_task :nap, action: :nap
 
@@ -91,13 +92,22 @@ module HangupSpec
         show
       end
 
+      def tell_size
+        title("key:\#{screen.width}x\#{screen.height}")
+        show
+      end
+
       private
 
-      # The title tells the spec that the slow action runs.
       def take_long
-        $stdout.write("\\e]2;napping\\a")
-        $stdout.flush
+        title("napping")
         sleep(0.6)
+      end
+
+      # The title tells the spec what the app does.
+      def title(text)
+        $stdout.write("\\e]2;\#{text}\\a")
+        $stdout.flush
       end
     end
 
@@ -393,6 +403,18 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
         while_napping(app) { app.resize(30, 100) }
 
         expect(app.wait_for("run1:100x30", seconds: 3)).to be(true), "still at the old size:\n#{app.output.inspect}"
+      end
+    end
+
+    it "handles a key pressed after a resize during a slow #{slow} at the new size" do
+      with_size_app(slow: slow) do |app|
+        while_napping(app) do
+          app.resize(30, 100)
+          app.write("k")
+        end
+
+        expect(app.wait_for("key:", seconds: 5)).to be(true), "the key never landed:\n#{app.output.inspect}"
+        expect(app.output).to include("key:100x30")
       end
     end
   end
