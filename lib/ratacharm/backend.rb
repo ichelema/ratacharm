@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "io/console"
+require "io/nonblock" unless Gem.win_platform?
 
 module Ratacharm
   # Terminal backend for Charming's Runtime, backed by RatatuiRuby (crossterm).
@@ -192,16 +193,27 @@ module Ratacharm
     end
 
     # ponytail: a hangup between this check and poll_event still spins crossterm
-    # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream.
+    # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream:
+    # https://github.com/crossterm-rs/crossterm/issues/793
+    #
+    # Nonblocking only for the read: crossterm 0.29 reads the tty until it has an
+    # event, and after the start of a sequence (Alt+[ sends "\e[") it blocked there
+    # until the next byte, with no timers and no signals (ICH-632,
+    # https://github.com/crossterm-rs/crossterm/issues/1223). The flag belongs to
+    # the open file, most often the shell's and $stdout's too.
     def poll_now(timeout)
-      raise EOFError, "terminal hung up" if hung_up?
+      # Twice: the next piece of a paste can come right after crossterm's last read.
+      2.times do
+        raise EOFError, "terminal hung up" if hung_up?
 
-      RatatuiRuby.poll_event(timeout: 0.0).tap do |event|
+        event = tty.nonblock { RatatuiRuby.poll_event(timeout: 0.0) }
         @buffered = !event.none?
-        # crossterm reads 1 KB at a time and the rest only once more bytes come:
-        # the tty stays ready meanwhile, so wait instead of spinning.
-        sleep(timeout) if event.none? && tty.wait_readable(0)
+        return event if @buffered || !tty.wait_readable(0)
       end
+      # crossterm reads 1 KB at a time and the rest only once more bytes come: the
+      # tty stays ready meanwhile, so wait instead of spinning.
+      sleep(timeout)
+      RatatuiRuby::Event::None.new
     end
 
     # Whether crossterm reads the tty: it holds it in raw mode (no echo). Not on

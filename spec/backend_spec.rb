@@ -366,7 +366,27 @@ RSpec.describe Ratacharm::Backend do
         3.times { expect(backend.read_event(timeout: 0.05)).to be_nil }
 
         expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.15
-        expect(RatatuiRuby).to have_received(:poll_event).exactly(3).times
+        expect(RatatuiRuby).to have_received(:poll_event).exactly(6).times
+      end
+
+      # The next piece of a large paste comes right after crossterm found the tty
+      # empty: a wait there made the paste slow.
+      it "reads what comes while crossterm finds nothing, without a wait" do
+        allow(RatatuiRuby).to receive(:poll_event).and_return(none, j)
+        expect(backend).not_to receive(:sleep)
+
+        expect(backend.read_event(timeout: 1).key).to eq(:j)
+      end
+
+      it "raises EOFError when the terminal closes while crossterm finds nothing" do
+        idle.last.write("x")
+        expect(RatatuiRuby).to receive(:poll_event).once do
+          idle.first.read_nonblock(1)
+          idle.last.close
+          none
+        end
+
+        expect { waiting.read_event(timeout: 0) }.to raise_error(EOFError)
       end
 
       it "raises EOFError without polling crossterm when the tty is readable with no bytes" do
@@ -419,6 +439,32 @@ RSpec.describe Ratacharm::Backend do
           expect { on_tty(described_class.new, slave).read_event }.to raise_error(EOFError)
         ensure
           slave&.close
+        end
+
+        # ICH-632: the flag belongs to the open file, which the app shares with the
+        # shell and with the programs it starts.
+        [false, true].each do |flag|
+          it "makes the tty nonblocking only while crossterm reads it, also when the read fails (#{flag} before)" do
+            require "io/nonblock"
+            master, slave = PTY.open
+            slave.raw! # as crossterm holds it
+            slave.nonblock = flag
+            master.write("j")
+            during = []
+            allow(RatatuiRuby).to receive(:poll_event) do
+              during << slave.nonblock?
+              (during.size == 1) ? j : raise("read failed")
+            end
+            backend = on_tty(described_class.new, slave)
+
+            expect(backend.read_event.key).to eq(:j)
+            expect(slave.nonblock?).to be flag
+            expect { backend.read_event }.to raise_error("read failed")
+            expect(slave.nonblock?).to be flag
+            expect(during).to eq([true, true])
+          ensure
+            [master, slave].each { it&.close }
+          end
         end
 
         # ICH-589: crossterm queues its own SIGWINCH and, when a key comes next, the

@@ -733,7 +733,15 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
   still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
   terminal. The app enters that read only as it starts, when input or a resize
   comes, or every 50 ms while crossterm leaves input unread (it reads 1 KB at a
-  time).
+  time). See [crossterm #793](https://github.com/crossterm-rs/crossterm/issues/793).
+- Alt+[ and Alt+Shift+O send the start of an escape sequence: the next key is
+  lost, or read as another one (`A` as the up arrow). After a mouse report cut
+  short (`\e[<0;`) every key is lost, up to an `m` or an `M`. The app goes on
+  meanwhile: timers run, and SIGTERM closes it. With stdin redirected
+  (`app < file`) it stops until the next key instead, and no signal but SIGKILL
+  closes it: crossterm then opens the terminal itself. See crossterm
+  [#993](https://github.com/crossterm-rs/crossterm/issues/993) and
+  [#1223](https://github.com/crossterm-rs/crossterm/issues/1223).
 - While the app runs, ratacharm handles SIGWINCH in place of crossterm. It calls
   the block, or the object with `call`, the program gave to `trap` before
   `Ratacharm.run`, but not a String of Ruby code; at the end it puts any of them
