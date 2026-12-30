@@ -344,7 +344,7 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
   {"a timer" => "t", "a task" => "r"}.each do |name, key|
     it "writes the whole screen again after a resize there and back while the action of #{name} runs, and reads the next key, in two runs" do
       with_size_app do |app|
-        [1, 2].each do |run|
+        1.upto(2) do |run|
           expect(app.wait_for("run#{run}:80x24")).to be(true), "no run #{run}:\n#{app.output.inspect}"
           app.write(key)
           while_napping(app) { resize_there_and_back(app) }
