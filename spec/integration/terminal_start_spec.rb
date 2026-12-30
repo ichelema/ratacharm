@@ -87,7 +87,7 @@ module TerminalStartSpec
     out = $stdout.dup
     $stdout.reopen("/dev/full")
     begin
-      load ENV.fetch("HELLO")
+      load #{File.join(ROOT, "examples/hello/app.rb").inspect}
     rescue RatatuiRuby::Error::Terminal
       $stdout.reopen(out)
       Ratacharm.run(Hello::Application.new)
@@ -263,7 +263,7 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
 
     Dir.mktmpdir do |dir|
       script = File.join(dir, "app.rb")
-      File.write(script, TerminalStartSpec::RETRY_APP.sub('ENV.fetch("HELLO")', hello.inspect))
+      File.write(script, TerminalStartSpec::RETRY_APP)
       with_stdout_pipe(script, dir) do |app, reader|
         app.wait_for(reader, "Ratacharm")
         expect(tty_modes(app.slave)).to eq(%w[-echo -icanon -isig])
