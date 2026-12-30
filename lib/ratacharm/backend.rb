@@ -44,8 +44,7 @@ module Ratacharm
     # takes the signal from crossterm, which must not see it: given a resize and a
     # key in one read, crossterm 0.29 returns the resize and leaves the key on the
     # tty until more bytes come (ICH-589). crossterm sets its own handler in its
-    # first poll_event, so that comes first, and a key it reads is kept. A resize
-    # from before the trap (a slow screen_entered) shows only in the size.
+    # first poll_event, so that comes first, and a key it reads is kept.
     def install_resize_handler
       return unless crossterm_tty?
 
@@ -54,7 +53,6 @@ module Ratacharm
         @resized = true
         @previous_winch.call(signal) if @previous_winch.respond_to?(:call)
       end || "DEFAULT" # nil: a handler Ruby did not set (crossterm's)
-      @resized = true if winsize_changed?
     rescue EOFError, SystemCallError, RuntimeError
       # A hangup, no /dev/tty, an I/O error in crossterm. Runtime#run saves the
       # session and restores the terminal only from its event loop on: the first
@@ -68,11 +66,12 @@ module Ratacharm
       @previous_winch = nil
     end
 
-    # A resize seen during the wait goes before the input that ended it: the app
-    # would handle a click at the old size.
+    # A resize goes before the input that ended the wait, and before an event kept
+    # from an earlier read: the app would handle a click at the old size.
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
 
+      @resized = true if @peeked && crossterm_tty? && winsize_changed?
       @peeked ||= translate(poll(timeout || 0.05)) unless @resized
       return size_event if @resized
 

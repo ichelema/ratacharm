@@ -611,6 +611,31 @@ RSpec.describe Ratacharm::Backend do
       expect(backend.read_event(timeout: 0).key).to eq(:j)
     end
 
+    # Without the signal, as once the app has set its own trap.
+    it "reports a resize, then the key kept since the start" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.write("j")
+      backend.install_resize_handler
+      Signal.trap("WINCH", "IGNORE")
+      pty.first.winsize = [30, 100]
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    it "reports a second resize, then the key kept behind the first one" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.write("j")
+      2.times do |time|
+        pty.first.winsize = [30 + time, 100]
+        expect(backend.read_event(timeout: 0)).to eq(resized)
+      end
+
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
     it "keeps a signal that comes while it compares the sizes" do
       backend.size
       backend.install_resize_handler
