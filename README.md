@@ -1,6 +1,6 @@
 # Ratacharm
 
-[Charming](https://github.com/lbpdevcodes/charming)'s Rails-like MVC — routes,
+[Charming](https://rubygems.org/gems/charming)'s Rails-like MVC — routes,
 controllers, session state, timers, background tasks, generators — with
 [RatatuiRuby](https://github.com/setdef/RatatuiRuby) as the rendering layer.
 
@@ -28,7 +28,7 @@ generators stay Charming's.
 ## Requirements
 
 - Ruby 4.0 or later
-- [charming](https://github.com/lbpdevcodes/charming) 0.4.x
+- [charming](https://rubygems.org/gems/charming) 0.4.x
 - [ratatui_ruby](https://github.com/setdef/RatatuiRuby) 1.5 (precompiled native gems)
 
 ## Installation
