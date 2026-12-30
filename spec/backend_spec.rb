@@ -478,9 +478,9 @@ RSpec.describe Ratacharm::Backend do
           end
         end
 
-        # The trap of SIGTSTP can run inside the read: with a busy thread the main one
-        # waits up to some 100 ms there for its turn to put the flag back.
-        context "when a SIGTSTP comes" do
+        # The traps of SIGTSTP and SIGCONT can run inside the read: with a busy thread
+        # the main one waits up to some 100 ms there for its turn to put the flag back.
+        context "when a SIGTSTP or a SIGCONT comes" do
           let(:pty) { PTY.open }
           let(:slave) { pty.last }
           let(:backend) { on_tty(described_class.new, slave) }
@@ -493,7 +493,9 @@ RSpec.describe Ratacharm::Backend do
             allow(backend).to receive(:size).and_return([20, 4])
             allow(Process).to receive(:kill) do |signal, pid|
               signals << [signal, pid, slave.nonblock?]
-              runtime.send(:suspend) if signal == "TSTP" # its trap runs before kill returns
+              # The trap runs before kill returns.
+              runtime.send(:suspend) if signal == "TSTP"
+              runtime.send(:resume) if signal == "CONT"
             end
           end
 
@@ -525,6 +527,40 @@ RSpec.describe Ratacharm::Backend do
             backend.read_event
 
             expect(during).to eq([[0.0, true], [0.0, true]])
+          end
+
+          # init_terminal's writes fail with EAGAIN on a nonblocking tty that takes no
+          # output (a slow connection, ctrl+s), and the app quits.
+          it "resumes the app after the read, with the tty blocking" do
+            pty.first.write("j")
+            starts = []
+            allow(RatatuiRuby).to receive(:init_terminal) { starts << slave.nonblock? }
+            backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+            allow(RatatuiRuby).to receive(:poll_event) do
+              runtime.send(:resume) # what the CONT trap runs
+              expect(starts).to be_empty
+              j
+            end
+
+            backend.read_event
+            expect(starts).to eq([false])
+            expect(signals).to eq([["CONT", Process.pid, false]])
+          end
+
+          # As the kernel does: the last of the two wins.
+          {%i[suspend resume] => "CONT", %i[resume suspend] => "TSTP"}.each do |traps, signal|
+            it "sends only #{signal} again after a #{traps.join(" and a ")} in one read" do
+              pty.first.write("j")
+              allow(RatatuiRuby).to receive(:init_terminal)
+              backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+              allow(RatatuiRuby).to receive(:poll_event) do
+                traps.each { runtime.send(it) }
+                j
+              end
+
+              backend.read_event
+              expect(signals.map(&:first) - ["STOP"]).to eq([signal])
+            end
           end
 
           it "suspends the app after a read that fails too, and only once" do

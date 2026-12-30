@@ -102,10 +102,14 @@ module Ratacharm
       true
     end
 
-    # Patches::DeferredSuspend asks this on a SIGTSTP. Its trap can run inside
-    # read_crossterm, while the shell's tty is nonblocking: the signal then comes
-    # again when the read ends.
-    def suspend_after_read? = @suspend_pending = @reading
+    # Patches::DeferredSuspend asks this on a SIGTSTP and on a SIGCONT. Their traps
+    # can run inside read_crossterm, while the shell's tty is nonblocking: *signal*
+    # then comes again when the read ends. Of two in one read the last one counts, as
+    # for the kernel.
+    def signal_after_read?(signal)
+      @signal_pending = (signal if @reading)
+      @reading
+    end
 
     # Runtime#suspend (SIGTSTP) calls this before stopping the process.
     def suspend
@@ -232,7 +236,7 @@ module Ratacharm
       tty.nonblock { RatatuiRuby.poll_event(timeout: 0.0) }
     ensure
       @reading = false
-      Process.kill("TSTP", Process.pid) if @suspend_pending
+      Process.kill(@signal_pending, Process.pid) if @signal_pending
     end
 
     def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
