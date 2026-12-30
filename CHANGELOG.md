@@ -16,7 +16,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
-- A resize there and back while an action started by a timer or a task runs, or in under 50 ms, writes the whole screen again: what another program wrote on it stayed. The first key after such a resize, and a key pressed within 50 ms of any resize, reaches the app at once instead of with the next key. ratacharm now handles SIGWINCH itself, in place of crossterm, and calls the handler a program set with `trap` before `Ratacharm.run`, but not one that native code set (ncurses); the README lists the limits that remain (ICH-799).
+- A resize there and back while an action started by a timer or a task runs, or in under 50 ms, writes the whole screen again: what another program wrote on it stayed. The first key after such a resize, and a key pressed within 50 ms of any resize, reaches the app at once instead of with the next key. ratacharm now handles SIGWINCH itself, in place of crossterm, and calls the block a program gave to `trap` before `Ratacharm.run`, but not a String of Ruby code or a handler that native code set (ncurses); the README lists the limits that remain (ICH-799).
 - An app whose terminal is resized while it is suspended no longer closes, now and then, with "Terminal is not initialized" when it resumes (ICH-799).
 - A resize while the first action or `screen_entered` runs redraws the app at the new size: it kept the size it started with, and clicks hit the old layout, until the next resize. A key or click that comes right after a resize now finds the app at the new size (ICH-583).
 - On Windows a no-break space typed with AltGr, or any other space that is not ASCII, goes into the text field: it came as a ctrl+alt chord (ICH-553).
