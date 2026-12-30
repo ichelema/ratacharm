@@ -29,7 +29,10 @@ generators stay Charming's.
 
 - Ruby 4.0 or later
 - [charming](https://rubygems.org/gems/charming) 0.4.x
-- [ratatui_ruby](https://github.com/setdef/RatatuiRuby) 1.5 (precompiled native gems)
+- [ratatui_ruby](https://github.com/setdef/RatatuiRuby) 1.5
+- On Ruby 4.1, Rust and a C compiler: ratatui_ruby 1.5.2 and commonmarker 2.10.1 (a
+  dependency of charming) have precompiled gems only up to Ruby 4.0, so they compile from
+  source
 
 ## Installation
 
