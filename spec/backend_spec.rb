@@ -476,6 +476,74 @@ RSpec.describe Ratacharm::Backend do
           end
         end
 
+        # The trap of SIGTSTP can run inside the read: with a busy thread the main one
+        # waits up to some 100 ms there for its turn to put the flag back.
+        context "when a SIGTSTP comes" do
+          let(:pty) { PTY.open }
+          let(:slave) { pty.last }
+          let(:backend) { on_tty(described_class.new, slave) }
+          let(:runtime) { Charming::Runtime.new(Charming::Application.new, backend: backend, renderer: Ratacharm::Renderer.new) }
+          let(:signals) { [] }
+
+          before do
+            require "io/nonblock"
+            slave.raw! # as crossterm holds it
+            allow(backend).to receive(:size).and_return([20, 4])
+            allow(Process).to receive(:kill) { |signal, pid| signals << [signal, pid, slave.nonblock?] }
+          end
+
+          after { pty.each(&:close) }
+
+          it "suspends the app after the read, with the shell's tty blocking" do
+            pty.first.write("j")
+            allow(RatatuiRuby).to receive(:poll_event) do
+              runtime.send(:suspend) # what the TSTP trap runs
+              expect(signals).to be_empty
+              j
+            end
+
+            expect(backend.read_event.key).to eq(:j)
+            expect(signals).to eq([["TSTP", Process.pid, false]])
+            runtime.send(:suspend) # the trap of the signal that came again
+            expect(signals.last).to eq(["STOP", Process.pid, false])
+          end
+
+          # On SIGCONT the app can read before the trap that takes the terminal back:
+          # the tty still has the shell's echo.
+          it "reads without blocking before the resume takes the terminal back" do
+            pty.first.write("j")
+            during = []
+            allow(RatatuiRuby).to receive(:poll_event) do |timeout:|
+              during << [timeout, slave.nonblock?]
+              j
+            end
+            backend.read_event
+            slave.cooked!
+            backend.read_event
+
+            expect(during).to eq([[0.0, true], [0.0, true]])
+          end
+
+          it "suspends the app after a read that fails too, and only once" do
+            pty.first.write("j")
+            failed = false
+            allow(RatatuiRuby).to receive(:poll_event) do
+              next j if failed
+
+              failed = true
+              runtime.send(:suspend)
+              raise "read failed"
+            end
+
+            expect { backend.read_event }.to raise_error("read failed")
+            expect(signals).to eq([["TSTP", Process.pid, false]])
+            runtime.send(:suspend)
+            signals.clear
+            backend.read_event
+            expect(signals).to be_empty
+          end
+        end
+
         # ICH-589: crossterm queues its own SIGWINCH and, when a key comes next, the
         # same wait reports both: it returns the resize, leaves the key unread, and
         # (mio is edge-triggered) never sees the tty ready again until more bytes
