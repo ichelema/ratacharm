@@ -1045,6 +1045,7 @@ RSpec.describe Ratacharm::Backend do
 
       it "ends a session a later SIGCONT started before it raises the failed resume's error" do
         backend = on_tty(described_class.new, @slave)
+        backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
         fail_init
         expect { backend.resume }.to raise_failure
         allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
