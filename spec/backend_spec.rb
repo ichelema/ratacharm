@@ -926,6 +926,32 @@ RSpec.describe Ratacharm::Backend do
         expect(RatatuiRuby.terminal_active?).to be true
       end
 
+      # ICH-770: after a failed start crossterm takes raw mode as on, and the next
+      # init_terminal of the process leaves the tty as it is.
+      [true, false].each do |echo|
+        it "puts the tty in raw mode when init_terminal did not, with the shell's echo #{echo ? "on" : "off"}" do
+          @slave.echo = echo
+          allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+
+          on_tty(described_class.new, @slave).enter_alt_screen
+
+          expect(tty_modes(@slave)).to eq(%w[-echo -icanon -isig])
+        end
+      end
+
+      # crossterm keeps no such state there, and IO.console is the console of
+      # whoever runs the specs.
+      it "leaves raw mode to crossterm on Windows" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(@slave)
+        modes = tty_modes(@slave)
+        allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+
+        on_tty(described_class.new, @slave).enter_alt_screen
+
+        expect(tty_modes(@slave)).to eq(modes)
+      end
+
       it "raises init_terminal's error when the mode cannot go back" do
         fail_init
         allow(@slave).to receive(:console_mode=).and_raise(Errno::EIO)

@@ -138,12 +138,15 @@ module Ratacharm
     # init_terminal marks the session active and turns raw mode on before its
     # first write. When a write fails (stdout on /dev/full, a closed pipe), raw
     # mode stays on and restore_terminal finds no terminal to undo: the tty gets
-    # back its own mode here, and the session ends.
+    # back its own mode here, and the session ends. crossterm still takes raw mode
+    # as on for the rest of the process (not on Windows), and the next
+    # init_terminal leaves the tty as it is: raw! covers that start (ICH-770).
     def enter_alt_screen
       return if RatatuiRuby.terminal_active?
 
       mode = console_mode
       RatatuiRuby.init_terminal
+      quietly { tty&.raw! } unless Gem.win_platform?
       @any_motion = true
     rescue => error
       quietly { console.console_mode = mode if mode }
