@@ -82,26 +82,22 @@ RSpec.describe Ratacharm do
   end
 end
 
-# Ratacharm overrides and calls private internals of Charming, which keeps semver
-# only from 1.0: a new 0.x minor needs a run of the suite before the gemspec takes it.
 RSpec.describe "ratacharm.gemspec" do
-  it "takes charming 0.4.x only" do
+  def accepted(name, versions)
     gemspec = Gem::Specification.load(File.expand_path("../ratacharm.gemspec", __dir__))
-    charming = gemspec.dependencies.find { |dependency| dependency.name == "charming" }.requirement
+    requirement = gemspec.runtime_dependencies.find { |dependency| dependency.name == name }.requirement
+    versions.select { |version| requirement.satisfied_by?(Gem::Version.new(version)) }
+  end
 
-    accepted = %w[0.3.9 0.4.0 0.4.9 0.5.0].select { |version| charming.satisfied_by?(Gem::Version.new(version)) }
-
-    expect(accepted).to eq(%w[0.4.0 0.4.9])
+  # Ratacharm overrides and calls private internals of Charming, which keeps semver
+  # only from 1.0: a new 0.x minor needs a run of the suite before the gemspec takes it.
+  it "takes charming 0.4.x only" do
+    expect(accepted("charming", %w[0.3.9 0.4.0 0.4.9 0.5.0])).to eq(%w[0.4.0 0.4.9])
   end
 
   # The generators require it, and Ruby 4.1 no longer has it as a default gem. Ruby
   # 4.0.0 comes with 1.7.0, 4.0.7 with 1.8.1.
   it "declares prism, from the one of Ruby 4.0.0 to 2.x" do
-    gemspec = Gem::Specification.load(File.expand_path("../ratacharm.gemspec", __dir__))
-    prism = gemspec.runtime_dependencies.select { |dependency| dependency.name == "prism" }.map(&:requirement)
-
-    accepted = %w[1.6.0 1.7.0 1.8.1 2.3.0 3.0.0].select { |version| prism.any? { |requirement| requirement.satisfied_by?(Gem::Version.new(version)) } }
-
-    expect(accepted).to eq(%w[1.7.0 1.8.1 2.3.0])
+    expect(accepted("prism", %w[1.6.0 1.7.0 1.8.1 2.3.0 3.0.0])).to eq(%w[1.7.0 1.8.1 2.3.0])
   end
 end
