@@ -727,14 +727,16 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
   comes, or every 50 ms while crossterm leaves input unread (it reads 1 KB at a
   time).
 - While the app runs, ratacharm handles SIGWINCH in place of crossterm. It calls
-  the handler the program set before `Ratacharm.run`, and puts it back at the
-  end. A handler the app sets while it runs takes ratacharm's place: the app then
-  misses a resize that returns to the old size before it looks, so what another
-  program wrote on the screen stays until the next resize or SIGCONT it sees. At
-  the end that handler gives way to the one from before the start.
-- A program that calls `RatatuiRuby.poll_event` itself after `Ratacharm.run` gets
-  no `Resize` events: crossterm sets its SIGWINCH handler once per process, and
-  Ruby cannot put it back.
+  the handler the program set with `trap` before `Ratacharm.run`, and puts it back
+  at the end. A handler the app sets while it runs takes ratacharm's place: the
+  app then misses a resize that returns to the old size before it looks, so what
+  another program wrote on the screen stays until the next resize or SIGCONT it
+  sees. At the end that handler gives way to the one from before the start.
+- A SIGWINCH handler that native code set, such as the one of ncurses, gets no
+  signal from the start of `Ratacharm.run` to the end of the process: Ruby can
+  neither call it nor put it back. crossterm's own is one, set once per process: a
+  program that calls `RatatuiRuby.poll_event` itself after `Ratacharm.run` gets no
+  `Resize` events.
 
 ## Examples
 
