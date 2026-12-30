@@ -656,6 +656,17 @@ RSpec.describe Ratacharm::Backend do
       expect(backend.read_event(timeout: 0)).to be_nil
     end
 
+    it "puts the handler of before back only once" do
+      calls = []
+      backend.install_resize_handler
+      backend.restore_resize_handler
+      Signal.trap("WINCH") { calls << it }
+      backend.restore_resize_handler
+      winch
+
+      expect(calls.size).to eq(1)
+    end
+
     # Signal.trap answers nil for a handler Ruby did not set, such as crossterm's.
     it "stops listening on restore when Ruby does not know the handler of before" do
       allow(Signal).to receive(:trap).and_wrap_original do |trap, *args, &block|
