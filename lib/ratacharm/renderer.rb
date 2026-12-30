@@ -15,6 +15,13 @@ module Ratacharm
     # and the modifiers stay.
     NO_COLORS = RatatuiRuby::Widgets::Block.new(borders: [], style: RatatuiRuby::Style::Style.new(fg: :reset, bg: :reset, underline_color: :reset))
 
+    # Draws a body of any kind on the whole of a ClippedFrame.
+    def self.draw_body(body, frame)
+      return body.call(frame) if body.respond_to?(:call)
+
+      frame.render_widget(body.respond_to?(:draw) ? body : RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)), frame.area)
+    end
+
     # no_color: true is for a terminal with NO_COLOR set. ratatui writes a cell's
     # modifiers, then its colors, and there crossterm 0.29 writes a color as an
     # empty SGR, which resets the modifiers too: the focused row lost its bold.
@@ -27,7 +34,7 @@ module Ratacharm
     def render(body)
       wipe if @invalidated
       RatatuiRuby.draw do |frame|
-        draw_body(body, ClippedFrame.new(frame))
+        Renderer.draw_body(body, ClippedFrame.new(frame))
       ensure # a frame whose body raises is written too
         frame.render_widget(NO_COLORS, frame.area) if @no_color
       end
@@ -40,16 +47,6 @@ module Ratacharm
     def invalidate = @invalidated = true
 
     private
-
-    def draw_body(body, frame)
-      if body.respond_to?(:call)
-        body.call(frame)
-      elsif body.respond_to?(:draw)
-        body.draw(frame, frame.area)
-      else
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)), frame.area)
-      end
-    end
 
     # Terminal#clear, which RatatuiRuby doesn't expose: every cell differs between
     # the two frames, so the second one writes them all. It is plain blanks, like
