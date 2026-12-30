@@ -47,7 +47,7 @@ module Ratacharm
     # first poll_event, so that comes first, and a key it reads is kept. A resize
     # from before the trap (a slow screen_entered) shows only in the size.
     def install_resize_handler
-      return if !crossterm_tty? || hung_up?
+      return unless crossterm_tty?
 
       @peeked = translate(poll_now(0.0))
       @previous_winch = Signal.trap("WINCH") do |signal|
@@ -55,6 +55,11 @@ module Ratacharm
         @previous_winch.call(signal) if @previous_winch.respond_to?(:call)
       end || "DEFAULT" # nil: a handler Ruby did not set (crossterm's)
       @resized = true if winsize_changed?
+    rescue EOFError, SystemCallError, RuntimeError
+      # A hangup, no /dev/tty, an I/O error in crossterm. Runtime#run saves the
+      # session and restores the terminal only from its event loop on: the first
+      # read meets the error again there.
+      nil
     end
 
     # Runtime#restore_terminal calls this first.

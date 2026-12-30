@@ -697,6 +697,19 @@ RSpec.describe Ratacharm::Backend do
         expect_no_trap(backend)
         expect { backend.read_event }.to raise_error(EOFError)
       end
+
+      # Runtime#run calls it before the ensure that saves the session: a hangup in
+      # that instant, a /dev/tty out of reach, an I/O error in crossterm.
+      [EOFError, Errno::EACCES, RuntimeError].each do |error|
+        it "leaves the signal alone, and a #{error} for the first read to report" do
+          allow(backend).to receive(:hung_up?).and_return(false)
+          allow(backend).to receive(:poll_now).and_raise(error)
+
+          expect_no_trap(backend)
+          pty.first.write("j")
+          expect { backend.read_event }.to raise_error(error)
+        end
+      end
     end
   end
 

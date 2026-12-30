@@ -723,8 +723,9 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
   (Lithuanian) cannot type them in text fields.
 - If the terminal closes in the instant crossterm reads input, the app can
   still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
-  terminal. The app enters that read only when input arrives, or every 50 ms
-  while crossterm leaves input unread (it reads 1 KB at a time).
+  terminal. The app enters that read only as it starts, when input or a resize
+  comes, or every 50 ms while crossterm leaves input unread (it reads 1 KB at a
+  time).
 - While the app runs, ratacharm handles SIGWINCH in place of crossterm. It calls
   the handler the program set before `Ratacharm.run`, and puts it back at the
   end. A handler the app sets while it runs takes ratacharm's place: the app then
