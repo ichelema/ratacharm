@@ -93,4 +93,15 @@ RSpec.describe "ratacharm.gemspec" do
 
     expect(accepted).to eq(%w[0.4.0 0.4.9])
   end
+
+  # The generators require it, and Ruby 4.1 no longer has it as a default gem. Ruby
+  # 4.0.0 comes with 1.7.0, 4.0.7 with 1.8.1.
+  it "declares prism, from the one of Ruby 4.0.0 to 2.x" do
+    gemspec = Gem::Specification.load(File.expand_path("../ratacharm.gemspec", __dir__))
+    prism = gemspec.runtime_dependencies.select { |dependency| dependency.name == "prism" }.map(&:requirement)
+
+    accepted = %w[1.6.0 1.7.0 1.8.1 2.3.0 3.0.0].select { |version| prism.any? { |requirement| requirement.satisfied_by?(Gem::Version.new(version)) } }
+
+    expect(accepted).to eq(%w[1.7.0 1.8.1 2.3.0])
+  end
 end

@@ -21,5 +21,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "charming", "~> 0.4.0"
+  spec.add_dependency "prism", ">= 1.7", "< 3"
   spec.add_dependency "ratatui_ruby", "~> 1.5"
 end
