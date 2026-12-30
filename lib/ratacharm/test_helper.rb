@@ -168,9 +168,10 @@ module Ratacharm
     # are recorded, like Charming's MemoryBackend, not written to stdout.
     # Without suspend/resume the Runtime traps neither SIGTSTP nor SIGCONT:
     # ctrl+z and fg stop rspec like any process, and resume never opens the
-    # real terminal.
+    # real terminal. Without the resize handlers it does not trap SIGWINCH, which
+    # tells of the terminal of whoever runs the specs.
     class HeadlessBackend < Backend
-      undef_method :suspend, :resume
+      undef_method :suspend, :resume, :install_resize_handler, :restore_resize_handler
 
       attr_reader :escapes
 

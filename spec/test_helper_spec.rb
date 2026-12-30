@@ -210,6 +210,12 @@ RSpec.describe Ratacharm::TestHelper do
     expect(Signal).not_to have_received(:trap).with("CONT", any_args)
   end
 
+  # On a terminal left raw it would answer the resizes of whoever runs rspec.
+  it "never listens to the terminal's resizes" do
+    expect(Ratacharm::TestHelper::HeadlessBackend.new).not_to respond_to(:install_resize_handler)
+    expect(Ratacharm::TestHelper::HeadlessBackend.new).not_to respond_to(:restore_resize_handler)
+  end
+
   # Charming's at_exit hook held every Runtime, with its app and frames, until the process exited.
   it "lets each run_app's runtime be collected once it returns" do
     live = -> { GC.start.then { ObjectSpace.each_object(Charming::Runtime).count } }

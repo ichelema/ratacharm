@@ -39,6 +39,28 @@ module Ratacharm
 
     def disable_mouse_tracking = nil
 
+    # Runtime#setup_terminal calls this last. SIGWINCH alone tells of a resize
+    # that is back at the old size when the backend looks (ICH-799). The trap
+    # takes the signal from crossterm, which must not see it: given a resize and a
+    # key in one read, crossterm 0.29 returns the resize and leaves the key on the
+    # tty until more bytes come (ICH-589). crossterm sets its own handler in its
+    # first poll_event, so that comes first, and a key it reads is kept.
+    def install_resize_handler
+      return if !crossterm_tty? || hung_up?
+
+      @peeked = translate(poll_now(0.0))
+      @previous_winch = Signal.trap("WINCH") do |signal|
+        @resized = true
+        @previous_winch.call(signal) if @previous_winch.respond_to?(:call)
+      end || "DEFAULT" # nil: a handler Ruby did not set (crossterm's)
+    end
+
+    # Runtime#restore_terminal calls this first.
+    def restore_resize_handler
+      Signal.trap("WINCH", @previous_winch) if @previous_winch
+      @previous_winch = nil
+    end
+
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
       return size_event if @resized
@@ -85,7 +107,10 @@ module Ratacharm
       @resized = true
     end
 
+    # The app knows the size it gets here (Runtime#initialize, a ResizeEvent), so
+    # the waits compare the tty with this one.
     def size
+      winsize_changed? if crossterm_tty?
       rect = RatatuiRuby.get_terminal_size
       [rect.width, rect.height]
     end
@@ -137,12 +162,14 @@ module Ratacharm
     # Ruby, where signals interrupt it, and crossterm runs only when it has
     # something to read: bytes on the tty, or events left from its last read. A
     # hangup raises EOFError: Runtime#run's ensure saves the session and
-    # restores the terminal.
+    # restores the terminal. A resize that ends the wait goes before the input
+    # that came with it: the app would handle a click at the old size.
     def poll(timeout)
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
 
-      winsize_changed? unless @winsize # the size to compare with, before any key
-      return poll_now(timeout) if @buffered || tty.wait_readable(timeout)
+      ready = @buffered || tty.wait_readable(timeout)
+      return RatatuiRuby::Event::None.new if @resized
+      return poll_now(timeout) if ready
       return RatatuiRuby::Event::None.new unless winsize_changed?
 
       @resized = true
@@ -182,13 +209,14 @@ module Ratacharm
       true
     end
 
-    # crossterm learns of SIGWINCH only inside poll_event, which an idle backend
-    # doesn't call: the size comes from the tty instead. poll then lets crossterm
-    # take the resize it queued, while no key waits: when the next key came in
-    # the same wait, crossterm returned the resize and, its epoll being
-    # edge-triggered, never read the key until more bytes came (ICH-589). The
-    # kernel sends SIGWINCH when any field changes, so the pixel size counts too
-    # (IO#winsize has only rows and columns).
+    # Sees the resizes the trap misses: one before it was set, all of them once a
+    # trap of the app took its place, and those of a tty that is not the
+    # controlling one, which send no signal. poll then lets crossterm take a
+    # resize it queued before the trap, while no key waits: with a key in the same
+    # wait crossterm returns the resize and, its epoll being edge-triggered, never
+    # reads the key until more bytes come (ICH-589). The kernel sends SIGWINCH
+    # when any field changes, so the pixel size counts too (IO#winsize has only
+    # rows and columns).
     def winsize_changed?
       winsize = [0, 0, 0, 0].pack("S4")
       tty.ioctl(TIOCGWINSZ, winsize)

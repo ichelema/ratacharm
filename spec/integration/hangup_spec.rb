@@ -22,7 +22,11 @@ module HangupSpec
 
       key "space", :count
       key "s", :nap
+      key "t", :nap_in_timer
+      key "r", :nap_after_task
       key "x", :explode
+      timer :nap, every: 0.05, action: :nap, autostart: false
+      on_task :nap, action: :nap
 
       def show
         text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
@@ -34,8 +38,24 @@ module HangupSpec
         show
       end
 
+      # The title tells the spec that the slow action runs.
       def nap
+        stop_timer(:nap)
+        $stdout.write("\\e]2;napping\\a")
+        $stdout.flush
         sleep(0.6)
+        show
+      end
+
+      # Both draw: an action that renders nothing blanks the screen, and the nap's
+      # frame would then write the text again without any resize.
+      def nap_in_timer
+        start_timer(:nap)
+        show
+      end
+
+      def nap_after_task
+        run_task(:nap) { nil }
         show
       end
 
@@ -48,6 +68,60 @@ module HangupSpec
     end
 
     Ratacharm.run(PersistApp.new)
+  RUBY
+
+  # Shows the size the app knows. SLOW names the method whose first call takes
+  # long. Quits into a second run of the same process.
+  SIZE_APP = <<~RUBY
+    require "ratacharm"
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "t", :nap_in_timer
+      timer :nap, every: 0.05, action: :nap, autostart: false
+
+      def screen_entered = pause(:screen_entered)
+
+      def show
+        pause(:show)
+        text = "run\#{RUNS.size}:\#{screen.width}x\#{screen.height}"
+        draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), frame.area) })
+      end
+
+      def nap_in_timer
+        start_timer(:nap)
+        show
+      end
+
+      def nap
+        stop_timer(:nap)
+        pause(:nap)
+        show
+      end
+
+      private
+
+      def pause(name)
+        return if ENV["SLOW"] != name.to_s || PAUSED.include?([RUNS.size, name])
+
+        PAUSED << [RUNS.size, name]
+        $stdout.write("\\e]2;napping\\a")
+        $stdout.flush
+        sleep(0.6)
+      end
+    end
+
+    class SizeApp < Charming::Application
+      routes { root "home#show" }
+    end
+
+    RUNS = []
+    PAUSED = []
+    2.times do
+      RUNS << true
+      Ratacharm.run(SizeApp.new)
+    end
   RUBY
 
   # A Ruby script on its own PTY at 80x24. The child leads the session, so
@@ -177,6 +251,28 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     end
   end
 
+  # *slow*: the method of SIZE_APP whose first call takes long.
+  def with_size_app(slow)
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "app.rb")
+      File.write(script, HangupSpec::SIZE_APP)
+      with_app(script, env: {"SLOW" => slow}) { |app| yield app }
+    end
+  end
+
+  # Runs the block once the app is inside its slow action.
+  def while_napping(app)
+    expect(app.wait_for("napping")).to be(true), "the slow action never ran:\n#{app.output.inspect}"
+    yield
+    app.output.clear
+  end
+
+  def resize_there_and_back(app)
+    app.resize(20, 60)
+    sleep(0.1)
+    app.resize(24, 80)
+  end
+
   it "stops the app when its terminal closes" do
     with_app(hello) do |app|
       expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
@@ -250,6 +346,74 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
       app.output.clear
 
       expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+    end
+  end
+
+  # ICH-799: with no key to read the app never asked crossterm, which alone knew
+  # of the resize, and the size was the old one again.
+  {"a timer" => "t", "a task" => "r"}.each do |name, key|
+    it "writes the whole screen again after a resize there and back while the action of #{name} runs, and reads the next key" do
+      with_persist_app do |app|
+        app.write(key)
+        while_napping(app) { resize_there_and_back(app) }
+
+        expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+        app.write("\x03") # unbound ctrl+c quits
+        expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
+      end
+    end
+
+    it "reads a key pressed after a resize while the action of #{name} runs" do
+      with_persist_app do |app|
+        app.write(key)
+        while_napping(app) do
+          resize_there_and_back(app)
+          app.write("\x03") # unbound ctrl+c quits
+        end
+
+        expect(app.gone_within?(3)).to be(true), "the key never landed:\n#{app.output.inspect}"
+      end
+    end
+  end
+
+  it "reads the first key after SIGSTOP, a resize there and back, and SIGCONT" do
+    with_persist_app do |app|
+      sleep(0.3)
+      app.signal("STOP")
+      expect(app.stopped_within?(10)).to be(true), "never stopped"
+      resize_there_and_back(app)
+      app.signal("CONT")
+      sleep(0.3)
+      app.write("\x03") # unbound ctrl+c quits
+
+      expect(app.gone_within?(2)).to be(true), "the key never landed:\n#{app.output.inspect}"
+    end
+  end
+
+  # ICH-583: the size to compare with came from the first wait for input, after
+  # the resize: the app kept the size it started with until the next one.
+  %w[screen_entered show].each do |slow|
+    it "draws at the new size after a resize during a slow #{slow} at the start" do
+      with_size_app(slow) do |app|
+        while_napping(app) { app.resize(30, 100) }
+
+        expect(app.wait_for("run1:100x30", seconds: 3)).to be(true), "still at the old size:\n#{app.output.inspect}"
+      end
+    end
+  end
+
+  # crossterm sets its SIGWINCH handler once per process, in the first run.
+  it "sees a resize there and back in a second run of the same process, and reads the next key" do
+    with_size_app("nap") do |app|
+      expect(app.wait_for("run1:80x24")).to be(true), "no first run:\n#{app.output.inspect}"
+      app.write("\x03") # unbound ctrl+c quits
+      expect(app.wait_for("run2:80x24")).to be(true), "no second run:\n#{app.output.inspect}"
+      app.write("t")
+      while_napping(app) { resize_there_and_back(app) }
+
+      expect(app.wait_for("run2:80x24", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+      app.write("\x03")
+      expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
     end
   end
 
