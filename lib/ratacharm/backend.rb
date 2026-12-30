@@ -39,12 +39,49 @@ module Ratacharm
 
     def disable_mouse_tracking = nil
 
+    # Runtime#setup_terminal calls this last. SIGWINCH alone tells of a resize
+    # that is back at the old size when the backend looks (ICH-799). The trap
+    # takes the signal from crossterm, which must not see it: given a resize and a
+    # key in one read, crossterm 0.29 returns the resize and leaves the key on the
+    # tty until more bytes come (ICH-589). crossterm sets its own handler in its
+    # first poll_event, so that comes first, and a key it reads is kept.
+    def install_resize_handler
+      return unless crossterm_tty?
+
+      @peeked = translate(poll_now(0.0))
+      @previous_winch = Signal.trap("WINCH") do |signal|
+        @resized = true
+        @previous_winch.call(signal) if @previous_winch.respond_to?(:call)
+      end || "DEFAULT" # nil: a handler Ruby did not set (crossterm's)
+    rescue EOFError, SystemCallError, RuntimeError
+      # A hangup, no /dev/tty, an I/O error in crossterm. Runtime#run saves the
+      # session and restores the terminal only from its event loop on: the first
+      # read meets the error again there.
+      nil
+    end
+
+    # Runtime#restore_terminal calls this first.
+    def restore_resize_handler
+      Signal.trap("WINCH", @previous_winch) if @previous_winch
+      @previous_winch = nil
+    end
+
+    # A resize goes before the input that ended the wait, and before an event kept
+    # from an earlier read: the app would handle a click at the old size.
     def read_event(timeout: nil)
       raise @resume_error if @resume_error
+
+      @resized = true if @peeked && crossterm_tty? && winsize_changed?
+      @peeked ||= translate(poll(timeout || 0.05)) unless @resized
+      # On SIGCONT the main thread can get here before resume's trap, with no
+      # terminal to size or draw. Not a loop: a process SIGSTOP cannot stop (pid 1
+      # of a container) gets no SIGCONT, and must still quit on SIGTERM.
+      sleep(0.05) if @suspended
+      return if @suspended
       return size_event if @resized
 
       event, @peeked = @peeked, nil
-      event || translate(poll(timeout || 0.05))
+      event
     end
 
     # Charming's EventLoop drains a held key's auto-repeat while this is true
@@ -65,7 +102,10 @@ module Ratacharm
     end
 
     # Runtime#suspend (SIGTSTP) calls this before stopping the process.
-    def suspend = leave_alt_screen
+    def suspend
+      @suspended = true
+      leave_alt_screen
+    end
 
     # Runtime#resume (SIGCONT) calls this, then notify_resize for the repaint.
     # A failure raises in the trap, inside whatever the main thread runs: when
@@ -75,6 +115,7 @@ module Ratacharm
     def resume
       enter_alt_screen
       track_buttons_only
+      @suspended = false
     rescue => error
       @resume_error = error
       raise
@@ -85,7 +126,10 @@ module Ratacharm
       @resized = true
     end
 
+    # The app knows the size it gets here (Runtime#initialize, a ResizeEvent), so
+    # the waits compare the tty with this one.
     def size
+      winsize_changed? if crossterm_tty?
       rect = RatatuiRuby.get_terminal_size
       [rect.width, rect.height]
     end
@@ -141,12 +185,10 @@ module Ratacharm
     def poll(timeout)
       return RatatuiRuby.poll_event(timeout: timeout) unless crossterm_tty?
 
-      winsize_changed? unless @winsize # the size to compare with, before any key
-      return poll_now(timeout) if @buffered || tty.wait_readable(timeout)
-      return RatatuiRuby::Event::None.new unless winsize_changed?
-
-      @resized = true
-      poll_now(0.0)
+      ready = @buffered || tty.wait_readable(timeout)
+      # Not ||=, which would write over a signal that comes during the check.
+      @resized = ready = true if !@resized && winsize_changed?
+      ready ? poll_now(timeout) : RatatuiRuby::Event::None.new
     end
 
     # ponytail: a hangup between this check and poll_event still spins crossterm
@@ -182,13 +224,14 @@ module Ratacharm
       true
     end
 
-    # crossterm learns of SIGWINCH only inside poll_event, which an idle backend
-    # doesn't call: the size comes from the tty instead. poll then lets crossterm
-    # take the resize it queued, while no key waits: when the next key came in
-    # the same wait, crossterm returned the resize and, its epoll being
-    # edge-triggered, never read the key until more bytes came (ICH-589). The
-    # kernel sends SIGWINCH when any field changes, so the pixel size counts too
-    # (IO#winsize has only rows and columns).
+    # Sees the resizes the trap misses: one before it was set, all of them once a
+    # trap of the app took its place, and those of a tty that is not the
+    # controlling one, which send no signal. poll then lets crossterm take a
+    # resize it queued before the trap, while no key waits: with a key in the same
+    # wait crossterm returns the resize and, its epoll being edge-triggered, never
+    # reads the key until more bytes come (ICH-589). The kernel sends SIGWINCH
+    # when any field changes, so the pixel size counts too (IO#winsize has only
+    # rows and columns).
     def winsize_changed?
       winsize = [0, 0, 0, 0].pack("S4")
       tty.ioctl(TIOCGWINSZ, winsize)
@@ -293,10 +336,11 @@ module Ratacharm
 
     # Windows has no AltGr modifier: crossterm reports AltGr+ò as "@" with
     # ctrl+alt, and a real ctrl+alt+key the same way (the key's plain char).
-    # ASCII letters and digits stay chords; other visible chars are text, as
-    # Charming's TTY reads them. Unix terminals translate AltGr themselves.
+    # ASCII letters, digits and space stay chords; other chars are text, as
+    # Charming's TTY reads them, the no-break space some layouts type with AltGr
+    # included. Unix terminals translate AltGr themselves.
     def altgr_char?(code)
-      Gem.win_platform? && code.match?(/\A[[:graph:]&&[^A-Za-z0-9]]\z/)
+      Gem.win_platform? && code.match?(/\A[[:print:]&&[^A-Za-z0-9 ]]\z/)
     end
 
     def key_name(code, ctrl)

@@ -50,6 +50,77 @@ module HangupSpec
     Ratacharm.run(PersistApp.new)
   RUBY
 
+  # Shows the number of the run and the size the app knows, and quits into a
+  # second run of the same process. SLOW names a method that takes long.
+  SIZE_APP = <<~RUBY
+    require "ratacharm"
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "t", :nap_in_timer
+      key "r", :nap_after_task
+      key "k", :tell_size
+      timer :nap, every: 0.05, action: :nap, autostart: false
+      on_task :nap, action: :nap
+
+      def screen_entered
+        take_long if ENV["SLOW"] == "screen_entered"
+      end
+
+      def show
+        take_long if ENV["SLOW"] == "show"
+        text = "run\#{$run}:\#{screen.width}x\#{screen.height}"
+        draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), frame.area) })
+      end
+
+      # Both draw: an action that renders nothing blanks the screen, and the nap's
+      # frame would then write the text again without any resize.
+      def nap_in_timer
+        start_timer(:nap)
+        show
+      end
+
+      def nap_after_task
+        run_task(:nap) { nil }
+        show
+      end
+
+      def nap
+        stop_timer(:nap)
+        take_long
+        show
+      end
+
+      def tell_size
+        title("key:\#{screen.width}x\#{screen.height}")
+        show
+      end
+
+      private
+
+      def take_long
+        title("napping")
+        sleep(0.6)
+      end
+
+      # The title tells the spec what the app does.
+      def title(text)
+        $stdout.write("\\e]2;\#{text}\\a")
+        $stdout.flush
+      end
+    end
+
+    class SizeApp < Charming::Application
+      routes { root "home#show" }
+    end
+
+    1.upto(2) do |run|
+      $run = run
+      Ratacharm.run(SizeApp.new)
+    end
+  RUBY
+
   # A Ruby script on its own PTY at 80x24. The child leads the session, so
   # closing the master hangs up its controlling terminal like closing a window.
   class PtyApp
@@ -177,6 +248,30 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     end
   end
 
+  # *slow*: the method of SIZE_APP that takes long at the start.
+  def with_size_app(slow: nil)
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "app.rb")
+      File.write(script, HangupSpec::SIZE_APP)
+      with_app(script, env: {"SLOW" => slow}) do |app|
+        yield app
+      end
+    end
+  end
+
+  # Runs the block once the app is inside its slow action.
+  def while_napping(app)
+    expect(app.wait_for("napping")).to be(true), "the slow action never ran:\n#{app.output.inspect}"
+    yield
+    app.output.clear
+  end
+
+  def resize_there_and_back(app)
+    app.resize(20, 60)
+    sleep(0.1)
+    app.resize(24, 80)
+  end
+
   it "stops the app when its terminal closes" do
     with_app(hello) do |app|
       expect(app.wait_for("Ratacharm")).to be(true), "no first frame:\n#{app.output.inspect}"
@@ -250,6 +345,77 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
       app.output.clear
 
       expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+    end
+  end
+
+  # ICH-799: with no key to read the app never asked crossterm, which alone knew
+  # of the resize, and the size was the old one again. crossterm sets its SIGWINCH
+  # handler once per process, in the first run: the second one must see it too.
+  {"a timer" => "t", "a task" => "r"}.each do |name, key|
+    it "writes the whole screen again after a resize there and back while the action of #{name} runs, and reads the next key, in two runs" do
+      with_size_app do |app|
+        1.upto(2) do |run|
+          expect(app.wait_for("run#{run}:80x24")).to be(true), "no run #{run}:\n#{app.output.inspect}"
+          app.write(key)
+          while_napping(app) { resize_there_and_back(app) }
+
+          expect(app.wait_for("run#{run}:80x24", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+          app.write("\x03") # unbound ctrl+c quits
+        end
+
+        expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
+      end
+    end
+
+    it "reads a key pressed after a resize while the action of #{name} runs" do
+      with_size_app do |app|
+        expect(app.wait_for("run1:80x24")).to be(true), "no first frame:\n#{app.output.inspect}"
+        app.write(key)
+        while_napping(app) do
+          resize_there_and_back(app)
+          app.write("\x03") # unbound ctrl+c quits
+        end
+
+        expect(app.wait_for("run2:", seconds: 3)).to be(true), "the key never landed:\n#{app.output.inspect}"
+      end
+    end
+  end
+
+  it "reads the first key after SIGSTOP, a resize there and back, and SIGCONT" do
+    with_persist_app do |app|
+      sleep(0.3)
+      app.signal("STOP")
+      expect(app.stopped_within?(10)).to be(true), "never stopped"
+      resize_there_and_back(app)
+      app.signal("CONT")
+      sleep(0.3)
+      app.write("\x03") # unbound ctrl+c quits
+
+      expect(app.gone_within?(2)).to be(true), "the key never landed:\n#{app.output.inspect}"
+    end
+  end
+
+  # ICH-583: the size to compare with came from the first wait for input, after
+  # the resize: the app kept the size it started with until the next one.
+  %w[screen_entered show].each do |slow|
+    it "draws at the new size after a resize during a slow #{slow} at the start" do
+      with_size_app(slow: slow) do |app|
+        while_napping(app) { app.resize(30, 100) }
+
+        expect(app.wait_for("run1:100x30", seconds: 3)).to be(true), "still at the old size:\n#{app.output.inspect}"
+      end
+    end
+
+    it "handles a key pressed after a resize during a slow #{slow} at the new size" do
+      with_size_app(slow: slow) do |app|
+        while_napping(app) do
+          app.resize(30, 100)
+          app.write("k")
+        end
+
+        expect(app.wait_for("key:", seconds: 5)).to be(true), "the key never landed:\n#{app.output.inspect}"
+        expect(app.output).to include("key:100x30")
+      end
     end
   end
 

@@ -717,21 +717,27 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
 - On Windows, bundler cannot run `exe/` files directly: use
   `bundle exec ruby exe/NAME`.
 - On Windows, crossterm reports AltGr as ctrl+alt, so ctrl+alt with a visible
-  character types it (`@`, `{`, `€`, `ą`, also `,` for ctrl+alt+comma). ctrl+alt
-  with an ASCII letter, an ASCII digit or space stays a chord, so layouts that
-  type digits with AltGr (Lithuanian) cannot type them in text fields.
+  character or a space that is not ASCII (the no-break space) types it (`@`, `{`,
+  `€`, `ą`, also `,` for ctrl+alt+comma). ctrl+alt with an ASCII letter, an ASCII
+  digit or the plain space stays a chord, so layouts that type digits with AltGr
+  (Lithuanian) cannot type them in text fields.
 - If the terminal closes in the instant crossterm reads input, the app can
   still hang at 100% CPU until SIGKILL: crossterm 0.29 loops forever on a closed
-  terminal. The app enters that read only when input arrives, or every 50 ms
-  while crossterm leaves input unread (it reads 1 KB at a time).
-- A key pressed within about 50 ms of a terminal resize can stay unread until
-  the next key: crossterm 0.29 reports the resize and leaves the key on the
-  terminal. The app hands crossterm the resize as soon as it sees the new size,
-  at most 50 ms later. The same holds after a resize that returns to the old
-  size within 50 ms, or while a slow action started by a timer or a task runs:
-  the app does not see that resize, so it does not repaint the whole screen
-  either, and what another program wrote on it stays until the next resize or
-  SIGCONT the app sees.
+  terminal. The app enters that read only as it starts, when input or a resize
+  comes, or every 50 ms while crossterm leaves input unread (it reads 1 KB at a
+  time).
+- While the app runs, ratacharm handles SIGWINCH in place of crossterm. It calls
+  the block, or the object with `call`, the program gave to `trap` before
+  `Ratacharm.run`, but not a String of Ruby code; at the end it puts any of them
+  back. A handler the app sets while it runs takes ratacharm's place: the app then
+  misses a resize that returns to the old size before it looks, so what another
+  program wrote on the screen stays until the next resize or SIGCONT it sees. At
+  the end that handler gives way to the one from before the start.
+- A SIGWINCH handler that native code set, such as the one of ncurses, gets no
+  signal from the start of `Ratacharm.run` to the end of the process: Ruby can
+  neither call it nor put it back. crossterm's own is one, set once per process: a
+  program that calls `RatatuiRuby.poll_event` itself after `Ratacharm.run` gets no
+  `Resize` events.
 
 ## Examples
 

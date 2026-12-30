@@ -9,11 +9,18 @@ RSpec.describe Ratacharm::Backend do
   let(:tty) { IO.pipe.tap { |_, writer| writer.write("x") } }
   let(:idle) { IO.pipe }
   let(:backend) { on_tty(described_class.new) }
+  let(:none) { RatatuiRuby::Event::None.new }
+  let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
 
   after { [*tty, *idle].each { |io| io.close unless io.closed? } }
 
   def on_tty(backend, io = tty.first)
     backend.tap { allow(it).to receive(:tty).and_return(io) }
+  end
+
+  def terminal_size(width, height)
+    allow(RatatuiRuby).to receive(:get_terminal_size)
+      .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: height))
   end
 
   def translate(event, backend: self.backend)
@@ -94,6 +101,13 @@ RSpec.describe Ratacharm::Backend do
         expect(fields(key("\\", :ctrl, :alt))).to eq([:"\\", "\\", false, false, false])
       end
 
+      # ICH-553: they came as chords with no char, which no text field types.
+      it "types every space but the ASCII one" do
+        ["\u00A0", "\u1680", "\u2000", "\u200A", "\u202F", "\u205F", "\u3000"].each do |space|
+          expect(fields(key(space, :ctrl, :alt))).to eq([space.to_sym, space, false, false, false])
+        end
+      end
+
       it "keeps ctrl+alt letters, digits and space as chords, and ctrl or alt alone as before" do
         expect(fields(key("a", :ctrl, :alt))).to eq([:a, nil, true, true, false])
         expect(fields(key("A", :ctrl, :alt, :shift))).to eq([:a, nil, true, true, false])
@@ -108,6 +122,8 @@ RSpec.describe Ratacharm::Backend do
       allow(Gem).to receive(:win_platform?).and_return(false)
       expect(fields(key("@", :ctrl, :alt))).to eq([:"@", nil, true, true, false])
       expect(fields(key(" ", :ctrl, :alt))).to eq([:space, nil, true, true, false])
+      no_break = "\u00A0"
+      expect(fields(key(no_break, :ctrl, :alt))).to eq([no_break.to_sym, nil, true, true, false])
     end
 
     it "produces the binding signatures Charming resolves" do
@@ -304,8 +320,6 @@ RSpec.describe Ratacharm::Backend do
   # ENV-1: crossterm spun forever, without the GVL, on a hung-up tty, so no
   # signal trap ran. The wait happens in Ruby; crossterm only reads what is there.
   describe "waiting for input" do
-    let(:none) { RatatuiRuby::Event::None.new }
-    let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
     let(:k) { RatatuiRuby::Event::Key.new(code: "k", modifiers: []) }
     let(:waiting) { on_tty(described_class.new, idle.first) }
 
@@ -419,10 +433,14 @@ RSpec.describe Ratacharm::Backend do
             master, slave = pty
             slave.raw! # as crossterm holds it
             master.winsize = [24, 80]
-            on_tty(described_class.new, slave).tap { allow(it).to receive(:size).and_return([100, 30]) }
+            on_tty(described_class.new, slave)
           end
 
-          before { allow(RatatuiRuby).to receive(:resize_terminal) }
+          before do
+            allow(RatatuiRuby).to receive(:resize_terminal)
+            terminal_size(100, 30)
+          end
+
           after { pty.each(&:close) }
 
           def resize_while_idle
@@ -449,11 +467,10 @@ RSpec.describe Ratacharm::Backend do
             expect(backend.read_event(timeout: 0)).to eq(resized)
           end
 
-          it "reports the resize on the next read when crossterm has nothing yet" do
+          it "reports the resize when crossterm has nothing yet" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(none)
             resize_while_idle
 
-            expect(backend.read_event(timeout: 0)).to be_nil
             expect(backend.read_event(timeout: 0)).to eq(resized)
             expect(backend.read_event(timeout: 0)).to be_nil
             expect(RatatuiRuby).to have_received(:poll_event).once
@@ -463,7 +480,7 @@ RSpec.describe Ratacharm::Backend do
           # then a resize, and that wait took the new size as the old one.
           it "sees a resize that comes before the first idle wait" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none, crossterm_resize, none)
-            backend # the tty, raw at 80x24
+            backend.size # Runtime#initialize, at 80x24
             pty.first.write("j")
 
             expect(backend.read_event(timeout: 0).key).to eq(:j)
@@ -473,12 +490,33 @@ RSpec.describe Ratacharm::Backend do
             expect(backend.read_event(timeout: 0)).to eq(resized)
           end
 
-          it "hands over a key crossterm read meanwhile, then the resize" do
+          # ICH-583: a first action that took long left the app at the old size.
+          it "sees a resize that comes after the Runtime read the size, before the first read" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(crossterm_resize, none)
+            backend.size
+            pty.first.winsize = [30, 100]
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0)).to be_nil
+          end
+
+          # No signal here, as once the app has set its own trap: the app handled
+          # the key, or a click, at the old size.
+          it "reports the resize, then a key that waits on the tty" do
+            allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none)
+            resize_while_idle
+            pty.first.write("j")
+
+            expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
+          end
+
+          it "reports the resize, then a key crossterm read meanwhile" do
             allow(RatatuiRuby).to receive(:poll_event).with(timeout: 0.0).and_return(j, none)
             resize_while_idle
 
-            expect(backend.read_event(timeout: 0).key).to eq(:j)
             expect(backend.read_event(timeout: 0)).to eq(resized)
+            expect(backend.read_event(timeout: 0).key).to eq(:j)
           end
         end
 
@@ -499,11 +537,261 @@ RSpec.describe Ratacharm::Backend do
     end
   end
 
+  # ICH-799: a resize there and back leaves the size as it was, so only the signal
+  # tells the backend. Runtime calls both methods, around the event loop.
+  describe "SIGWINCH", skip: Gem.win_platform? && "Windows has no SIGWINCH" do
+    let(:pty) { PTY.open }
+    let(:resized) { Charming::Events::ResizeEvent.new(width: 80, height: 24) }
+    let(:backend) do
+      pty.last.raw! # as crossterm holds it
+      on_tty(described_class.new, pty.last)
+    end
+
+    around do |example|
+      require "pty"
+      before = Signal.trap("WINCH", "DEFAULT")
+      example.run
+    ensure
+      Signal.trap("WINCH", before || "DEFAULT")
+    end
+
+    before do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(none)
+      terminal_size(80, 24)
+    end
+
+    after { pty.each { it.close unless it.closed? } }
+
+    def winch = Process.kill("WINCH", Process.pid)
+
+    it "reports a resize that leaves the size as it was, once" do
+      backend.size
+      backend.install_resize_handler
+      winch
+
+      expect(backend.input_pending?).to be true
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+      expect(backend.read_event(timeout: 0)).to be_nil
+    end
+
+    it "reports a resize to a new size once, though the signal and the size both tell of it" do
+      backend.size
+      backend.install_resize_handler
+      pty.first.winsize = [30, 100]
+      winch
+
+      expect(Array.new(3) { backend.read_event(timeout: 0) }).to eq([resized, nil, nil])
+    end
+
+    # The app would handle a click at the old size, and crossterm, given both in
+    # one read, would leave the key on the tty (ICH-589).
+    it "reports the resize before a key that comes in the same wait" do
+      backend.install_resize_handler
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      allow(pty.last).to receive(:wait_readable).and_call_original
+      expect(pty.last).to receive(:wait_readable).with(0.05).once do
+        pty.first.write("j")
+        winch
+        pty.last
+      end
+
+      expect(backend.read_event).to eq(resized)
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    # During a slow screen_entered nothing listens to the signal yet.
+    it "reports a resize from before the app started, then a key typed after it" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.winsize = [30, 100]
+      pty.first.write("j")
+      backend.install_resize_handler
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    # Without the signal, as once the app has set its own trap.
+    it "reports a resize, then the key kept since the start" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.write("j")
+      backend.install_resize_handler
+      Signal.trap("WINCH", "IGNORE")
+      pty.first.winsize = [30, 100]
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    it "reports a second resize, then the key kept behind the first one" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      backend.size
+      pty.first.write("j")
+      2.times do |time|
+        pty.first.winsize = [30 + time, 100]
+        expect(backend.read_event(timeout: 0)).to eq(resized)
+      end
+
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    # On SIGCONT the app can run before the trap that takes the terminal back, and
+    # RatatuiRuby has no size to give without one: the app closed.
+    ["with the signal", "that sends no signal"].each do |name|
+      it "waits for the resume to report a resize #{name} while the app is suspended" do
+        active = true
+        allow(RatatuiRuby).to receive(:terminal_active?) { active }
+        allow(RatatuiRuby).to receive(:restore_terminal) { active = false }
+        allow(RatatuiRuby).to receive(:init_terminal) { active = true }
+        allow(RatatuiRuby).to receive(:get_terminal_size) do
+          raise RatatuiRuby::Error::Terminal, "Terminal is not initialized" unless active
+
+          RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 80, height: 24)
+        end
+        backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+        backend.size
+        backend.install_resize_handler
+        backend.suspend
+        pty.first.winsize = [30, 100]
+        winch if name == "with the signal"
+        resumer = Thread.new { sleep(0.01) && backend.resume }
+
+        expect(Timeout.timeout(2) { backend.read_event(timeout: 0) }).to eq(resized)
+        expect(active).to be true
+      ensure
+        resumer&.join
+      end
+    end
+
+    # Runtime sees SIGTERM only between two reads.
+    it "goes back to the event loop when no resume comes" do
+      allow(RatatuiRuby).to receive(:terminal_active?).and_return(false)
+      backend.install_resize_handler
+      backend.suspend
+      winch
+
+      expect(Timeout.timeout(2) { backend.read_event(timeout: 0) }).to be_nil
+    end
+
+    it "keeps a signal that comes while it compares the sizes" do
+      backend.size
+      backend.install_resize_handler
+      allow(pty.last).to receive(:ioctl).and_wrap_original do |ioctl, *args|
+        winch
+        ioctl.call(*args)
+      end
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+    end
+
+    # crossterm sets its own handler in its first poll_event.
+    it "still gets the signal once crossterm has started" do
+      start = ->(**) { Signal.trap("WINCH", "IGNORE") && none }
+      allow(RatatuiRuby).to receive(:poll_event).and_invoke(start, ->(**) { none })
+      backend.install_resize_handler
+      pty.first.write("j")
+      backend.read_event(timeout: 0)
+      winch
+
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+    end
+
+    it "keeps a key typed before the app started" do
+      allow(RatatuiRuby).to receive(:poll_event).and_return(j, none)
+      pty.first.write("j")
+      backend.install_resize_handler
+
+      expect(backend.read_event(timeout: 0).key).to eq(:j)
+    end
+
+    it "calls the handler the app had, with the signal's number, and puts it back" do
+      calls = []
+      Signal.trap("WINCH") { calls << it }
+      backend.install_resize_handler
+      winch
+      expect(calls).to eq([Signal.list["WINCH"]])
+      expect(backend.read_event(timeout: 0)).to eq(resized)
+
+      backend.restore_resize_handler
+      winch
+      expect(calls.size).to eq(2)
+      expect(backend.read_event(timeout: 0)).to be_nil
+    end
+
+    it "puts the handler of before back only once" do
+      calls = []
+      backend.install_resize_handler
+      backend.restore_resize_handler
+      Signal.trap("WINCH") { calls << it }
+      backend.restore_resize_handler
+      winch
+
+      expect(calls.size).to eq(1)
+    end
+
+    # Signal.trap answers nil for a handler Ruby did not set, such as crossterm's.
+    it "stops listening on restore when Ruby does not know the handler of before" do
+      allow(Signal).to receive(:trap).and_wrap_original do |trap, *args, &block|
+        trap.call(*args, &block)
+        nil
+      end
+      backend.install_resize_handler
+      backend.restore_resize_handler
+      winch
+
+      expect(backend.read_event(timeout: 0)).to be_nil
+    end
+
+    context "where crossterm does not read a tty" do
+      before { allow(Signal).to receive(:trap).and_call_original }
+
+      def expect_no_trap(backend)
+        backend.install_resize_handler
+        backend.restore_resize_handler
+
+        expect(Signal).not_to have_received(:trap)
+        expect(RatatuiRuby).not_to have_received(:poll_event)
+      end
+
+      it "leaves the signal alone without a tty, or on one with echo on (the shell's)" do
+        expect_no_trap(on_tty(described_class.new, nil))
+        expect_no_trap(on_tty(described_class.new, pty.last))
+      end
+
+      it "leaves the signal alone on Windows" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        expect_no_trap(backend)
+      end
+
+      it "leaves the signal alone on a closed terminal, for the first read to report" do
+        backend
+        pty.first.close
+
+        expect_no_trap(backend)
+        expect { backend.read_event }.to raise_error(EOFError)
+      end
+
+      # Runtime#run calls it before the ensure that saves the session: a hangup in
+      # that instant, a /dev/tty out of reach, an I/O error in crossterm.
+      [EOFError, Errno::EACCES, RuntimeError].each do |error|
+        it "leaves the signal alone, and a #{error} for the first read to report" do
+          allow(backend).to receive(:hung_up?).and_return(false)
+          allow(backend).to receive(:poll_now).and_raise(error)
+
+          expect_no_trap(backend)
+          pty.first.write("j")
+          expect { backend.read_event }.to raise_error(error)
+        end
+      end
+    end
+  end
+
   describe "terminal lifecycle" do
-    it "reads the size as [width, height] from the live terminal" do
-      allow(RatatuiRuby).to receive(:get_terminal_size)
-        .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 100, height: 40))
+    it "reads the size as [width, height] from the live terminal, with or without a tty" do
+      terminal_size(100, 40)
       expect(backend.size).to eq([100, 40])
+      expect(on_tty(described_class.new, nil).size).to eq([100, 40])
     end
 
     it "maps the alt screen onto init/restore without double-initializing" do

@@ -185,7 +185,7 @@ module Ratacharm
 
       private
 
-      def poll(timeout) = RatatuiRuby.poll_event(timeout: timeout)
+      def crossterm_tty? = false
     end
 
     # run_app's runtime: Charming's at_exit hook would keep every run, with its
