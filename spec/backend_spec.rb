@@ -636,6 +636,44 @@ RSpec.describe Ratacharm::Backend do
       expect(backend.read_event(timeout: 0).key).to eq(:j)
     end
 
+    # On SIGCONT the app can run before the trap that takes the terminal back, and
+    # RatatuiRuby has no size to give without one: the app closed.
+    ["with the signal", "that sends no signal"].each do |name|
+      it "waits for the resume to report a resize #{name} while the app is suspended" do
+        active = true
+        allow(RatatuiRuby).to receive(:terminal_active?) { active }
+        allow(RatatuiRuby).to receive(:restore_terminal) { active = false }
+        allow(RatatuiRuby).to receive(:init_terminal) { active = true }
+        allow(RatatuiRuby).to receive(:get_terminal_size) do
+          raise RatatuiRuby::Error::Terminal, "Terminal is not initialized" unless active
+
+          RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 80, height: 24)
+        end
+        backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+        backend.size
+        backend.install_resize_handler
+        backend.suspend
+        pty.first.winsize = [30, 100]
+        winch if name == "with the signal"
+        resumer = Thread.new { sleep(0.01) && backend.resume }
+
+        expect(Timeout.timeout(2) { backend.read_event(timeout: 0) }).to eq(resized)
+        expect(active).to be true
+      ensure
+        resumer&.join
+      end
+    end
+
+    # Runtime sees SIGTERM only between two reads.
+    it "goes back to the event loop when no resume comes" do
+      allow(RatatuiRuby).to receive(:terminal_active?).and_return(false)
+      backend.install_resize_handler
+      backend.suspend
+      winch
+
+      expect(Timeout.timeout(2) { backend.read_event(timeout: 0) }).to be_nil
+    end
+
     it "keeps a signal that comes while it compares the sizes" do
       backend.size
       backend.install_resize_handler

@@ -73,6 +73,11 @@ module Ratacharm
 
       @resized = true if @peeked && crossterm_tty? && winsize_changed?
       @peeked ||= translate(poll(timeout || 0.05)) unless @resized
+      # On SIGCONT the main thread can get here before resume's trap, with no
+      # terminal to size or draw. Not a loop: a process SIGSTOP cannot stop (pid 1
+      # of a container) gets no SIGCONT, and must still quit on SIGTERM.
+      sleep(0.05) if @suspended
+      return if @suspended
       return size_event if @resized
 
       event, @peeked = @peeked, nil
@@ -97,7 +102,10 @@ module Ratacharm
     end
 
     # Runtime#suspend (SIGTSTP) calls this before stopping the process.
-    def suspend = leave_alt_screen
+    def suspend
+      @suspended = true
+      leave_alt_screen
+    end
 
     # Runtime#resume (SIGCONT) calls this, then notify_resize for the repaint.
     # A failure raises in the trap, inside whatever the main thread runs: when
@@ -107,6 +115,7 @@ module Ratacharm
     def resume
       enter_alt_screen
       track_buttons_only
+      @suspended = false
     rescue => error
       @resume_error = error
       raise
