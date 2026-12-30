@@ -22,11 +22,7 @@ module HangupSpec
 
       key "space", :count
       key "s", :nap
-      key "t", :nap_in_timer
-      key "r", :nap_after_task
       key "x", :explode
-      timer :nap, every: 0.05, action: :nap, autostart: false
-      on_task :nap, action: :nap
 
       def show
         text = (session[:presses] == 3) ? "HANGUP-NOW" : "presses=\#{session[:presses].to_i}"
@@ -38,24 +34,8 @@ module HangupSpec
         show
       end
 
-      # The title tells the spec that the slow action runs.
       def nap
-        stop_timer(:nap)
-        $stdout.write("\\e]2;napping\\a")
-        $stdout.flush
         sleep(0.6)
-        show
-      end
-
-      # Both draw: an action that renders nothing blanks the screen, and the nap's
-      # frame would then write the text again without any resize.
-      def nap_in_timer
-        start_timer(:nap)
-        show
-      end
-
-      def nap_after_task
-        run_task(:nap) { nil }
         show
       end
 
@@ -70,8 +50,8 @@ module HangupSpec
     Ratacharm.run(PersistApp.new)
   RUBY
 
-  # Shows the size the app knows. SLOW names the method whose first call takes
-  # long. Quits into a second run of the same process.
+  # Shows the number of the run and the size the app knows, and quits into a
+  # second run of the same process. SLOW names a method that takes long.
   SIZE_APP = <<~RUBY
     require "ratacharm"
 
@@ -79,33 +59,42 @@ module HangupSpec
       include Ratacharm::ControllerHelpers
 
       key "t", :nap_in_timer
+      key "r", :nap_after_task
       timer :nap, every: 0.05, action: :nap, autostart: false
+      on_task :nap, action: :nap
 
-      def screen_entered = pause(:screen_entered)
+      def screen_entered
+        take_long if ENV["SLOW"] == "screen_entered"
+      end
 
       def show
-        pause(:show)
-        text = "run\#{RUNS.size}:\#{screen.width}x\#{screen.height}"
+        take_long if ENV["SLOW"] == "show"
+        text = "run\#{$run}:\#{screen.width}x\#{screen.height}"
         draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), frame.area) })
       end
 
+      # Both draw: an action that renders nothing blanks the screen, and the nap's
+      # frame would then write the text again without any resize.
       def nap_in_timer
         start_timer(:nap)
         show
       end
 
+      def nap_after_task
+        run_task(:nap) { nil }
+        show
+      end
+
       def nap
         stop_timer(:nap)
-        pause(:nap)
+        take_long
         show
       end
 
       private
 
-      def pause(name)
-        return if ENV["SLOW"] != name.to_s || PAUSED.include?([RUNS.size, name])
-
-        PAUSED << [RUNS.size, name]
+      # The title tells the spec that the slow action runs.
+      def take_long
         $stdout.write("\\e]2;napping\\a")
         $stdout.flush
         sleep(0.6)
@@ -116,10 +105,8 @@ module HangupSpec
       routes { root "home#show" }
     end
 
-    RUNS = []
-    PAUSED = []
-    2.times do
-      RUNS << true
+    1.upto(2) do |run|
+      $run = run
       Ratacharm.run(SizeApp.new)
     end
   RUBY
@@ -251,12 +238,14 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     end
   end
 
-  # *slow*: the method of SIZE_APP whose first call takes long.
-  def with_size_app(slow)
+  # *slow*: the method of SIZE_APP that takes long at the start.
+  def with_size_app(slow: nil)
     Dir.mktmpdir do |dir|
       script = File.join(dir, "app.rb")
       File.write(script, HangupSpec::SIZE_APP)
-      with_app(script, env: {"SLOW" => slow}) { |app| yield app }
+      with_app(script, env: {"SLOW" => slow}) do |app|
+        yield app
+      end
     end
   end
 
@@ -350,28 +339,34 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
   end
 
   # ICH-799: with no key to read the app never asked crossterm, which alone knew
-  # of the resize, and the size was the old one again.
+  # of the resize, and the size was the old one again. crossterm sets its SIGWINCH
+  # handler once per process, in the first run: the second one must see it too.
   {"a timer" => "t", "a task" => "r"}.each do |name, key|
-    it "writes the whole screen again after a resize there and back while the action of #{name} runs, and reads the next key" do
-      with_persist_app do |app|
-        app.write(key)
-        while_napping(app) { resize_there_and_back(app) }
+    it "writes the whole screen again after a resize there and back while the action of #{name} runs, and reads the next key, in two runs" do
+      with_size_app do |app|
+        [1, 2].each do |run|
+          expect(app.wait_for("run#{run}:80x24")).to be(true), "no run #{run}:\n#{app.output.inspect}"
+          app.write(key)
+          while_napping(app) { resize_there_and_back(app) }
 
-        expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
-        app.write("\x03") # unbound ctrl+c quits
+          expect(app.wait_for("run#{run}:80x24", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
+          app.write("\x03") # unbound ctrl+c quits
+        end
+
         expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
       end
     end
 
     it "reads a key pressed after a resize while the action of #{name} runs" do
-      with_persist_app do |app|
+      with_size_app do |app|
+        expect(app.wait_for("run1:80x24")).to be(true), "no first frame:\n#{app.output.inspect}"
         app.write(key)
         while_napping(app) do
           resize_there_and_back(app)
           app.write("\x03") # unbound ctrl+c quits
         end
 
-        expect(app.gone_within?(3)).to be(true), "the key never landed:\n#{app.output.inspect}"
+        expect(app.wait_for("run2:", seconds: 3)).to be(true), "the key never landed:\n#{app.output.inspect}"
       end
     end
   end
@@ -394,26 +389,11 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
   # the resize: the app kept the size it started with until the next one.
   %w[screen_entered show].each do |slow|
     it "draws at the new size after a resize during a slow #{slow} at the start" do
-      with_size_app(slow) do |app|
+      with_size_app(slow: slow) do |app|
         while_napping(app) { app.resize(30, 100) }
 
         expect(app.wait_for("run1:100x30", seconds: 3)).to be(true), "still at the old size:\n#{app.output.inspect}"
       end
-    end
-  end
-
-  # crossterm sets its SIGWINCH handler once per process, in the first run.
-  it "sees a resize there and back in a second run of the same process, and reads the next key" do
-    with_size_app("nap") do |app|
-      expect(app.wait_for("run1:80x24")).to be(true), "no first run:\n#{app.output.inspect}"
-      app.write("\x03") # unbound ctrl+c quits
-      expect(app.wait_for("run2:80x24")).to be(true), "no second run:\n#{app.output.inspect}"
-      app.write("t")
-      while_napping(app) { resize_there_and_back(app) }
-
-      expect(app.wait_for("run2:80x24", seconds: 3)).to be(true), "no full repaint:\n#{app.output.inspect}"
-      app.write("\x03")
-      expect(app.gone_within?(2)).to be(true), "the key after the resize never landed:\n#{app.output.inspect}"
     end
   end
 
