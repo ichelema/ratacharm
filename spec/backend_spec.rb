@@ -9,11 +9,18 @@ RSpec.describe Ratacharm::Backend do
   let(:tty) { IO.pipe.tap { |_, writer| writer.write("x") } }
   let(:idle) { IO.pipe }
   let(:backend) { on_tty(described_class.new) }
+  let(:none) { RatatuiRuby::Event::None.new }
+  let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
 
   after { [*tty, *idle].each { |io| io.close unless io.closed? } }
 
   def on_tty(backend, io = tty.first)
     backend.tap { allow(it).to receive(:tty).and_return(io) }
+  end
+
+  def terminal_size(width, height)
+    allow(RatatuiRuby).to receive(:get_terminal_size)
+      .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: width, height: height))
   end
 
   def translate(event, backend: self.backend)
@@ -313,8 +320,6 @@ RSpec.describe Ratacharm::Backend do
   # ENV-1: crossterm spun forever, without the GVL, on a hung-up tty, so no
   # signal trap ran. The wait happens in Ruby; crossterm only reads what is there.
   describe "waiting for input" do
-    let(:none) { RatatuiRuby::Event::None.new }
-    let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
     let(:k) { RatatuiRuby::Event::Key.new(code: "k", modifiers: []) }
     let(:waiting) { on_tty(described_class.new, idle.first) }
 
@@ -433,8 +438,7 @@ RSpec.describe Ratacharm::Backend do
 
           before do
             allow(RatatuiRuby).to receive(:resize_terminal)
-            allow(RatatuiRuby).to receive(:get_terminal_size)
-              .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 100, height: 30))
+            terminal_size(100, 30)
           end
 
           after { pty.each(&:close) }
@@ -526,8 +530,6 @@ RSpec.describe Ratacharm::Backend do
   # ICH-799: a resize there and back leaves the size as it was, so only the signal
   # tells the backend. Runtime calls both methods, around the event loop.
   describe "SIGWINCH", skip: Gem.win_platform? && "Windows has no SIGWINCH" do
-    let(:none) { RatatuiRuby::Event::None.new }
-    let(:j) { RatatuiRuby::Event::Key.new(code: "j", modifiers: []) }
     let(:pty) { PTY.open }
     let(:resized) { Charming::Events::ResizeEvent.new(width: 80, height: 24) }
     let(:backend) do
@@ -545,8 +547,7 @@ RSpec.describe Ratacharm::Backend do
 
     before do
       allow(RatatuiRuby).to receive(:poll_event).and_return(none)
-      allow(RatatuiRuby).to receive(:get_terminal_size)
-        .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 80, height: 24))
+      terminal_size(80, 24)
     end
 
     after { pty.each { it.close unless it.closed? } }
@@ -591,12 +592,8 @@ RSpec.describe Ratacharm::Backend do
 
     # crossterm sets its own handler in its first poll_event.
     it "still gets the signal once crossterm has started" do
-      started = false
-      allow(RatatuiRuby).to receive(:poll_event) do
-        Signal.trap("WINCH", "IGNORE") unless started
-        started = true
-        none
-      end
+      start = ->(**) { Signal.trap("WINCH", "IGNORE") && none }
+      allow(RatatuiRuby).to receive(:poll_event).and_invoke(start, ->(**) { none })
       backend.install_resize_handler
       pty.first.write("j")
       backend.read_event(timeout: 0)
@@ -673,8 +670,7 @@ RSpec.describe Ratacharm::Backend do
 
   describe "terminal lifecycle" do
     it "reads the size as [width, height] from the live terminal, with or without a tty" do
-      allow(RatatuiRuby).to receive(:get_terminal_size)
-        .and_return(RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 100, height: 40))
+      terminal_size(100, 40)
       expect(backend.size).to eq([100, 40])
       expect(on_tty(described_class.new, nil).size).to eq([100, 40])
     end
