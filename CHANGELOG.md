@@ -16,6 +16,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- With `NO_COLOR` set, colored cells keep bold, reverse, underline and the other modifiers: the focused row of a List without a theme looked like any other. The app draws without colors, even after `RatatuiRuby::Terminal.force_color_output(true)`: to get them, remove `NO_COLOR` from `ENV` before `Ratacharm.run` (ICH-818).
 - On Ruby 4.1 the `ratacharm` command starts in every bundle: ratacharm now depends on prism, which is no longer a default gem there, and with minitest 5 the command stopped with "cannot load such file -- prism". The README says that on Ruby 4.1 ratatui_ruby and commonmarker compile from source and need Rust (ICH-879).
 - A resize there and back while an action started by a timer or a task runs, or in under 50 ms, writes the whole screen again: what another program wrote on it stayed. The first key after such a resize, and a key pressed within 50 ms of any resize, reaches the app at once instead of with the next key. ratacharm now handles SIGWINCH itself, in place of crossterm, and calls the block a program gave to `trap` before `Ratacharm.run`, but not a String of Ruby code or a handler that native code set (ncurses); the README lists the limits that remain (ICH-799).
 - An app whose terminal is resized while it is suspended no longer closes, now and then, with "Terminal is not initialized" when it resumes (ICH-799).

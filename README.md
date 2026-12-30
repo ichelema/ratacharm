@@ -707,6 +707,11 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
   field, under the chrome.
 - `Components::Image` needs a terminal with Kitty Unicode placeholders (Kitty,
   Ghostty). WezTerm and others show the fallback text.
+- With `NO_COLOR` set, `Ratacharm.run` draws without colors, even after
+  `RatatuiRuby::Terminal.force_color_output(true)`. An app that wants them (a
+  `--color=always` flag) removes `NO_COLOR` from `ENV` before `Ratacharm.run`.
+  After `force_color_output(false)` without `NO_COLOR`, colored cells still lose
+  bold, reverse and the other modifiers: crossterm 0.29 resets them.
 - Ratacharm does not send Charming's OSC 11 background query (crossterm owns
   the terminal input), so `Charming::UI::AdaptiveColor` follows `COLORFGBG` and
   otherwise assumes a dark background. Set

@@ -11,15 +11,25 @@ module Ratacharm
   class Renderer
     # Blank cells that differ from plain blanks in the buffer, not on the screen.
     HIDDEN_BLANKS = RatatuiRuby::Widgets::Block.new(borders: [], style: RatatuiRuby::Style::Style.new(modifiers: [:hidden]))
+    # Drawn over a frame, sets every color back to the terminal's own; the text
+    # and the modifiers stay.
+    NO_COLORS = RatatuiRuby::Widgets::Block.new(borders: [], style: RatatuiRuby::Style::Style.new(fg: :reset, bg: :reset, underline_color: :reset))
+
+    # no_color: true is for a terminal with NO_COLOR set. ratatui writes a cell's
+    # modifiers, then its colors, and there crossterm 0.29 writes a color as an
+    # empty SGR, which resets the modifiers too: the focused row lost its bold.
+    # Cells without colors have none to write. crossterm's main branch has the
+    # fix: this can go once ratatui_ruby is built with a release that has it.
+    def initialize(no_color: false)
+      @no_color = no_color
+    end
 
     def render(body)
       wipe if @invalidated
-      if body.respond_to?(:call)
-        RatatuiRuby.draw { |frame| body.call(ClippedFrame.new(frame)) }
-      elsif body.respond_to?(:draw)
-        RatatuiRuby.draw { |frame| body.draw(ClippedFrame.new(frame), frame.area) }
-      else
-        RatatuiRuby.draw(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)))
+      RatatuiRuby.draw do |frame|
+        draw_body(body, ClippedFrame.new(frame))
+      ensure # a frame whose body raises is written too
+        frame.render_widget(NO_COLORS, frame.area) if @no_color
       end
     end
 
@@ -30,6 +40,16 @@ module Ratacharm
     def invalidate = @invalidated = true
 
     private
+
+    def draw_body(body, frame)
+      if body.respond_to?(:call)
+        body.call(frame)
+      elsif body.respond_to?(:draw)
+        body.draw(frame, frame.area)
+      else
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)), frame.area)
+      end
+    end
 
     # Terminal#clear, which RatatuiRuby doesn't expose: every cell differs between
     # the two frames, so the second one writes them all. It is plain blanks, like

@@ -36,6 +36,44 @@ RSpec.describe Ratacharm::Renderer do
     end
   end
 
+  # ICH-818: integration/no_color_spec.rb reads what it changes on a terminal.
+  describe "with no_color: true" do
+    let(:styled) do
+      style = RatatuiRuby::Style::Style.new(fg: :red, bg: :blue, underline_color: :green, modifiers: %i[bold reversed])
+      RatatuiRuby::Widgets::Paragraph.new(text: "x", style: style)
+    end
+
+    # The first cell once the block has drawn.
+    def cell
+      headless(4, 1) do
+        yield described_class.new(no_color: true)
+        RatatuiRuby.get_cell_at(0, 0)
+      end
+    end
+
+    it "takes the colors off every kind of body, and keeps its text and modifiers" do
+      drawable = double
+      allow(drawable).to receive(:draw) { |frame, area| frame.render_widget(styled, area) }
+
+      [->(frame) { frame.render_widget(styled, frame.area) }, drawable, "\e[1;7;31;44mx\e[0m"].each do |body|
+        drawn = cell { |renderer| renderer.render(body) }
+
+        expect(drawn).to eq(RatatuiRuby::Buffer::Cell.new(symbol: "x", modifiers: %i[bold reversed]))
+      end
+    end
+
+    # RatatuiRuby writes the frame before it raises the error again.
+    it "takes them off a frame whose body fails halfway" do
+      body = lambda do |frame|
+        frame.render_widget(styled, frame.area)
+        raise "halfway"
+      end
+      drawn = cell { |renderer| expect { renderer.render(body) }.to raise_error("halfway") }
+
+      expect(drawn).to eq(RatatuiRuby::Buffer::Cell.new(symbol: "x", modifiers: %i[bold reversed]))
+    end
+  end
+
   # ICH-376: ratatui writes only the cells that differ from the frame before, so
   # what another program wrote on the screen stayed there. The test terminal
   # shows no stray output: the examples read the buffer after each draw instead.
