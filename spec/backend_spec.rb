@@ -371,13 +371,15 @@ RSpec.describe Ratacharm::Backend do
 
       # A large paste gives crossterm no event until its end, and the next piece can
       # come right after crossterm found the tty empty, many times over: the whole
-      # timeout there made the paste slow.
-      it "goes on reading a paste that comes in pieces, without waiting the timeout" do
+      # timeout there made the paste slow. The pauses are read, not timed: a busy
+      # machine makes each one longer.
+      it "goes on reading a paste that comes in pieces, with a pause of 1 ms at most" do
         allow(RatatuiRuby).to receive(:poll_event).and_return(*Array.new(20) { none }, j)
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        pauses = []
+        allow(backend).to receive(:sleep) { pauses << it }
 
         expect(Timeout.timeout(5) { backend.read_event(timeout: 1) }.key).to eq(:j)
-        expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 0.5
+        expect(pauses.max).to be <= 0.001
       end
 
       it "asks crossterm once when it may not wait" do
@@ -489,7 +491,10 @@ RSpec.describe Ratacharm::Backend do
             require "io/nonblock"
             slave.raw! # as crossterm holds it
             allow(backend).to receive(:size).and_return([20, 4])
-            allow(Process).to receive(:kill) { |signal, pid| signals << [signal, pid, slave.nonblock?] }
+            allow(Process).to receive(:kill) do |signal, pid|
+              signals << [signal, pid, slave.nonblock?]
+              runtime.send(:suspend) if signal == "TSTP" # its trap runs before kill returns
+            end
           end
 
           after { pty.each(&:close) }
@@ -502,10 +507,8 @@ RSpec.describe Ratacharm::Backend do
               j
             end
 
-            expect(backend.read_event.key).to eq(:j)
-            expect(signals).to eq([["TSTP", Process.pid, false]])
-            runtime.send(:suspend) # the trap of the signal that came again
-            expect(signals.last).to eq(["STOP", Process.pid, false])
+            expect(backend.read_event).to be_nil # the key waits for the resume
+            expect(signals).to eq([["TSTP", Process.pid, false], ["STOP", Process.pid, false]])
           end
 
           # On SIGCONT the app can read before the trap that takes the terminal back:
@@ -536,11 +539,8 @@ RSpec.describe Ratacharm::Backend do
             end
 
             expect { backend.read_event }.to raise_error("read failed")
-            expect(signals).to eq([["TSTP", Process.pid, false]])
-            runtime.send(:suspend)
-            signals.clear
             backend.read_event
-            expect(signals).to be_empty
+            expect(signals).to eq([["TSTP", Process.pid, false], ["STOP", Process.pid, false]])
           end
         end
 

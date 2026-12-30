@@ -253,6 +253,20 @@ RSpec.describe Ratacharm::Patches do
         expect(log).to eq([:draw, :drawn, "STOP"])
       end
     end
+
+    # The patch is on Charming's Runtime: an app that loads ratacharm can still run
+    # on Charming's own backend, which has no read to wait for.
+    it "suspends at once on Charming's own backend" do
+      log = []
+      allow(Process).to receive(:kill) { |signal, _pid| log << signal }
+      backend = instance_double(Charming::Internal::Terminal::TTYBackend, size: [10, 2])
+      allow(backend).to receive(:suspend) { log << :suspend }
+      runtime = Charming::Runtime.new(Charming::Application.new, backend: backend, renderer: Ratacharm::Renderer.new)
+
+      runtime.send(:suspend)
+
+      expect(log).to eq([:suspend, "STOP"])
+    end
   end
 
   describe "DrawEscapes" do
