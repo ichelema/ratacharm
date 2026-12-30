@@ -363,19 +363,28 @@ RSpec.describe Ratacharm::Backend do
         allow(RatatuiRuby).to receive(:poll_event).and_return(none)
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        3.times { expect(backend.read_event(timeout: 0.05)).to be_nil }
+        Timeout.timeout(5) { 3.times { expect(backend.read_event(timeout: 0.05)).to be_nil } }
 
         expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.15
-        expect(RatatuiRuby).to have_received(:poll_event).exactly(6).times
+        expect(RatatuiRuby).to have_received(:poll_event).at_most(160).times
       end
 
-      # The next piece of a large paste comes right after crossterm found the tty
-      # empty: a wait there made the paste slow.
-      it "reads what comes while crossterm finds nothing, without a wait" do
-        allow(RatatuiRuby).to receive(:poll_event).and_return(none, j)
-        expect(backend).not_to receive(:sleep)
+      # A large paste gives crossterm no event until its end, and the next piece can
+      # come right after crossterm found the tty empty, many times over: the whole
+      # timeout there made the paste slow.
+      it "goes on reading a paste that comes in pieces, without waiting the timeout" do
+        allow(RatatuiRuby).to receive(:poll_event).and_return(*Array.new(20) { none }, j)
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        expect(backend.read_event(timeout: 1).key).to eq(:j)
+        expect(Timeout.timeout(5) { backend.read_event(timeout: 1) }.key).to eq(:j)
+        expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 0.5
+      end
+
+      it "asks crossterm once when it may not wait" do
+        allow(RatatuiRuby).to receive(:poll_event).and_return(none)
+
+        expect(Timeout.timeout(5) { backend.input_pending? }).to be false
+        expect(RatatuiRuby).to have_received(:poll_event).once
       end
 
       it "raises EOFError when the terminal closes while crossterm finds nothing" do
@@ -386,7 +395,7 @@ RSpec.describe Ratacharm::Backend do
           none
         end
 
-        expect { waiting.read_event(timeout: 0) }.to raise_error(EOFError)
+        expect { Timeout.timeout(5) { waiting.read_event(timeout: 1) } }.to raise_error(EOFError)
       end
 
       it "raises EOFError without polling crossterm when the tty is readable with no bytes" do

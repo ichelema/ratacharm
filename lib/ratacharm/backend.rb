@@ -205,19 +205,23 @@ module Ratacharm
     # https://github.com/crossterm-rs/crossterm/issues/1223). The flag belongs to
     # the open file, most often the shell's and $stdout's too.
     def poll_now(timeout)
-      # Twice: the next piece of a paste can come right after crossterm's last read.
-      2.times do
+      deadline = now + timeout
+      loop do
         raise EOFError, "terminal hung up" if hung_up?
 
         event = tty.nonblock { RatatuiRuby.poll_event(timeout: 0.0) }
         @buffered = !event.none?
-        return event if @buffered || !tty.wait_readable(0)
+        return event if @buffered || !tty.wait_readable(0) || now >= deadline
+
+        # Either the next piece of a paste came after crossterm's last read, or
+        # crossterm left bytes there (it reads 1 KB at a time and the rest only once
+        # more come). The tty is ready in both cases, so no wait on it can tell: a
+        # pause this short keeps the paste fast and does not spin.
+        sleep(0.001)
       end
-      # crossterm reads 1 KB at a time and the rest only once more bytes come: the
-      # tty stays ready meanwhile, so wait instead of spinning.
-      sleep(timeout)
-      RatatuiRuby::Event::None.new
     end
+
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     # Whether crossterm reads the tty: it holds it in raw mode (no echo). Not on
     # Windows, where IO.select can't wait on the console, nor on RatatuiRuby's
