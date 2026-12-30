@@ -136,14 +136,8 @@ module Ratacharm
         @palette = palette
       end
 
-      # The body draws as the Renderer draws it: callable, #draw, or a String.
       def call(frame)
-        body = __getobj__
-        if body.respond_to?(:call)
-          body.call(frame)
-        else
-          frame.render_widget(body.respond_to?(:draw) ? body : RatatuiRuby::Widgets::Paragraph.new(text: Ansi.text(body.to_s)), frame.area)
-        end
+        Renderer.draw_body(__getobj__, frame)
         @palette.draw(frame, frame.area)
       end
     end
