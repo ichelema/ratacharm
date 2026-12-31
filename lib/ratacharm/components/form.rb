@@ -132,9 +132,9 @@ module Ratacharm
         Result.handled
       end
 
-      # Pane-local click, on the rows as last drawn: activates the clicked field
-      # and forwards the event input-local (label and help rows just activate).
-      # The wheel scrolls the field under the pointer without moving the focus.
+      # Pane-local click: activates the clicked field and forwards the event
+      # input-local (label and help rows just activate). The wheel scrolls the
+      # field under the pointer without moving the focus.
       def handle_mouse(event)
         return nil unless event.respond_to?(:click?)
         return nil unless event.click? || event.scroll?
@@ -154,8 +154,13 @@ module Ratacharm
       def draw(frame, area)
         Component.cover(frame, area, theme_style(:text)) if open?
         above = open? && area.is_a?(Component::DropdownAbove) # one from before the list closed is a plain pane
-        @form_top = above ? area.field_y - input_top - area.y : 0
-        @list_rows = (([area.field_y - active_input.height + 1, area.y].max - area.y)..(area.field_y - area.y) if above)
+        @form_top = 0
+        @list_rows = nil
+        if above
+          field_row = area.field_y - area.y
+          @form_top = field_row - input_top
+          @list_rows = [field_row - active_input.height + 1, 0].max..field_row
+        end
         top = area.y + @form_top
         fields.each_with_index do |field, index|
           active = focused && index == @active
@@ -289,20 +294,19 @@ module Ratacharm
 
       # Pane-local row → [field index, input-local row or nil on the label and
       # help rows]; nil on notes, spacers, and past the last field. Options listed
-      # above their field take their rows from the fields they cover.
+      # above their field, as last drawn, take their rows from the fields they cover.
       def field_at(y)
         return [@active, y - @list_rows.begin] if @list_rows&.cover?(y)
 
-        above = !@list_rows.nil?
         top = @form_top
         fields.each_with_index do |field, index|
           row = y - top
-          top += field_height(field, above: above)
+          top += field_height(field, above: @list_rows)
           next if y >= top
           return nil if row.negative? || y == top - 1 || !field[:input]
-          return [index, nil] if above && index == @active # its own row is in @list_rows, any more (rows:) are blank
+          return [index, nil] if @list_rows && index == @active # its own row is in @list_rows, any more (rows:) are blank
 
-          return [index, (row - 1 if row.between?(1, input_rows(field, above: above)))]
+          return [index, (row - 1 if row.between?(1, input_rows(field)))]
         end
         nil
       end
