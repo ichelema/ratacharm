@@ -153,7 +153,10 @@ module Ratacharm
     # Not a charming bug: RatatuiRuby lends its terminal out while a frame draws,
     # so a SIGTSTP trapped inside a view's draw restored nothing and STOP left the
     # shell raw on the alt screen; on SIGCONT the old terminal came back unpainted.
-    # A suspend that arrives mid-render runs when the render ends.
+    # A suspend that arrives mid-render runs when the render ends. A suspend or a
+    # resume that arrives inside the Backend's read runs when the read ends: the
+    # shell would get a nonblocking tty, and the writes that take the terminal back
+    # could fail on one.
     module DeferredSuspend
       private
 
@@ -167,7 +170,15 @@ module Ratacharm
 
       def suspend
         @suspend_pending = @rendering
-        super unless @rendering
+        super unless @rendering || after_read?("TSTP")
+      end
+
+      def resume
+        super unless after_read?("CONT")
+      end
+
+      def after_read?(signal)
+        @backend.respond_to?(:signal_after_read?) && @backend.signal_after_read?(signal)
       end
     end
 

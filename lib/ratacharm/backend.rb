@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "io/console"
+require "io/nonblock" unless Gem.win_platform?
 
 module Ratacharm
   # Terminal backend for Charming's Runtime, backed by RatatuiRuby (crossterm).
@@ -101,6 +102,15 @@ module Ratacharm
       true
     end
 
+    # Patches::DeferredSuspend asks this on a SIGTSTP and on a SIGCONT. Their traps
+    # can run inside read_crossterm, while the shell's tty is nonblocking: *signal*
+    # then comes again when the read ends. Of two in one read the last one counts, as
+    # for the kernel.
+    def signal_after_read?(signal)
+      @signal_pending = (signal if @reading)
+      @reading
+    end
+
     # Runtime#suspend (SIGTSTP) calls this before stopping the process.
     def suspend
       @suspended = true
@@ -137,12 +147,15 @@ module Ratacharm
     # init_terminal marks the session active and turns raw mode on before its
     # first write. When a write fails (stdout on /dev/full, a closed pipe), raw
     # mode stays on and restore_terminal finds no terminal to undo: the tty gets
-    # back its own mode here, and the session ends.
+    # back its own mode here, and the session ends. crossterm still takes raw mode
+    # as on for the rest of the process (not on Windows), and the next
+    # init_terminal leaves the tty as it is: raw! covers that start (ICH-770).
     def enter_alt_screen
       return if RatatuiRuby.terminal_active?
 
       mode = console_mode
       RatatuiRuby.init_terminal
+      quietly { tty&.raw! } unless Gem.win_platform?
       @any_motion = true
     rescue => error
       quietly { console.console_mode = mode if mode }
@@ -192,23 +205,49 @@ module Ratacharm
     end
 
     # ponytail: a hangup between this check and poll_event still spins crossterm
-    # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream.
+    # (only while input arrives); gone once crossterm/ratatui_ruby fix it upstream:
+    # https://github.com/crossterm-rs/crossterm/issues/793
     def poll_now(timeout)
-      raise EOFError, "terminal hung up" if hung_up?
+      deadline = now + timeout
+      loop do
+        raise EOFError, "terminal hung up" if hung_up?
 
-      RatatuiRuby.poll_event(timeout: 0.0).tap do |event|
+        event = read_crossterm
         @buffered = !event.none?
-        # crossterm reads 1 KB at a time and the rest only once more bytes come:
-        # the tty stays ready meanwhile, so wait instead of spinning.
-        sleep(timeout) if event.none? && tty.wait_readable(0)
+        return event if @buffered || !tty.wait_readable(0) || now >= deadline
+
+        # Either the next piece of a paste came after crossterm's last read, or
+        # crossterm left bytes there (it reads 1 KB at a time and the rest only once
+        # more come). The tty is ready in both cases, so no wait on it can tell: a
+        # pause this short keeps the paste fast and does not spin.
+        sleep(0.001)
       end
     end
 
+    # Nonblocking only for the read: crossterm 0.29 reads the tty until it has an
+    # event, and after the start of a sequence (Alt+[ sends "\e[") it blocked there
+    # until the next byte, with no timers and no signals (ICH-632,
+    # https://github.com/crossterm-rs/crossterm/issues/1223). The flag belongs to
+    # the open file, most often the shell's and $stdout's too. A SIGSTOP or SIGKILL
+    # inside the read leaves it on: some microseconds, but up to some 100 ms while
+    # a busy thread keeps the main one waiting for its turn. bash and zsh turn it off.
+    def read_crossterm
+      @reading = true
+      tty.nonblock { RatatuiRuby.poll_event(timeout: 0.0) }
+    ensure
+      @reading = false
+      Process.kill(@signal_pending, Process.pid) if @signal_pending
+    end
+
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
     # Whether crossterm reads the tty: it holds it in raw mode (no echo). Not on
     # Windows, where IO.select can't wait on the console, nor on RatatuiRuby's
-    # test terminal, whose inject_test_event queue lives inside poll_event.
+    # test terminal, whose inject_test_event queue lives inside poll_event. Once
+    # true it stays: on SIGCONT the app can read before resume's trap, while the tty
+    # still has the shell's echo.
     def crossterm_tty?
-      !Gem.win_platform? && !tty.nil? && !tty.echo?
+      @crossterm_tty ||= !Gem.win_platform? && !tty.nil? && !tty.echo?
     rescue SystemCallError # hung up (EIO): the tty path reports it
       true
     end

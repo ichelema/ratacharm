@@ -82,6 +82,18 @@ module TerminalStartSpec
     Ratacharm.run(PauseApp::Application.new)
   RUBY
 
+  # Runs examples/hello with stdout on /dev/full, then again on the real one.
+  RETRY_APP = <<~RUBY
+    out = $stdout.dup
+    $stdout.reopen("/dev/full")
+    begin
+      load #{File.join(ROOT, "examples/hello/app.rb").inspect}
+    rescue RatatuiRuby::Error::Terminal
+      $stdout.reopen(out)
+      Ratacharm.run(Hello::Application.new)
+    end
+  RUBY
+
   # A Ruby app on its own PTY at 80x24. stdout goes to *out* (a path, :close, or
   # a pipe's write end); stderr is saved to a file. The master is drained with
   # nonblocking reads so writes to the tty never block the app.
@@ -240,6 +252,25 @@ RSpec.describe "terminal start on an unwritable stdout", skip: Gem.win_platform?
         with_app(hello, dir: dir, out: :close) do |app|
           expect_terminal_failure(app, "Broken pipe (os error 32)")
         end
+      end
+    end
+  end
+
+  # ICH-770: crossterm took the raw mode of the failed start as still on, and the
+  # second one ran with the shell's echo and line editing.
+  it "holds the tty in raw mode when the app starts again after a failed start, and gives it back" do
+    skip "needs /dev/full (Linux)" unless File.exist?("/dev/full")
+
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "app.rb")
+      File.write(script, TerminalStartSpec::RETRY_APP)
+      with_stdout_pipe(script, dir) do |app, reader|
+        app.wait_for(reader, "Ratacharm")
+        expect(tty_modes(app.slave)).to eq(%w[-echo -icanon -isig])
+        app.write("q")
+
+        expect(app.wait_exit).to be_success, app.stderr
+        expect(tty_modes(app.slave)).to eq(shell_modes)
       end
     end
   end

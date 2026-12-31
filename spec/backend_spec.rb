@@ -363,10 +363,41 @@ RSpec.describe Ratacharm::Backend do
         allow(RatatuiRuby).to receive(:poll_event).and_return(none)
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        3.times { expect(backend.read_event(timeout: 0.05)).to be_nil }
+        Timeout.timeout(5) { 3.times { expect(backend.read_event(timeout: 0.05)).to be_nil } }
 
         expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.15
-        expect(RatatuiRuby).to have_received(:poll_event).exactly(3).times
+        expect(RatatuiRuby).to have_received(:poll_event).at_most(160).times
+      end
+
+      # A large paste gives crossterm no event until its end, and the next piece can
+      # come right after crossterm found the tty empty, many times over: the whole
+      # timeout there made the paste slow. The pauses are read, not timed: a busy
+      # machine makes each one longer.
+      it "goes on reading a paste that comes in pieces, with a pause of 1 ms at most" do
+        allow(RatatuiRuby).to receive(:poll_event).and_return(*Array.new(20) { none }, j)
+        pauses = []
+        allow(backend).to receive(:sleep) { pauses << it }
+
+        expect(Timeout.timeout(5) { backend.read_event(timeout: 1) }.key).to eq(:j)
+        expect(pauses.max).to be <= 0.001
+      end
+
+      it "asks crossterm once when it may not wait" do
+        allow(RatatuiRuby).to receive(:poll_event).and_return(none)
+
+        expect(Timeout.timeout(5) { backend.input_pending? }).to be false
+        expect(RatatuiRuby).to have_received(:poll_event).once
+      end
+
+      it "raises EOFError when the terminal closes while crossterm finds nothing" do
+        idle.last.write("x")
+        expect(RatatuiRuby).to receive(:poll_event).once do
+          idle.first.read_nonblock(1)
+          idle.last.close
+          none
+        end
+
+        expect { Timeout.timeout(5) { waiting.read_event(timeout: 1) } }.to raise_error(EOFError)
       end
 
       it "raises EOFError without polling crossterm when the tty is readable with no bytes" do
@@ -419,6 +450,134 @@ RSpec.describe Ratacharm::Backend do
           expect { on_tty(described_class.new, slave).read_event }.to raise_error(EOFError)
         ensure
           slave&.close
+        end
+
+        # ICH-632: the flag belongs to the open file, which the app shares with the
+        # shell and with the programs it starts.
+        [false, true].each do |flag|
+          it "makes the tty nonblocking only while crossterm reads it, also when the read fails (#{flag} before)" do
+            require "io/nonblock"
+            master, slave = PTY.open
+            slave.raw! # as crossterm holds it
+            slave.nonblock = flag
+            master.write("j")
+            during = []
+            allow(RatatuiRuby).to receive(:poll_event) do
+              during << slave.nonblock?
+              (during.size == 1) ? j : raise("read failed")
+            end
+            backend = on_tty(described_class.new, slave)
+
+            expect(backend.read_event.key).to eq(:j)
+            expect(slave.nonblock?).to be flag
+            expect { backend.read_event }.to raise_error("read failed")
+            expect(slave.nonblock?).to be flag
+            expect(during).to eq([true, true])
+          ensure
+            [master, slave].each { it&.close }
+          end
+        end
+
+        # The traps of SIGTSTP and SIGCONT can run inside the read: with a busy thread
+        # the main one waits up to some 100 ms there for its turn to put the flag back.
+        context "when a SIGTSTP or a SIGCONT comes" do
+          let(:pty) { PTY.open }
+          let(:slave) { pty.last }
+          let(:backend) { on_tty(described_class.new, slave) }
+          let(:runtime) { Charming::Runtime.new(Charming::Application.new, backend: backend, renderer: Ratacharm::Renderer.new) }
+          let(:signals) { [] }
+
+          before do
+            require "io/nonblock"
+            slave.raw! # as crossterm holds it
+            allow(backend).to receive(:size).and_return([20, 4])
+            allow(Process).to receive(:kill) do |signal, pid|
+              signals << [signal, pid, slave.nonblock?]
+              # The trap runs before kill returns.
+              runtime.send(:suspend) if signal == "TSTP"
+              runtime.send(:resume) if signal == "CONT"
+            end
+          end
+
+          after { pty.each(&:close) }
+
+          it "suspends the app after the read, with the shell's tty blocking" do
+            pty.first.write("j")
+            allow(RatatuiRuby).to receive(:poll_event) do
+              runtime.send(:suspend) # what the TSTP trap runs
+              expect(signals).to be_empty
+              j
+            end
+
+            expect(backend.read_event).to be_nil # the key waits for the resume
+            expect(signals).to eq([["TSTP", Process.pid, false], ["STOP", Process.pid, false]])
+          end
+
+          # On SIGCONT the app can read before the trap that takes the terminal back:
+          # the tty still has the shell's echo.
+          it "reads without blocking before the resume takes the terminal back" do
+            pty.first.write("j")
+            during = []
+            allow(RatatuiRuby).to receive(:poll_event) do |timeout:|
+              during << [timeout, slave.nonblock?]
+              j
+            end
+            backend.read_event
+            slave.cooked!
+            backend.read_event
+
+            expect(during).to eq([[0.0, true], [0.0, true]])
+          end
+
+          # init_terminal's writes fail with EAGAIN on a nonblocking tty that takes no
+          # output (a slow connection, ctrl+s), and the app quits.
+          it "resumes the app after the read, with the tty blocking" do
+            pty.first.write("j")
+            starts = []
+            allow(RatatuiRuby).to receive(:init_terminal) { starts << slave.nonblock? }
+            backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+            allow(RatatuiRuby).to receive(:poll_event) do
+              runtime.send(:resume) # what the CONT trap runs
+              expect(starts).to be_empty
+              j
+            end
+
+            backend.read_event
+            expect(starts).to eq([false])
+            expect(signals).to eq([["CONT", Process.pid, false]])
+          end
+
+          # As the kernel does: the last of the two wins.
+          {%i[suspend resume] => "CONT", %i[resume suspend] => "TSTP"}.each do |traps, signal|
+            it "sends only #{signal} again after a #{traps.join(" and a ")} in one read" do
+              pty.first.write("j")
+              allow(RatatuiRuby).to receive(:init_terminal)
+              backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
+              allow(RatatuiRuby).to receive(:poll_event) do
+                traps.each { runtime.send(it) }
+                j
+              end
+
+              backend.read_event
+              expect(signals.map(&:first) - ["STOP"]).to eq([signal])
+            end
+          end
+
+          it "suspends the app after a read that fails too, and only once" do
+            pty.first.write("j")
+            failed = false
+            allow(RatatuiRuby).to receive(:poll_event) do
+              next j if failed
+
+              failed = true
+              runtime.send(:suspend)
+              raise "read failed"
+            end
+
+            expect { backend.read_event }.to raise_error("read failed")
+            backend.read_event
+            expect(signals).to eq([["TSTP", Process.pid, false], ["STOP", Process.pid, false]])
+          end
         end
 
         # ICH-589: crossterm queues its own SIGWINCH and, when a key comes next, the
@@ -880,6 +1039,32 @@ RSpec.describe Ratacharm::Backend do
         expect(RatatuiRuby.terminal_active?).to be true
       end
 
+      # ICH-770: after a failed start crossterm takes raw mode as on, and the next
+      # init_terminal of the process leaves the tty as it is.
+      [true, false].each do |echo|
+        it "puts the tty in raw mode when init_terminal did not, with the shell's echo #{echo ? "on" : "off"}" do
+          @slave.echo = echo
+          allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+
+          on_tty(described_class.new, @slave).enter_alt_screen
+
+          expect(tty_modes(@slave)).to eq(%w[-echo -icanon -isig])
+        end
+      end
+
+      # crossterm keeps no such state there, and IO.console is the console of
+      # whoever runs the specs.
+      it "leaves raw mode to crossterm on Windows" do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(IO).to receive(:console).and_return(@slave)
+        modes = tty_modes(@slave)
+        allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }
+
+        on_tty(described_class.new, @slave).enter_alt_screen
+
+        expect(tty_modes(@slave)).to eq(modes)
+      end
+
       it "raises init_terminal's error when the mode cannot go back" do
         fail_init
         allow(@slave).to receive(:console_mode=).and_raise(Errno::EIO)
@@ -964,6 +1149,7 @@ RSpec.describe Ratacharm::Backend do
 
       it "ends a session a later SIGCONT started before it raises the failed resume's error" do
         backend = on_tty(described_class.new, @slave)
+        backend.enable_mouse_tracking(motion: :all) # no escape on rspec's stdout
         fail_init
         expect { backend.resume }.to raise_failure
         allow(RatatuiRuby).to receive(:init_terminal) { RatatuiRuby.init_test_terminal(10, 2) }

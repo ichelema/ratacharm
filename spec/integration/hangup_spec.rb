@@ -121,6 +121,50 @@ module HangupSpec
     end
   RUBY
 
+  # Tells in the title of each tick of its timer and of each key it counts, shows
+  # its size, and saves the count.
+  TICK_APP = <<~RUBY
+    require "ratacharm"
+
+    class HomeController < Charming::Controller
+      include Ratacharm::ControllerHelpers
+
+      key "space", :count
+      key "up", :count
+      timer :tick, every: 0.1, action: :tick
+
+      def show
+        text = "\#{screen.width}x\#{screen.height}"
+        draw(->(frame) { frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: text), frame.area) })
+      end
+
+      def tick
+        title("tick")
+        show
+      end
+
+      def count
+        session[:keys] = session[:keys].to_i + 1
+        title("keys=\#{session[:keys]}")
+        show
+      end
+
+      private
+
+      def title(text)
+        $stdout.write("\\e]2;\#{text}\\a")
+        $stdout.flush
+      end
+    end
+
+    class TickApp < Charming::Application
+      persist_session to: ENV.fetch("SESSION_PATH")
+      routes { root "home#show" }
+    end
+
+    Ratacharm.run(TickApp.new)
+  RUBY
+
   # A Ruby script on its own PTY at 80x24. The child leads the session, so
   # closing the master hangs up its controlling terminal like closing a window.
   class PtyApp
@@ -233,29 +277,35 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
     app&.kill
   end
 
-  # *keyboard*: where the presses are typed, the app's terminal by default.
-  def with_persist_app(keyboard: nil, **options)
+  # Runs one of the apps above; yields it and the path of its session.
+  def with_source(source, env: {}, **options)
     Dir.mktmpdir do |dir|
       script = File.join(dir, "app.rb")
-      File.write(script, HangupSpec::PERSIST_APP)
+      File.write(script, source)
       session = File.join(dir, "session.json")
-      with_app(script, env: {"SESSION_PATH" => session}, **options) do |app|
-        expect(app.wait_for("presses=0")).to be(true), "no first frame:\n#{app.output.inspect}"
-        (keyboard || app).write("   ")
-        expect(app.wait_for("HANGUP-NOW")).to be(true), "the presses never landed:\n#{app.output.inspect}"
-        yield app, session
-      end
+      with_app(script, env: {"SESSION_PATH" => session, **env}, **options) { |app| yield app, session }
+    end
+  end
+
+  # *keyboard*: where the presses are typed, the app's terminal by default.
+  def with_persist_app(keyboard: nil, **options)
+    with_source(HangupSpec::PERSIST_APP, **options) do |app, session|
+      expect(app.wait_for("presses=0")).to be(true), "no first frame:\n#{app.output.inspect}"
+      (keyboard || app).write("   ")
+      expect(app.wait_for("HANGUP-NOW")).to be(true), "the presses never landed:\n#{app.output.inspect}"
+      yield app, session
     end
   end
 
   # *slow*: the method of SIZE_APP that takes long at the start.
-  def with_size_app(slow: nil)
-    Dir.mktmpdir do |dir|
-      script = File.join(dir, "app.rb")
-      File.write(script, HangupSpec::SIZE_APP)
-      with_app(script, env: {"SLOW" => slow}) do |app|
-        yield app
-      end
+  def with_size_app(slow: nil, &)
+    with_source(HangupSpec::SIZE_APP, env: {"SLOW" => slow}, &)
+  end
+
+  def with_tick_app
+    with_source(HangupSpec::TICK_APP) do |app, session|
+      expect(app.wait_for("tick")).to be(true), "the timer never ran:\n#{app.output.inspect}"
+      yield app, session
     end
   end
 
@@ -464,6 +514,62 @@ RSpec.describe "terminal hangup", skip: Gem.win_platform? && "needs a POSIX PTY"
         app.write("z")
         expect(app.wait_for("HANGUP-NOW", seconds: 3)).to be(true), "the key never dismissed it:\n#{app.output.inspect}"
       end
+    end
+  end
+
+  # ICH-632: crossterm read the start of the sequence, then blocked in a second
+  # read() until the next byte: no timer, no resize, no signal. Alt+[ sends "\e[".
+  {"Alt+[" => "\e[", "a mouse report cut short" => "\e[<0;"}.each do |name, bytes|
+    it "goes on after #{name}: the timer ticks, a resize redraws, and SIGTERM saves the session" do
+      with_tick_app do |app, session|
+        app.write(" ")
+        expect(app.wait_for("keys=1")).to be(true), "the key never landed:\n#{app.output.inspect}"
+        app.write(bytes)
+        sleep(0.2)
+        app.output.clear
+
+        expect(app.wait_for("tick", seconds: 3)).to be(true), "the timer stopped"
+        app.resize(30, 100)
+        expect(app.wait_for("100x30", seconds: 3)).to be(true), "no redraw after the resize:\n#{app.output.inspect}"
+        app.signal("TERM")
+        expect(app.gone_within?(2)).to be true
+        expect(JSON.parse(File.read(session))).to eq("keys" => 1)
+      end
+    end
+  end
+
+  it "reads a sequence that comes in two pieces as one key" do
+    with_tick_app do |app, session|
+      app.write("\e[")
+      app.output.clear
+      expect(app.wait_for("tick", seconds: 3)).to be(true), "the timer stopped"
+      app.write("A")
+      expect(app.wait_for("keys=1", seconds: 3)).to be(true), "the key never landed:\n#{app.output.inspect}"
+      app.write("\x03") # unbound ctrl+c quits
+
+      expect(app.gone_within?(2)).to be true
+      expect(JSON.parse(File.read(session))).to eq("keys" => 1)
+    end
+  end
+
+  # The limit in the README: crossterm 0.29 keeps every key in the cut report.
+  it "loses the keys after a mouse report cut short, until an M" do
+    with_tick_app do |app|
+      app.write("\e[<0;\x03")
+      sleep(0.2)
+      app.write("M ")
+      expect(app.wait_for("keys=1", seconds: 3)).to be(true), "the key never landed:\n#{app.output.inspect}"
+      app.write("\x03") # unbound ctrl+c quits
+
+      expect(app.gone_within?(2)).to be true
+    end
+  end
+
+  it "quits on ctrl+c after a whole mouse report" do
+    with_tick_app do |app|
+      app.write("\e[<0;99;99M\x03")
+
+      expect(app.gone_within?(2)).to be true
     end
   end
 
