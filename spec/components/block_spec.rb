@@ -461,6 +461,22 @@ RSpec.describe Ratacharm::Components::Block do
       ])
     end
 
+    it "keeps the bottom border on a frame shorter than the screen rect saw, the list cut above it" do
+      block = described_class.new(child: opened_form, title: "Profile")
+      block.screen_area = screen(11)
+
+      expect(drawn(block, block.rect(at(0)), 8)).to eq([
+        "╭Profile───────────────╮",
+        "│Name                  │",
+        "│  Ada                 │",
+        "│                      │",
+        "│City                  │",
+        "│  > red               │",
+        "│    green             │",
+        "╰──────────────────────╯"
+      ])
+    end
+
     it "opens above the field through nested Blocks, each frame grown with the list" do
       select = opened_select
       inner = described_class.new(child: select, title: "Inner")

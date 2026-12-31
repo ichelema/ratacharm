@@ -849,6 +849,7 @@ RSpec.describe Ratacharm::Components::Form do
       expect(placed(closed, 1, 10)).to eq(at(1).with(height: closed.height))
 
       auto = form_of(text_field(:name, "Ada"), {name: :lang, input: FormSpec::RC::Autocomplete.new(suggestions: %w[ruby rust go])})
+      press(auto, "tab") # the active field, as an open Select
       pane = placed(auto, 1, 7)
       expect(pane).to eq(at(1).with(height: auto.height))
       expect(drawn(auto, pane, 7)).to eq(["", "Name", "  Ada", "", "Lang", "", "  > ruby"])
