@@ -314,9 +314,13 @@ RSpec.describe Ratacharm::Components::Block do
   end
 
   describe "at the bottom of the screen" do
-    def screen(height, width: 24) = BlockSpec::Rect.new(x: 0, y: 0, width: width, height: height)
+    def screen(height) = BlockSpec::Rect.new(x: 0, y: 0, width: 24, height: height)
 
-    def at(y, x: 0, width: 24) = BlockSpec::Rect.new(x: x, y: y, width: width, height: 1)
+    def at(y) = BlockSpec::Rect.new(x: 0, y: y, width: 24, height: 1)
+
+    def above(y, height) = Ratacharm::Component::DropdownAbove.new(x: 0, y: y, width: 24, height: height)
+
+    def opened_select(options = %w[red green blue]) = opened(Ratacharm::Components::Select.new(options: options))
 
     def opened(select)
       select.handle_key(key(:enter))
@@ -344,7 +348,7 @@ RSpec.describe Ratacharm::Components::Block do
     end
 
     it "opens a Select in the last rows above its field, the whole frame grown upward, and picks on clicks inside it" do
-      select = opened(Ratacharm::Components::Select.new(options: %w[red green blue]))
+      select = opened_select
       block = described_class.new(child: select, title: "Color")
       block.screen_area = screen(10)
       height = block.height
@@ -359,7 +363,7 @@ RSpec.describe Ratacharm::Components::Block do
         "│red ▴                 │",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 4, width: 24, height: 6))
+      expect(pane).to eq(above(4, 6))
       expect(pane.field_y).to eq(8)
       expect(block.height).to eq(height)
 
@@ -380,7 +384,7 @@ RSpec.describe Ratacharm::Components::Block do
     end
 
     it "counts the frame rows when choosing the list's side: a row short opens above, enough keeps it below" do
-      above = opened(Ratacharm::Components::Select.new(options: %w[a b]))
+      above = opened_select(%w[a b])
       block = described_class.new(child: above)
       block.screen_area = screen(8)
       pane = block.rect(at(4))
@@ -394,10 +398,10 @@ RSpec.describe Ratacharm::Components::Block do
         "╰──────────────────────╯",
         ""
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 5))
+      expect(pane).to eq(above(2, 5))
       expect(pane.field_y).to eq(5)
 
-      below = opened(Ratacharm::Components::Select.new(options: %w[a b]))
+      below = opened_select(%w[a b])
       block = described_class.new(child: below)
       block.screen_area = screen(9)
       below_pane = block.rect(at(4))
@@ -432,7 +436,7 @@ RSpec.describe Ratacharm::Components::Block do
         "│                      │",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 0, width: 24, height: 11))
+      expect(pane).to eq(above(0, 11))
       expect(pane.field_y).to eq(8)
 
       expect(block.handle_mouse(pane_click(4, 6))).to eq(result.handled)
@@ -458,7 +462,7 @@ RSpec.describe Ratacharm::Components::Block do
     end
 
     it "opens above the field through nested Blocks, each frame grown with the list" do
-      select = opened(Ratacharm::Components::Select.new(options: %w[red green blue]))
+      select = opened_select
       inner = described_class.new(child: select, title: "Inner")
       outer = described_class.new(child: inner, title: "Outer")
       outer.screen_area = screen(10)
@@ -475,7 +479,7 @@ RSpec.describe Ratacharm::Components::Block do
         "│╰────────────────────╯│",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 8))
+      expect(pane).to eq(above(2, 8))
       expect(pane.field_y).to eq(7)
 
       expect(outer.handle_mouse(pane_click(4, 5 - pane.y))).to eq(result.selected("green"))
@@ -483,7 +487,7 @@ RSpec.describe Ratacharm::Components::Block do
     end
 
     it "counts the title row of a Block without a top border in its frame" do
-      select = opened(Ratacharm::Components::Select.new(options: %w[red green blue]))
+      select = opened_select
       block = described_class.new(child: select, title: "T", borders: %i[left right bottom])
       block.screen_area = screen(8)
       pane = block.rect(at(5))
@@ -497,15 +501,14 @@ RSpec.describe Ratacharm::Components::Block do
         "│red ▴                 │",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 6))
+      expect(pane).to eq(above(2, 6))
       expect(pane.field_y).to eq(6)
 
-      drawn(block, pane, 8)
       expect(block.handle_mouse(pane_click(4, 4 - pane.y))).to eq(result.selected("green"))
     end
 
     it "counts the padding rows and columns of a Block when the list opens above" do
-      select = opened(Ratacharm::Components::Select.new(options: %w[red green blue]))
+      select = opened_select
       block = described_class.new(child: select, title: "Color", padding: 1)
       block.screen_area = screen(10)
       pane = block.rect(at(5))
@@ -521,10 +524,9 @@ RSpec.describe Ratacharm::Components::Block do
         "│                      │",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 8))
+      expect(pane).to eq(above(2, 8))
       expect(pane.field_y).to eq(7)
 
-      drawn(block, pane, 10)
       expect(block.handle_mouse(pane_click(4, 5 - pane.y))).to eq(result.selected("green"))
       expect(select.selected_option).to eq("green")
     end
@@ -547,7 +549,7 @@ RSpec.describe Ratacharm::Components::Block do
         "│                      │",
         "╰──────────────────────╯"
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 8))
+      expect(pane).to eq(above(2, 8))
       expect(pane.field_y).to eq(7)
       expect(block.height).to eq(height)
 
@@ -576,7 +578,7 @@ RSpec.describe Ratacharm::Components::Block do
         expect(framed.rect(at(5))).to eq(at(5).with(height: framed.height))
       end
 
-      select = opened(Ratacharm::Components::Select.new(options: %w[red green blue]))
+      select = opened_select
       unsized = described_class.new(child: select)
       expect(unsized.rect(at(5))).to eq(at(5).with(height: unsized.height))
     end

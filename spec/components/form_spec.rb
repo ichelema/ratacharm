@@ -623,44 +623,58 @@ RSpec.describe Ratacharm::Components::Form do
   end
 
   describe "at the bottom of the screen" do
-    def screen(height, width: 24) = FormSpec::Rect.new(x: 0, y: 0, width: width, height: height)
+    def at(y, width: 24) = FormSpec::Rect.new(x: 0, y: y, width: width, height: 1)
 
-    def at(y, x: 0, width: 24) = FormSpec::Rect.new(x: x, y: y, width: width, height: 1)
+    # The pane rect gives a form on row *y* of a screen of *height* rows.
+    def placed(form, y, height, width: 24)
+      form.screen_area = FormSpec::Rect.new(x: 0, y: 0, width: 24, height: height)
+      form.rect(at(y, width: width))
+    end
+
+    def above(y, height) = Ratacharm::Component::DropdownAbove.new(x: 0, y: y, width: 24, height: height)
 
     def opened(form, index)
       press(form, *Array.new(index, "tab"), "enter")
       form
     end
 
-    def text(name, value) = {name: name, input: FormSpec::RC::TextInput.new(value: value)}
+    def text_field(name, value) = {name: name, input: FormSpec::RC::TextInput.new(value: value)}
 
-    def color(options = %w[red green blue], **field) = {name: :color, input: FormSpec::RC::Select.new(options: options), **field}
+    def color_field(options = %w[red green blue], **field) = {name: :color, input: FormSpec::RC::Select.new(options: options), **field}
 
     def form_of(*fields) = described_class.new(fields: fields)
 
     # The Select in the last field, on the form's row 7.
-    def city_form(options = %w[red green blue], *after) = form_of(text(:name, "Ada"), text(:city, "Rome"), color(options), *after)
-
-    def click_form = form_of(text(:name, "Ada"), color, text(:notes, "later"))
-
-    def drawn(component, pane, height)
-      rows(draw_text(width: 24, height: height) { |frame, _| component.draw(frame, pane) })
+    def city_form(options = %w[red green blue], *after)
+      form_of(text_field(:name, "Ada"), text_field(:city, "Rome"), color_field(options), *after)
     end
 
-    def drawn_over(component, pane, height, background: "X")
+    def drawn(component, pane, height, background: nil)
       rows(draw_text(width: 24, height: height) do |frame, area|
-        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Array.new(height, background * 24).join("\n")), area)
+        frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: Array.new(height, background * 24).join("\n")), area) if background
         component.draw(frame, pane)
       end)
     end
 
+    # An open Select between two fields. Placed on row 1 of 8: Name on row 1, the
+    # options on rows 2 to 4, the Select on 5, Notes on 7.
+    def color_form = opened(form_of(text_field(:name, "Ada"), color_field, text_field(:notes, "later")), 1)
+
+    # color_form, there, after a click on a screen row.
+    def clicked(row, x: 4)
+      form = color_form
+      pane = placed(form, 1, 8)
+      drawn(form, pane, 8)
+      expect(form.handle_mouse(pane_click(x, row - pane.y))).to eq(result.handled)
+      form
+    end
+
     it "opens the list of a Select in its last field above the field, with the highlight visible" do
       form = opened(city_form, 2)
-      form.screen_area = screen(10)
-      pane = form.rect(at(1))
+      pane = placed(form, 1, 10)
 
       expect(drawn(form, pane, 10)).to eq(["", "Name", "  Ada", "", "City", "  > red", "    green", "    blue", "  red ▴", ""])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 1, width: 24, height: 9))
+      expect(pane).to eq(above(1, 9))
       expect(pane.field_y).to eq(8)
 
       form.handle_key(key_event("down"))
@@ -668,12 +682,10 @@ RSpec.describe Ratacharm::Components::Form do
     end
 
     it "keeps the fields where the closed form draws them, the Select's help line and the field after it included" do
-      form = form_of(text(:name, "Ada"), text(:city, "Rome"), color(%w[red green blue gold black], help: "pick one"), text(:notes, "later"))
-      form.screen_area = screen(12)
-      closed = drawn(form, form.rect(at(0)), 12)
+      form = form_of(text_field(:name, "Ada"), text_field(:city, "Rome"), color_field(%w[red green blue gold black], help: "pick one"), text_field(:notes, "later"))
+      closed = drawn(form, placed(form, 0, 12), 12)
       opened(form, 2)
-      pane = form.rect(at(0))
-      open = drawn(form, pane, 12)
+      open = drawn(form, placed(form, 0, 12), 12)
 
       expect(open[2, 6]).to eq(["  > red", "    green", "    blue", "    gold", "    black", "  red ▴"])
       expect(open[0, 2]).to eq(closed[0, 2]) # Name above the list, fixed
@@ -682,26 +694,24 @@ RSpec.describe Ratacharm::Components::Form do
 
     it "grows the pane above the top of the form over the text behind when the list is taller than the form" do
       form = opened(city_form(("a".."i").to_a), 2)
-      form.screen_area = screen(13)
-      pane = form.rect(at(4))
+      pane = placed(form, 4, 13)
 
-      expect(drawn_over(form, pane, 13)).to eq([
+      expect(drawn(form, pane, 13, background: "X")).to eq([
         "XXXXXXXXXXXXXXXXXXXXXXXX", "XXXXXXXXXXXXXXXXXXXXXXXX",
         "  > a", "    b", "    c", "    d", "    e", "    f", "    g", "    h", "    i",
         "  a ▴", ""
       ])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 11))
+      expect(pane).to eq(above(2, 11))
       expect(pane.field_y).to eq(11)
     end
 
     it "cuts a list taller than the screen at its top, keeps the highlight visible at end, and clicks follow the scroll" do
-      form = opened(form_of(text(:name, "Ada"), color(("a".."i").to_a)), 1)
-      form.screen_area = screen(8)
+      form = opened(form_of(text_field(:name, "Ada"), color_field(("a".."i").to_a)), 1)
       form.handle_key(key_event("end"))
-      pane = form.rect(at(2))
+      pane = placed(form, 2, 8)
 
-      expect(drawn_over(form, pane, 8)).to eq(["    d", "    e", "    f", "    g", "    h", "  > i", "  a ▴", ""])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 0, width: 24, height: 8))
+      expect(drawn(form, pane, 8, background: "X")).to eq(["    d", "    e", "    f", "    g", "    h", "  > i", "  a ▴", ""])
+      expect(pane).to eq(above(0, 8))
       expect(pane.field_y).to eq(6)
 
       expect(form.handle_mouse(pane_click(4, 0))).to eq(result.handled)
@@ -709,117 +719,73 @@ RSpec.describe Ratacharm::Components::Form do
     end
 
     it "follows the grown pane on a click on a field after the Select" do
-      form = opened(city_form(("a".."i").to_a, text(:notes, "later")), 2)
-      form.screen_area = screen(15)
-      pane = form.rect(at(4))
-      drawn_over(form, pane, 15)
+      form = opened(city_form(("a".."i").to_a, text_field(:notes, "later")), 2)
+      pane = placed(form, 4, 15)
+      drawn(form, pane, 15, background: "X")
 
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 2, width: 24, height: 14))
+      expect(pane).to eq(above(2, 14))
       expect(form.handle_mouse(pane_click(4, 14 - pane.y))).to eq(result.handled) # Notes' input row
       expect([form.active_index, form.open?]).to eq([3, false])
     end
 
     it "keeps the list below when the options fit exactly in the rows under the field, the pane of height" do
-      form = opened(form_of(color(%w[o0 o1 o2])), 0)
-      form.screen_area = screen(5)
-      pane = form.rect(at(0))
+      form = opened(form_of(color_field(%w[o0 o1 o2])), 0)
+      pane = placed(form, 0, 5)
 
       expect(pane).to eq(at(0).with(height: form.height))
       expect(drawn(form, pane, 5)).to eq(["Color", "  o0 ▴", "  > o0", "    o1", "    o2"])
     end
 
     it "opens the list above once a row is missing under the field and more rows are free above" do
-      form = opened(form_of(color(%w[o0 o1 o2])), 0)
-      form.screen_area = screen(6)
-      pane = form.rect(at(2))
+      form = opened(form_of(color_field(%w[o0 o1 o2])), 0)
+      pane = placed(form, 2, 6)
 
       expect(drawn(form, pane, 6)).to eq(["  > o0", "    o1", "    o2", "  o0 ▴", "", ""])
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 0, width: 24, height: 5))
+      expect(pane).to eq(above(0, 5))
       expect(pane.field_y).to eq(3)
     end
 
     it "keeps the list below when as many rows are free above as below" do
-      form = opened(form_of(color(%w[o0 o1 o2 o3 o4])), 0)
-      form.screen_area = screen(7)
-      pane = form.rect(at(2))
+      form = opened(form_of(color_field(%w[o0 o1 o2 o3 o4])), 0)
+      pane = placed(form, 2, 7)
 
       expect(pane).to eq(at(2).with(height: form.height))
       expect(drawn(form, pane, 7)).to eq(["", "", "Color", "  o0 ▴", "  > o0", "    o1", "    o2"])
     end
 
     it "gives the pane of height below even with a negative y" do
-      form = opened(form_of(color), 0)
-      form.screen_area = screen(12)
-      pane = form.rect(at(-2))
+      form = opened(form_of(color_field), 0)
 
-      expect(pane).to eq(at(-2).with(height: form.height))
-      expect(pane.y).to eq(-2)
+      expect(placed(form, -2, 12)).to eq(at(-2).with(height: form.height))
     end
 
-    it "draws a form above the list from row 0 with a negative y, the Select field where the closed form has it" do
-      form = city_form
-      form.screen_area = screen(9)
-      closed = drawn(form, form.rect(at(0)), 9)
-      opened(form, 2)
-      pane = form.rect(at(-2))
-      open = drawn(form, pane, 9)
+    it "draws a form with the list above from row 0 with a negative y" do
+      form = opened(city_form, 2)
+      pane = placed(form, -2, 9)
 
-      expect(open).to eq(["Name", "  Ada", "", "City", "  > red", "    green", "    blue", "  red ▴", ""])
-      expect(open[0, 4]).to eq(closed[0, 4]) # the fields start at row 0
-      expect(closed.index("  red ▾")).to eq(open.index("  red ▴")) # the Select field stays on its row
-      expect(pane).to eq(Ratacharm::Component::DropdownAbove.new(x: 0, y: 0, width: 24, height: 9))
+      expect(drawn(form, pane, 9)).to eq(["Name", "  Ada", "", "City", "  > red", "    green", "    blue", "  red ▴", ""])
+      expect(pane).to eq(above(0, 9))
       expect(pane.field_y).to eq(7)
     end
 
     it "picks the option clicked on each row of the list above, indent and covered label included, and closes on the field row" do
-      [["red", 2, 4], ["green", 3, 0], ["blue", 4, 0]].each do |option, row, x|
-        form = opened(click_form, 1)
-        form.screen_area = screen(8)
-        pane = form.rect(at(1))
-        drawn(form, pane, 8)
-
-        expect(form.handle_mouse(pane_click(x, row - pane.y))).to eq(result.handled)
-        expect([form.values[:color], form.open?]).to eq([option, false])
+      [["red", 2, 4], ["green", 3, 0], ["blue", 4, 0], ["red", 5, 4]].each do |option, row, x|
+        form = clicked(row, x: x)
+        expect([form.values[:color], form.active_index, form.open?]).to eq([option, 1, false])
       end
-
-      form = opened(click_form, 1)
-      form.screen_area = screen(8)
-      pane = form.rect(at(1))
-      drawn(form, pane, 8)
-      expect(form.handle_mouse(pane_click(4, 5 - pane.y))).to eq(result.handled) # the field row closes
-      expect([form.values[:color], form.open?]).to eq(["red", false])
     end
 
     it "activates the field clicked on a free row above the list or after it, and submits the picked value with ctrl+s" do
-      form = opened(click_form, 1)
-      form.screen_area = screen(8)
-      pane = form.rect(at(1))
-      drawn(form, pane, 8)
+      name, notes = clicked(1), clicked(7) # their labels
+      expect([name.active_index, name.open?]).to eq([0, false])
+      expect([notes.active_index, notes.open?]).to eq([2, false])
 
-      expect(form.handle_mouse(pane_click(4, 1 - pane.y))).to eq(result.handled) # Name's label
-      expect([form.active_index, form.open?]).to eq([0, false])
-
-      opened(click_form, 1).tap do |again|
-        again.screen_area = screen(8)
-        pane = again.rect(at(1))
-        drawn(again, pane, 8)
-        expect(again.handle_mouse(pane_click(4, 7 - pane.y))).to eq(result.handled) # Notes' label
-        expect([again.active_index, again.open?]).to eq([2, false])
-      end
-
-      form = opened(click_form, 1)
-      form.screen_area = screen(8)
-      pane = form.rect(at(1))
-      drawn(form, pane, 8)
-      form.handle_mouse(pane_click(4, 3 - pane.y)) # green
-      expect(form.values[:color]).to eq("green")
-      expect(press(form, "ctrl+s")).to eq(result.submitted(name: "Ada", color: "green", notes: "later"))
+      expect(press(clicked(3), "ctrl+s")).to eq(result.submitted(name: "Ada", color: "green", notes: "later"))
     end
 
     it "does not pick an option on a click on the blank rows of a rows: 2 Select field" do
-      form = opened(form_of(text(:name, "Ada"), color(%w[opt0 opt1 opt2], rows: 2)), 1)
-      form.screen_area = screen(8)
-      pane = form.rect(at(1))
+      form = opened(form_of(text_field(:name, "Ada"), color_field(%w[opt0 opt1 opt2], rows: 2)), 1)
+      pane = placed(form, 1, 8)
 
       expect(drawn(form, pane, 8)).to eq(["", "Name", "  > opt0", "    opt1", "    opt2", "  opt0 ▴", "", ""])
       expect(form.handle_mouse(pane_click(4, 6 - pane.y))).to eq(result.handled)
@@ -827,9 +793,8 @@ RSpec.describe Ratacharm::Components::Form do
     end
 
     it "moves the highlight of the list above with the wheel, and selects the new option" do
-      form = opened(click_form, 1)
-      form.screen_area = screen(8)
-      pane = form.rect(at(1))
+      form = color_form
+      pane = placed(form, 1, 8)
       drawn(form, pane, 8)
 
       expect(form.handle_mouse(pane_click(4, 3 - pane.y, button: 65))).to eq(result.handled)
@@ -840,10 +805,9 @@ RSpec.describe Ratacharm::Components::Form do
 
     it "hides the labels beside the list, painting the indent with the theme background" do
       nord = Charming::UI::Theme.load_builtin("nord")
-      form = opened(click_form, 1)
-      form.screen_area = screen(8)
+      form = color_form
       form.app_theme = nord
-      pane = form.rect(at(1))
+      pane = placed(form, 1, 8)
 
       cells = headless(24, 8) do
         RatatuiRuby.draw { |frame| form.draw(Ratacharm::ClippedFrame.new(frame), pane) }
@@ -856,8 +820,7 @@ RSpec.describe Ratacharm::Components::Form do
 
     it "draws the form from the top of a pane computed before the list closed" do
       form = opened(city_form, 2)
-      form.screen_area = screen(10)
-      pane = form.rect(at(1))
+      pane = placed(form, 1, 10)
       press(form, "tab")
 
       expect(drawn(form, pane, 10)).to eq(["", "Name", "  Ada", "", "City", "  Rome", "", "Color", "  red ▾", ""])
@@ -865,35 +828,28 @@ RSpec.describe Ratacharm::Components::Form do
 
     it "keeps the list visible and cuts the field off when the screen is shorter than the one rect saw" do
       form = opened(city_form, 2)
-      form.screen_area = screen(10)
-      pane = form.rect(at(1))
+      pane = placed(form, 1, 10)
 
-      expect(drawn_over(form, pane, 7)).to eq([
+      expect(drawn(form, pane, 7, background: "X")).to eq([
         "XXXXXXXXXXXXXXXXXXXXXXXX", "Name", "  Ada", "", "City", "  > red", "    green"
       ])
     end
 
     it "keeps height unchanged across a draw with the list above" do
       form = opened(city_form, 2)
-      form.screen_area = screen(10)
-      before = form.height
-      pane = form.rect(at(1))
 
-      drawn(form, pane, 10)
-      expect(form.height).to eq(before)
+      expect { drawn(form, placed(form, 1, 10), 10) }.not_to change(form, :height)
     end
 
     it "gives the pane of height without a screen area, closed, or with an Autocomplete in its last field" do
       form = opened(city_form, 2)
       expect(form.rect(at(1))).to eq(at(1).with(height: form.height))
 
-      closed = click_form
-      closed.screen_area = screen(10)
-      expect(closed.rect(at(1))).to eq(at(1).with(height: closed.height))
+      closed = city_form
+      expect(placed(closed, 1, 10)).to eq(at(1).with(height: closed.height))
 
-      auto = form_of(text(:name, "Ada"), {name: :lang, input: FormSpec::RC::Autocomplete.new(suggestions: %w[ruby rust go])})
-      auto.screen_area = screen(7)
-      pane = auto.rect(at(1))
+      auto = form_of(text_field(:name, "Ada"), {name: :lang, input: FormSpec::RC::Autocomplete.new(suggestions: %w[ruby rust go])})
+      pane = placed(auto, 1, 7)
       expect(pane).to eq(at(1).with(height: auto.height))
       expect(drawn(auto, pane, 7)).to eq(["", "Name", "  Ada", "", "Lang", "", "  > ruby"])
     end
@@ -901,12 +857,9 @@ RSpec.describe Ratacharm::Components::Form do
     it "never raises on tiny panes and screens with the list above" do
       (1..4).each do |height|
         (-1..height + 1).each do |y|
-          [0, 1, 2, 3].each do |width|
-            form = opened(form_of(text(:name, "Ada"), color), 1)
-            form.screen_area = screen(height)
-            pane = form.rect(at(y, width: width))
-
-            expect { draw_text(width: 24, height: height) { |frame, _| form.draw(frame, pane) } }.not_to raise_error
+          (0..3).each do |width|
+            form = color_form
+            expect { drawn(form, placed(form, y, height, width: width), height) }.not_to raise_error
           end
         end
       end

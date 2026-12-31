@@ -284,45 +284,37 @@ module ControllerHelpersSpec
       routes { root "bottom#show" }
     end
 
-    # The same with the Select in a Form, or in a Form framed by a Block. The
-    # List's pane ends above the field's row, so the click that opens the
-    # dropdown reaches the form.
+    # The same with the Select in a Form, or in a Form framed by a Block, whose
+    # closed *rows* end on the screen's last ones. The List's pane ends above the
+    # field's row, so the click that opens the dropdown reaches the form.
     class BottomFormView < ShowView
       def panes(area)
-        {color: color.rect(Rect.new(x: 2, y: area.bottom - 2, width: 24, height: 1)),
-         files: Rect.new(x: 2, y: 1, width: 30, height: area.height - 2)}
+        {color: color.rect(Rect.new(x: 2, y: area.bottom - rows, width: 24, height: 1)),
+         files: Rect.new(x: 2, y: 1, width: 30, height: area.height - rows)}
       end
     end
 
-    class BottomBlockFormView < ShowView
-      def panes(area)
-        {color: color.rect(Rect.new(x: 2, y: area.bottom - 5, width: 24, height: 1)),
-         files: Rect.new(x: 2, y: 1, width: 30, height: area.height - 5)}
-      end
-    end
-
-    class BottomFormController < HomeController
+    class BottomFormController < FormController
       on_submit :color, :saved
-      slot(:color) { Ratacharm::Components::Form.new(fields: [{name: :color, input: Ratacharm::Components::Select.new(options: COLORS)}]) }
 
       def show
         @log ||= []
-        draw BottomFormView.new(color: color, files: files, log: "#{@log.join(",")} focus=#{focus.current}")
+        draw BottomFormView.new(color: color, files: files, rows: closed_rows, log: "#{@log.join(",")} focus=#{focus.current}")
       end
 
       def saved(values) = (@log << "saved=#{values[:color]}") && show
+
+      private
+
+      def closed_rows = 2
     end
 
     class BottomBlockFormController < BottomFormController
-      slot(:color) do
-        form = Ratacharm::Components::Form.new(fields: [{name: :color, input: Ratacharm::Components::Select.new(options: COLORS)}])
-        Ratacharm::Components::Block.new(child: form)
-      end
+      slot(:color, &BlockFormController.slot_definitions.fetch(:color))
 
-      def show
-        @log ||= []
-        draw BottomBlockFormView.new(color: color, files: files, log: "#{@log.join(",")} focus=#{focus.current}")
-      end
+      private
+
+      def closed_rows = 5
     end
 
     class BottomFormApplication < Charming::Application
