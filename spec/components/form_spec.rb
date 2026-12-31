@@ -764,8 +764,18 @@ RSpec.describe Ratacharm::Components::Form do
       pane = placed(form, -2, 9)
 
       expect(drawn(form, pane, 9)).to eq(["Name", "  Ada", "", "City", "  > red", "    green", "    blue", "  red ▴", ""])
-      expect(pane).to eq(above(0, 9))
+      expect(pane).to eq(above(0, 8)) # to the field's row: the closed pane ends above it
       expect(pane.field_y).to eq(7)
+    end
+
+    it "ends the pane where the closed one ends, with a negative y too" do
+      [-2, 0].each do |y|
+        form = city_form(%w[red green blue gold black], text_field(:notes, "later"))
+        closed = placed(form, y, 11)
+        opened(form, 2)
+
+        expect(placed(form, y, 11)).to eq(above(0, closed.bottom))
+      end
     end
 
     it "picks the option clicked on each row of the list above, indent and covered label included, and closes on the field row" do

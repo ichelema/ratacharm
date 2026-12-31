@@ -86,8 +86,7 @@ module Ratacharm
         if @screen_area
           inside = child_area(widget, @screen_area)
           top = inside.y - @screen_area.y
-          drawn = Component.visible_area(at, @screen_area) # a Block above the screen draws from its first row
-          list = Component.rect_above(child, drawn.with(y: drawn.y + top, height: 1), inside)
+          list = Component.rect_above(child, at.with(y: at.y + top, height: 1), inside)
         end
         return at.with(height: height) unless list
 

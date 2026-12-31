@@ -322,21 +322,24 @@ RSpec.describe Ratacharm::Components::Block do
 
     def opened_select(options = %w[red green blue]) = opened(Ratacharm::Components::Select.new(options: options))
 
-    def opened(select)
-      select.handle_key(key(:enter))
-      select
+    def opened(component)
+      component.handle_key(key(:enter))
+      component
     end
 
-    # A Select open in the last field, on the form's row 7.
-    def opened_form
-      form = Ratacharm::Components::Form.new(fields: [
+    # The Select in the third field, on the form's row 7.
+    def city_form(options = %w[red green blue], *after)
+      Ratacharm::Components::Form.new(fields: [
         {name: :name, input: Ratacharm::Components::TextInput.new(value: "Ada")},
         {name: :city, input: Ratacharm::Components::TextInput.new(value: "Rome")},
-        {name: :color, input: Ratacharm::Components::Select.new(options: %w[red green blue])}
+        {name: :color, input: Ratacharm::Components::Select.new(options: options)},
+        *after
       ])
+    end
+
+    def opened_form(form = city_form)
       2.times { form.handle_key(key(:tab)) }
-      form.handle_key(key(:enter))
-      form
+      opened(form)
     end
 
     def drawn(component, pane, height, background: nil)
@@ -459,6 +462,18 @@ RSpec.describe Ratacharm::Components::Block do
         "│  red ▴               │",
         "╰──────────────────────╯"
       ])
+    end
+
+    it "ends the pane where the closed one ends, with a negative y too" do
+      [-2, 0].each do |y|
+        form = city_form(%w[red green blue gold black], {name: :notes, input: Ratacharm::Components::TextInput.new})
+        block = described_class.new(child: described_class.new(child: form))
+        block.screen_area = screen(15)
+        closed = block.rect(at(y))
+        opened_form(form)
+
+        expect(block.rect(at(y))).to eq(above(0, closed.bottom))
+      end
     end
 
     it "keeps the bottom border on a frame shorter than the screen rect saw, the list cut above it" do

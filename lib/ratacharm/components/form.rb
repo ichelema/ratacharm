@@ -90,18 +90,22 @@ module Ratacharm
       # when the screen has no room for the open Select's options below the
       # field and more room above (Component.dropdown), the rows of the closed
       # form, plus those the options need past its top. They cover the rows above
-      # the field, so no field moves. The draw of that pane, and the clicks after
-      # it, follow the side this picks. The screen comes from the controller to a
+      # the field, so no field moves, and the pane ends where the closed one does
+      # (at the field at least). The draw of that pane, and the clicks after it,
+      # follow the side this picks. The screen comes from the controller to a
       # view's assigns: without it the options stay below.
       def rect(at)
-        drawn = Component.visible_area(at, @screen_area) # a form above the screen draws from its first row
-        field_row = drawn.with(y: drawn.y + input_top, height: 1)
-        list = Component.rect_above(active_input, field_row, @screen_area) if open?
+        if open? && @screen_area
+          first = [at.y, @screen_area.y].max # a form above the screen draws from its first row
+          field_row = at.with(y: first + input_top, height: 1)
+          list = Component.rect_above(active_input, field_row, @screen_area)
+        end
         return at.with(height: height) unless list
 
-        top = [drawn.y, list.y].min
+        top = [first, list.y].min
         closed = fields.sum { |field| field_height(field, above: true) }
-        Component::DropdownAbove.new(x: at.x, y: top, width: at.width, height: drawn.y + closed - top, field_y: field_row.y)
+        bottom = [at.y + closed, field_row.bottom].max
+        Component::DropdownAbove.new(x: at.x, y: top, width: at.width, height: bottom - top, field_y: field_row.y)
       end
 
       def captures_text?
