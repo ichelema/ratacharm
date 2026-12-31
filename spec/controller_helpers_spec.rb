@@ -284,6 +284,47 @@ module ControllerHelpersSpec
       routes { root "bottom#show" }
     end
 
+    # The same with the Select in a Form, or in a Form framed by a Block, whose
+    # closed *rows* end on the screen's last ones. The List's pane ends above the
+    # field's row, so the click that opens the dropdown reaches the form.
+    class BottomFormView < ShowView
+      def panes(area)
+        {color: color.rect(Rect.new(x: 2, y: area.bottom - rows, width: 24, height: 1)),
+         files: Rect.new(x: 2, y: 1, width: 30, height: area.height - rows)}
+      end
+    end
+
+    class BottomFormController < FormController
+      on_submit :color, :saved
+
+      def show
+        @log ||= []
+        draw BottomFormView.new(color: color, files: files, rows: closed_rows, log: "#{@log.join(",")} focus=#{focus.current}")
+      end
+
+      def saved(values) = (@log << "saved=#{values[:color]}") && show
+
+      private
+
+      def closed_rows = 2
+    end
+
+    class BottomBlockFormController < BottomFormController
+      slot(:color, &BlockFormController.slot_definitions.fetch(:color))
+
+      private
+
+      def closed_rows = 5
+    end
+
+    class BottomFormApplication < Charming::Application
+      routes { root "bottom_form#show" }
+    end
+
+    class BottomBlockFormApplication < Charming::Application
+      routes { root "bottom_block_form#show" }
+    end
+
     # An app's component whose open? takes a node: no dropdown, not the protocol.
     class Folders < Ratacharm::Component
       def open?(_node) = true
@@ -1213,6 +1254,36 @@ RSpec.describe Ratacharm::ControllerHelpers do
       expect(open.lines.map(&:rstrip)[6..9]).to eq(["  > red", "    green", "    blue", "  red ▴"])
       expect(frames.last.lines.first).to include("pick=green").and include("focus=color")
       expect(frames.last).not_to include("opened")
+    end
+
+    it "lets a click pick an option of a Form's Select open above it over a List, and the form keeps the value, end to end" do
+      app = ControllerHelpersSpec::Dropdown::BottomFormApplication.new
+      frames = run_app(app, click(4, 9), release(4, 9), click(4, 7), release(4, 7), keystroke("ctrl+s"), width: 60, height: 10)
+
+      open = frames.find { |frame| frame.include?("red ▴") }
+      expect(open.lines.map(&:rstrip)[6..9]).to eq(["    > red", "      green", "      blue", "    red ▴"])
+      expect(frames.last.lines.first).to include("saved=green").and include("focus=color")
+      expect(frames.last).not_to include("opened")
+      expect(frames.last).not_to include("pick=")
+    end
+
+    it "lets a click pick an option of a Block's Form open above it over a List, and the form keeps the value, end to end" do
+      app = ControllerHelpersSpec::Dropdown::BottomBlockFormApplication.new
+      frames = run_app(app, click(4, 7), release(4, 7), click(4, 5), release(4, 5), keystroke("ctrl+s"), width: 60, height: 10)
+
+      open = frames.find { |frame| frame.include?("red ▴") }
+      expect(open.lines.map(&:rstrip)[3..9]).to eq([
+        "  ╭──────────────────────╮",
+        "  │  > red               │",
+        "  │    green             │",
+        "  │    blue              │",
+        "  │  red ▴               │",
+        "  │                      │",
+        "  ╰──────────────────────╯"
+      ])
+      expect(frames.last.lines.first).to include("saved=green").and include("focus=color")
+      expect(frames.last).not_to include("opened")
+      expect(frames.last).not_to include("pick=")
     end
 
     it "lets a click pick a visible option of a Form's Select open over a Table, end to end" do

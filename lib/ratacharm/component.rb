@@ -52,8 +52,9 @@ module Ratacharm
     # (Component.dropdown). A Rect, so it clips and draws like one, and
     # clipping keeps the class (Data#with); a pane of the same size from
     # anywhere else is a plain Rect, with the field on top. *field_y* is the
-    # field's screen row (the last row unless given): clipping keeps it too,
-    # so a screen that cuts the field off hides it rather than moving it up.
+    # field's screen row (the last row unless given, as a Form or a Block has
+    # rows below it): clipping keeps it too, so a screen that cuts the field
+    # off hides it rather than moving it up.
     class DropdownAbove < RatatuiRuby::Layout::Rect
       attr_reader :field_y
 
@@ -81,10 +82,22 @@ module Ratacharm
       DropdownAbove.new(x: field.x, y: field.y - shown, width: field.width, height: 1 + shown)
     end
 
+    # The pane *component* gives for *field* on *screen* when it lists above
+    # it (a DropdownAbove, from its own `rect`); nil when it lists below, or has
+    # no `rect` that takes a field. For a component that holds another (Form,
+    # Block): the controller hands the screen to the outer one only.
+    def self.rect_above(component, field, screen)
+      return unless screen && component.is_a?(Component) && component.respond_to?(:rect) && component.method(:rect).arity == 1
+
+      component.screen_area = screen
+      pane = component.rect(field)
+      pane if pane.is_a?(DropdownAbove)
+    end
+
     # Paints over what lies under *area*, then its *style* (the theme's text
     # background, as View#paint_background) so it leaves no hole; a style
     # without a background takes the one the view laid (cleared_background).
-    # An open Form or Block grows over the panes below it and takes the mouse
+    # An open Form or Block grows over the panes around it and takes the mouse
     # on its whole pane (ControllerHelpers): they cover it, so no cell shows a
     # pane the clicks never reach. A class method, as visible_area.
     def self.cover(frame, area, style)

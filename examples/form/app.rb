@@ -9,7 +9,7 @@ require "ratacharm"
 module FormDemo
   class ShowView < Ratacharm::View
     def panes(area)
-      {profile_form: RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 46, height: profile_form.height)}
+      {profile_form: profile_form.rect(RatatuiRuby::Layout::Rect.new(x: 2, y: 2, width: 46, height: 1))}
     end
 
     def draw(frame, area)
