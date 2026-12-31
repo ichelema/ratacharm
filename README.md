@@ -365,6 +365,9 @@ field the options cover the Form's own rows, and its fields stay where they are;
 the pane grows past the Form's top only for the options that do not fit there,
 and a Block's frame grows up with the list. Place what comes below from the
 `bottom` of that pane: `form.height` counts the open options below the field.
+That `bottom` stays where it is when the list opens above, except for a Form
+that starts two or more rows above the screen (a negative y): closed, its pane
+can end before the field, and open it reaches the field's row.
 
 ```ruby
 def panes(area)
