@@ -16,6 +16,9 @@ module Ratacharm
     # A child that sizes itself (Form) gives the Block a `height`: the child's
     # plus the frame rows. With a child that has no Integer height, `height` is
     # the frame rows alone, which leave the child no row: size that pane yourself.
+    # Around a Select, an Autocomplete or a Form, give the pane with `rect(at)`
+    # (the Block's x, y and width): the frame grows up with a list that opens
+    # above its field.
     #
     #   slot(:name) { Ratacharm::Components::Block.new(child: Ratacharm::Components::TextInput.new(placeholder: "name"), title: "Name") }
     #   on_submit :name, :save
@@ -74,6 +77,24 @@ module Ratacharm
         rows.is_a?(Integer) ? rows + frame : frame
       end
 
+      # The pane for a Block at *at* (its x, y and width): `height` rows, or,
+      # when what it frames lists above its field (Component.dropdown), that
+      # pane and the frame around it. The frame takes its rows from the screen
+      # the child sees, so it stays whole. The screen comes from the controller
+      # to a view's assigns: without it the list stays below.
+      def rect(at)
+        if @screen_area
+          inside = child_area(widget, @screen_area)
+          top = inside.y - @screen_area.y
+          drawn = Component.visible_area(at, @screen_area) # a Block above the screen draws from its first row
+          list = Component.rect_above(child, drawn.with(y: drawn.y + top, height: 1), inside)
+        end
+        return at.with(height: height) unless list
+
+        Component::DropdownAbove.new(x: at.x, y: list.y - top, width: at.width,
+          height: list.height + @screen_area.height - inside.height, field_y: list.field_y)
+      end
+
       # A frame is a Tab stop when what it frames is one.
       def focusable? = Component.tab_stop?(child)
 
@@ -81,11 +102,13 @@ module Ratacharm
       def open? = child.respond_to?(:open?) && child.open?
 
       def draw(frame, area)
-        Component.cover(frame, area, theme_style(:text)) if open?
+        above = area.is_a?(Component::DropdownAbove) # over other panes, an Autocomplete's too, which is never open?
+        Component.cover(frame, area, theme_style(:text)) if open? || above
         block = widget
         frame.render_widget(block, area)
         inside = child_area(block, area)
         @child_rect = inside.offset(-area.x, -area.y) # pane-local, like mouse events
+        inside = Component::DropdownAbove.new(**inside.to_h, field_y: area.field_y) if above
         # Nothing fits: spares the child, maybe a plain View, the zero-size edge case.
         child.draw(frame, inside) unless inside.empty?
       end

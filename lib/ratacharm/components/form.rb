@@ -40,8 +40,10 @@ module Ratacharm
     # field answering cancelled (an Autocomplete's escape).
     #
     # Wire with: on_submit :form_slot, :save / on_cancel :form_slot, :close.
-    # Size the pane with `form.height` (grows while a Select is open); the form
-    # clips itself to the area it gets, and covers all of it while open.
+    # Give the pane with `rect(at)` (the form's x, y and width): it grows while
+    # a Select is open, and the options go above the field when the screen has no
+    # room for them below. A pane from `height` keeps them below. The form clips
+    # itself to the area it gets, and covers all of it while open.
     class Form < Component
       INPUT_INDENT = 2
 
@@ -58,6 +60,8 @@ module Ratacharm
         @fields = fields
         @active = focusable_indices.first || 0
         @errors = {}
+        @form_top = 0 # pane-local row the fields start on, as last drawn
+        @list_rows = nil # pane-local rows of the options above the active field and of the field, as last drawn
       end
 
       attr_reader :fields, :errors
@@ -76,9 +80,28 @@ module Ratacharm
         fields.filter_map { |field| [field[:name], field_value(field[:input])] if field[:input] }.to_h
       end
 
-      # Pane height for the view: per field its label, input rows, help line, spacer.
+      # Pane height for the view: per field its label, input rows, help line,
+      # spacer. An open Select counts its options, listed below the field.
       def height
         fields.sum { |field| field_height(field) }
+      end
+
+      # The pane for a form at *at* (its x, y and width): `height` rows, or,
+      # when the screen has no room for the open Select's options below the
+      # field and more room above (Component.dropdown), the rows of the closed
+      # form, plus those the options need past its top. They cover the rows above
+      # the field, so no field moves. The draw of that pane, and the clicks after
+      # it, follow the side this picks. The screen comes from the controller to a
+      # view's assigns: without it the options stay below.
+      def rect(at)
+        drawn = Component.visible_area(at, @screen_area) # a form above the screen draws from its first row
+        field_row = drawn.with(y: drawn.y + input_top, height: 1)
+        list = Component.rect_above(active_input, field_row, @screen_area) if open?
+        return at.with(height: height) unless list
+
+        top = [drawn.y, list.y].min
+        closed = fields.sum { |field| field_height(field, above: true) }
+        Component::DropdownAbove.new(x: at.x, y: top, width: at.width, height: drawn.y + closed - top, field_y: field_row.y)
       end
 
       def captures_text?
@@ -109,9 +132,9 @@ module Ratacharm
         Result.handled
       end
 
-      # Pane-local click: activates the clicked field and forwards the event
-      # input-local (label and help rows just activate). The wheel scrolls the
-      # field under the pointer without moving the focus.
+      # Pane-local click, on the rows as last drawn: activates the clicked field
+      # and forwards the event input-local (label and help rows just activate).
+      # The wheel scrolls the field under the pointer without moving the focus.
       def handle_mouse(event)
         return nil unless event.respond_to?(:click?)
         return nil unless event.click? || event.scroll?
@@ -130,7 +153,10 @@ module Ratacharm
 
       def draw(frame, area)
         Component.cover(frame, area, theme_style(:text)) if open?
-        top = area.y
+        above = open? && area.is_a?(Component::DropdownAbove) # one from before the list closed is a plain pane
+        @form_top = above ? area.field_y - input_top - area.y : 0
+        @list_rows = (([area.field_y - active_input.height + 1, area.y].max - area.y)..(area.field_y - area.y) if above)
+        top = area.y + @form_top
         fields.each_with_index do |field, index|
           active = focused && index == @active
           if field[:input]
@@ -138,8 +164,9 @@ module Ratacharm
             field[:input].app_theme = theme
           end
           draw_field(frame, area, field, top, active) if top < area.bottom
-          top += field_height(field)
+          top += field_height(field, above: above)
         end
+        draw_list_above(frame, area) if above
       end
 
       private
@@ -236,33 +263,57 @@ module Ratacharm
         input.respond_to?(:value) ? input.value : input.selected_option
       end
 
-      # Label, input rows, help line, spacer; a note: its lines and the spacer.
-      def field_height(field)
-        return [field[:note].to_s.lines.length, 1].max + 1 unless field[:input]
-
-        input_rows(field) + (field[:help] ? 3 : 2)
+      # Rows from the form's top to the active field's input: the fields before
+      # it, and its label.
+      def input_top
+        fields.first(@active).sum { |field| field_height(field) } + 1
       end
 
-      def input_rows(field)
-        input = field[:input]
-        return input.height if input.respond_to?(:open?) && input.open?
+      # Label, input rows, help line, spacer; a note: its lines and the spacer.
+      def field_height(field, above: false)
+        return [field[:note].to_s.lines.length, 1].max + 1 unless field[:input]
 
-        field[:rows] || (input.respond_to?(:height) ? input.height : 1)
+        input_rows(field, above: above) + (field[:help] ? 3 : 2)
+      end
+
+      # *above*: the options of an open input lie over the rows above it, and it
+      # keeps the rows it has while closed.
+      def input_rows(field, above: false)
+        input = field[:input]
+        if input.respond_to?(:open?) && input.open?
+          above ? field[:rows] || 1 : input.height
+        else
+          field[:rows] || (input.respond_to?(:height) ? input.height : 1)
+        end
       end
 
       # Pane-local row → [field index, input-local row or nil on the label and
-      # help rows]; nil on notes, spacers, and past the last field.
+      # help rows]; nil on notes, spacers, and past the last field. Options listed
+      # above their field take their rows from the fields they cover.
       def field_at(y)
-        top = 0
+        return [@active, y - @list_rows.begin] if @list_rows&.cover?(y)
+
+        above = !@list_rows.nil?
+        top = @form_top
         fields.each_with_index do |field, index|
           row = y - top
-          top += field_height(field)
+          top += field_height(field, above: above)
           next if y >= top
           return nil if row.negative? || y == top - 1 || !field[:input]
+          return [index, nil] if above && index == @active # its own row is in @list_rows, any more (rows:) are blank
 
-          return [index, (row - 1 if row.between?(1, input_rows(field)))]
+          return [index, (row - 1 if row.between?(1, input_rows(field, above: above)))]
         end
         nil
+      end
+
+      # The active field's input in its own DropdownAbove, over the whole width
+      # of the rows it takes: no letter of the labels under it shows beside it.
+      def draw_list_above(frame, area)
+        rows = Component.visible_area(area.with(y: area.y + @list_rows.begin, height: @list_rows.size), area)
+        Component.cover(frame, rows, theme_style(:text))
+        pane = rows.with(x: area.x + INPUT_INDENT, width: [area.width - INPUT_INDENT, 0].max)
+        active_input.draw(frame, pane) unless pane.empty?
       end
 
       def draw_field(frame, area, field, top, active)
@@ -270,9 +321,10 @@ module Ratacharm
         return paint(frame, Ansi.utf8(field[:note].to_s), clip(area, area.x, top, area.width, field_height(field) - 1)) unless input
 
         paint(frame, label_line(field, active), clip(area, area.x, top, area.width, 1))
-        rows = input_rows(field)
+        above = @list_rows && input.equal?(active_input) # draw_list_above draws it, over the fields before it
+        rows = input_rows(field, above: above)
         rect = clip(area, area.x + INPUT_INDENT, top + 1, area.width - INPUT_INDENT, rows)
-        input.draw(frame, rect) if rect
+        input.draw(frame, rect) if rect && !above
         return unless field[:help]
 
         help = clip(area, area.x + INPUT_INDENT, top + 1 + rows, area.width - INPUT_INDENT, 1)

@@ -350,13 +350,29 @@ row (x, y and width), so clicks on the options reach it. The options open below
 the field, or above it when the screen has fewer rows below the field than
 options and more rows above than below; the draw and the clicks follow.
 `rect` knows the screen only when the Select is one of the view's assigns, as
-for its theme and focus: in an Array, a Block or a lambda body it keeps the
+for its theme and focus: in an Array or a lambda body it keeps the
 list below. Give that pane as it is to `panes` and to the draw, and leave the clipping to
 Ratacharm: a Rect of your own, such as one from `Rect#intersection`, draws the
 field on top. `Autocomplete#rect` does the same with the matches. A pane sized with
 `height` keeps the list below the field. An Autocomplete has no open state:
 its matches get the clicks over another pane only when its pane comes after
 that pane in `panes`, and it is drawn after it too.
+
+For a Select in a Form, or a Select, an Autocomplete or a Form in a Block, give
+the pane with `form.rect(at)` or `block.rect(at)`, where `at` is the x, y and
+width of the whole Form or Block, which has to be the view's assign. Above the
+field the options cover the Form's own rows, and its fields stay where they are;
+the pane grows past the Form's top only for the options that do not fit there,
+and a Block's frame grows up with the list. Place what comes below from the
+`bottom` of that pane: `form.height` counts the open options below the field.
+
+```ruby
+def panes(area)
+  profile = form.rect(area.with(y: 2))
+  {form: profile, save: area.with(y: profile.bottom, height: 1)}
+end
+```
+
 An open dropdown, in a Form or a Block too, takes the clicks on the panes it
 covers, while Tab keeps the pane order: draw it after those panes. An open
 Form or Block takes the clicks on its whole pane, so it paints all of it.
@@ -700,8 +716,8 @@ Charming already has the fix (two more fix no bug: one notes which slot answered
 - An app whose logger adds non-ASCII text of its own (`progname: "café"`, a
   formatter) can still exit before the error screen, when the logged error is in
   another encoding: the logger joins the two, and raises.
-- A Select or Autocomplete inside a `Form` or a `Block` always lists its options
-  below the field: on the screen's last rows they stay out of sight.
+- An Autocomplete inside a `Form` always lists its matches below the field: on
+  the screen's last rows they stay out of sight.
 - `rect` counts every screen row below the field as free, a status bar or other
   chrome drawn there included: a list that fits in those rows opens below the
   field, under the chrome.

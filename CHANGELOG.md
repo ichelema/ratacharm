@@ -16,6 +16,7 @@ All notable changes to ratacharm are listed here. The format follows
 
 ### Fixed
 
+- A Select in a `Form`, and a Select, an Autocomplete or a Form in a `Block`, can list its options above the field when the screen has no room for them below: on the last rows they stayed out of sight, and enter picked one that never showed. Give the pane with the new `Form#rect(at)` or `Block#rect(at)`, as with `Select#rect`; a pane sized with `height` keeps the list below. An Autocomplete in a Form still lists its matches below (ICH-712).
 - Alt+[, Alt+Shift+O or an escape sequence cut short no longer stops the app until the next key: the timers stood still, a resize was not drawn, and SIGTERM did not close it. The key after it is still lost, and after a mouse report cut short every key up to an `m` or an `M`; with stdin redirected the app still stops (ICH-632).
 - An app that calls `Ratacharm.run` again after a start that failed (stdout on a full disk, a closed pipe) runs in raw mode: the keys showed on the screen and came a line at a time (ICH-770).
 - With `NO_COLOR` set, colored cells keep bold, reverse, underline and the other modifiers: the focused row of a List without a theme looked like any other. The app draws without colors, even after `RatatuiRuby::Terminal.force_color_output(true)`: to get them, remove `NO_COLOR` from `ENV` before `Ratacharm.run` (ICH-818).

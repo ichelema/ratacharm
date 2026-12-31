@@ -226,6 +226,26 @@ module LayoutSpec
     slot(:theme) { Ratacharm::Components::Select.new(options: %w[nord mocha]) }
   end
 
+  # A form on the content's last rows, its pane from rect: the Select's list
+  # opens above the field.
+  class FormLayout < Ratacharm::Layout
+    def panes(area) = {**super, form: field(area)}
+
+    def content_area(area) = area.with(height: area.height - 3)
+
+    def draw(frame, area)
+      super
+      form.draw(frame, field(area))
+    end
+
+    def field(area) = form.rect(area.with(y: area.bottom - 2, width: 24, height: 1))
+  end
+
+  class FormController < HomeController
+    layout FormLayout
+    slot(:form) { Ratacharm::Components::Form.new(fields: [{name: :color, input: Ratacharm::Components::Select.new(options: %w[red green blue])}]) }
+  end
+
   # A screen previewing another theme: its view pins its own `theme:`.
   class PreviewView < Ratacharm::View
     def draw(frame, area) = frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "x", style: theme_style(:text)), area.with(width: 1, height: 1))
@@ -434,6 +454,19 @@ RSpec.describe Ratacharm::Layout do
 
     expect(screen_text(picking.dispatch(:show), width: 10, height: 4).lines.map(&:rstrip)).to eq(["main", "> nord", "  mocha", "nord ▴"])
     expect(picking.focus.current).to eq(:theme)
+  end
+
+  it "opens a Form's Select above its field in a layout pane from rect, and picks on a click" do
+    form = build_controller(LayoutSpec::FormController, screen: Charming::Screen.new(width: 40, height: 8))
+    form.dispatch(:show)
+    form.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 3, y: 7))
+
+    opened = screen_text(form.dispatch(:show), width: 40, height: 8).lines.map(&:rstrip)
+    expect(opened[4..7]).to eq(["  > red", "    green", "    blue", "  red ▴"])
+
+    form.dispatch_mouse(Charming::Events::MouseEvent.new(button: 0, x: 3, y: 5))
+    expect(screen_text(form.dispatch(:show), width: 40, height: 8).lines.map(&:rstrip)[7]).to eq("  green ▾")
+    expect(form.component_for(:form).values).to eq(color: "green")
   end
 
   it "keeps the theme given to a layout built by hand" do
