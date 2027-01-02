@@ -207,6 +207,16 @@ RSpec.describe Ratacharm::Components::Select do
       expect(rows(screen_text(select, width: 10, height: 6))).to eq(["new16 ▴", "  new14", "  new15", "> new16", "  new17", "  new18"])
     end
 
+    it "scrolls back at the next draw when options= shrinks the list and the pane shows only the field" do
+      open_at_end(select)
+      select.handle_key(key_event("enter")) # picks opt20
+      select.options = (1..10).map { |n| "new#{n}" }
+      %w[enter up up].each { |name| select.handle_key(key_event(name)) }
+
+      screen_text(select, width: 10, height: 1)
+      expect(rows(screen_text(select, width: 10, height: 6))).to eq(["new10 ▴", "  new6", "  new7", "> new8", "  new9", "  new10"])
+    end
+
     it "scrolls up to a highlight above the last options, showing it first, after options= shrinks the list" do
       picked = described_class.new(options: (1..20).map { |n| "opt#{n}" }, selected_index: 3)
       %w[enter end].each { |name| picked.handle_key(key_event(name)) }

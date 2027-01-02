@@ -157,6 +157,16 @@ RSpec.describe Ratacharm::Components::List do
     expect(long.selected_item).to eq("item 24")
   end
 
+  it "scrolls back at the next draw when the pane has no width as it grows" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    3.times { long.handle_key(key(:up)) }
+
+    draw_text(width: 14, height: 7) { |frame, area| long.draw(frame, area.with(width: 0)) }
+    expect(rows(long, height: 7)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30"])
+  end
+
   it "draws once per frame, and once more only when it scrolls back" do
     draws = lambda do |component, times|
       count = 0

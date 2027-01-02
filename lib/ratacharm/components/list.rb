@@ -30,11 +30,12 @@ module Ratacharm
       # grew), hiding items above blank rows: this moves it back to the last
       # one they fill. ListState has no setter for it, so ratatui finds it from
       # 0 (select(nil)) by drawing as many blank rows, the last one selected:
-      # without a symbol they leave the cells as they are. Call it right before
+      # without a symbol they leave the cells as they are. An empty *area* draws
+      # nothing, so there the offset waits for the next draw. Call it right before
       # the draw on the same *area*. Shared with Select, Form::Multiselect and
       # Tree, which draw *count* one-line rows through a ListState too.
       def self.rewind(frame, area, state, count)
-        return if state.offset <= [count - area.height, 0].max
+        return if area.empty? || state.offset <= [count - area.height, 0].max
 
         index = state.selected
         state.select(nil)
