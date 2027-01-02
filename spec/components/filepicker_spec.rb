@@ -259,7 +259,8 @@ RSpec.describe Ratacharm::Components::Filepicker do
 
     {right: 2, middle: 1}.each do |name, button|
       it "opens neither a file nor a directory on a #{name} click" do
-        expect([0, 2].map { |y| picker.handle_mouse(mouse_at(y, button: button)) }).to eq([nil, nil]) # docs/, README.md
+        expect(picker.handle_mouse(mouse_at(0, button: button))).to be_nil # docs/
+        expect(picker.handle_mouse(mouse_at(2, button: button))).to be_nil # README.md
         expect([picker.current_dir, rows(picker).first]).to eq([@root, "> docs/"])
       end
     end

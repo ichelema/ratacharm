@@ -430,7 +430,8 @@ RSpec.describe Ratacharm::Components::Chart do
         screen_text(chart, width: 30, height: 11)
         before = chart.cursor_point
 
-        expect([10, 28].map { |x| chart.handle_mouse(pane_click(x, 5).with(button: button)) }).to eq([nil, nil])
+        expect(chart.handle_mouse(pane_click(10, 5).with(button: button))).to be_nil
+        expect(chart.handle_mouse(pane_click(28, 5).with(button: button))).to be_nil
         expect(chart.cursor_point).to eq(before)
       end
     end

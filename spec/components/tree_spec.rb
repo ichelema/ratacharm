@@ -177,7 +177,8 @@ RSpec.describe Ratacharm::Components::Tree do
 
   {right: 2, middle: 1}.each do |name, button|
     it "neither selects nor opens a node on a #{name} click" do
-      expect([0, 1].map { |y| tree.handle_mouse(pane_mouse(y, button: button)) }).to eq([nil, nil])
+      expect(tree.handle_mouse(pane_mouse(0, button: button))).to be_nil
+      expect(tree.handle_mouse(pane_mouse(1, button: button))).to be_nil
       expect([tree.selected_index, labels(tree)]).to eq([0, %w[src README]])
     end
   end
