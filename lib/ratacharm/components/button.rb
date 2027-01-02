@@ -22,7 +22,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        Result.selected(nil) if event.click? && event.button_name == :left
+        Result.selected(nil) if left_click?(event)
       end
 
       def draw(frame, area)

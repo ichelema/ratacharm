@@ -290,6 +290,17 @@ RSpec.describe Ratacharm::Components::Table do
     expect(table.selected_row).to eq(["a", 1])
   end
 
+  {right: 2, middle: 1}.each do |name, button|
+    it "ignores a #{name} click, on a row and on the header" do
+      header = lines(table, width: 10, height: 6).first
+
+      expect(table.handle_mouse(click_at(2).with(button: button))).to be_nil
+      expect(table.handle_mouse(click_at(0, x: header.index("v")).with(button: button))).to be_nil
+      expect(table.selected_row).to eq(["a", 1])
+      expect(lines(table, width: 10, height: 6).first).to eq(header) # no sort mark
+    end
+  end
+
   it "never selects the hidden row above the window on a header click" do
     long = described_class.new(rows: numbered(20), header: ["name"])
     13.times { long.handle_key(key(:down)) }

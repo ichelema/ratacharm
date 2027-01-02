@@ -444,6 +444,26 @@ RSpec.describe Ratacharm::Components::Form do
       expect(scrolling.active_index).to eq(0)
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "activates a Confirm or a Multiselect on a #{name} click without changing its value" do
+        terms = described_class::Confirm.new
+        tags = described_class::Multiselect.new(options: %w[a b])
+        picking = described_class.new(fields: [
+          {name: :name, input: FormSpec::RC::TextInput.new},
+          {name: :terms, input: terms}, # label 3, box 4
+          {name: :tags, input: tags} # label 6, a 7, b 8
+        ])
+
+        [[4, 1], [8, 2]].each do |y, index|
+          expect(picking.handle_mouse(pane_click(4, y, button: button))).to eq(result.handled)
+          expect(picking.active_index).to eq(index)
+        end
+        expect(picking.values).to eq(name: "", terms: false, tags: [])
+        expect(rows(screen_text(tags, width: 10, height: 2))).to eq(["> [ ] a", "  [ ] b"])
+        expect([terms, tags].map { |input| input.handle_mouse(pane_click(0, 0, button: button)) }).to eq([nil, nil])
+      end
+    end
+
     it "activates on the help row without forwarding" do
       input = FormSpec::RC::TextInput.new(value: "abc")
       form = described_class.new(fields: [{name: :a, input: FormSpec::RC::TextInput.new}, {name: :b, input: input, help: "hint"}])

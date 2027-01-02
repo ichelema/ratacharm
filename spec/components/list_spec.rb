@@ -77,6 +77,13 @@ RSpec.describe Ratacharm::Components::List do
     expect(long.selected_item).to eq("item 25")
   end
 
+  {right: 2, middle: 1}.each do |name, button|
+    it "ignores a #{name} click" do
+      expect(list.handle_mouse(click_at(2).with(button: button))).to be_nil
+      expect(list.selected_item).to eq("a")
+    end
+  end
+
   it "activates the clicked item when activate_on_click is set" do
     activating = described_class.new(items: %w[a b c], activate_on_click: true)
 

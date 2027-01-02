@@ -9,9 +9,9 @@ module Ratacharm
     # Replace them with shapes=. RatatuiRuby 1.5's canvas skips Shape::Point:
     # draw a point as a Line from (x, y) to (x, y).
     #
-    # handle_mouse: a click → Result.selected([x, y]), a drag →
-    # Result.changed([x, y]) (no handler needed: Charming repaints), where
-    # [x, y] is the center of the cell under the pointer in canvas
+    # handle_mouse, left button only: a click → Result.selected([x, y]), a
+    # drag → Result.changed([x, y]) (no handler needed: Charming repaints),
+    # where [x, y] is the center of the cell under the pointer in canvas
     # coordinates. No keys (handle_key → nil), so no Tab stop either.
     #
     #   slot(:board) { Ratacharm::Components::Canvas.new(shapes: -> { dots }) }
@@ -46,7 +46,7 @@ module Ratacharm
 
       def handle_mouse(event)
         point = point_at(event.x, event.y)
-        return nil unless point
+        return nil unless point && event.button_name == :left
         return Result.selected(point) if event.click?
 
         Result.changed(point) if event.drag?

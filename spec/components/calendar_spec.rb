@@ -202,6 +202,13 @@ RSpec.describe Ratacharm::Components::Calendar do
       expect(screen_text(july, width: 21, height: july.height)).to include("July 2026")
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "ignores a #{name} click" do
+        expect(june.handle_mouse(click_at(1, 4).with(button: button))).to be_nil # Sunday 14
+        expect(june.date).to eq(Date.new(2026, 6, 15))
+      end
+    end
+
     it "ignores headers, blanks, gutters, cells past the grid and non-clicks" do
       hidden = described_class.new(date: Date.new(2026, 6, 15), show_surrounding: false)
       press = ->(x, y) { june.handle_mouse(click_at(x, y)) }

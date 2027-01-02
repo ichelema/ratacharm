@@ -252,6 +252,16 @@ RSpec.describe Ratacharm::Components::Scrollbar do
       expect(bar.handle_mouse(mouse_at(0, 0, motion: true))).to eq(result.changed(0))
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "scrolls with a #{name} click or drag too" do
+        bar = described_class.new(content_length: 40, viewport_length: 20)
+        screen_text(bar, width: 1, height: 12)
+
+        expect(bar.handle_mouse(mouse_at(0, 5, button: button))).to eq(result.changed(8))
+        expect(bar.handle_mouse(mouse_at(0, 7, button: button, motion: true))).to eq(result.changed(16))
+      end
+    end
+
     it "hit-tests the bar ratatui draws on the visible part of a pane running off the screen" do
       bar = described_class.new(content_length: 10)
       text = draw_text(width: 3, height: 5) { |frame, _| bar.draw(frame, RatatuiRuby::Layout::Rect.new(x: 0, y: 0, width: 1, height: 9)) }

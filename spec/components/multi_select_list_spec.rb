@@ -138,6 +138,13 @@ RSpec.describe Ratacharm::Components::MultiSelectList do
       expect([list.selected_index, list.selected_items]).to eq([1, []])
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "neither moves nor toggles on a #{name} click" do
+        expect(list.handle_mouse(mouse_at(2, button: button))).to be_nil
+        expect([list.selected_index, list.selected_items]).to eq([0, []])
+      end
+    end
+
     it "does not toggle on releases or drags" do
       expect(list.handle_mouse(mouse_at(1, button: 3, release: true))).to be_nil
       expect(list.handle_mouse(mouse_at(1, motion: true))).to be_nil

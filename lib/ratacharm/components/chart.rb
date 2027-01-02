@@ -90,7 +90,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        return nil unless cursor && event.click? && @graph&.contains?(event.x, event.y)
+        return nil unless cursor && left_click?(event) && @graph&.contains?(event.x, event.y)
 
         @cursor = nearest(event.x - @graph.x)
         Result.selected(cursor_point)

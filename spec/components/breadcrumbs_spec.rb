@@ -150,6 +150,12 @@ RSpec.describe Ratacharm::Components::Breadcrumbs do
       expect(crumbs.handle_mouse(pane_click(0, 1))).to be_nil
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "ignore a #{name} button" do
+        expect(crumbs.handle_mouse(pane_click(0).with(button: button))).to be_nil
+      end
+    end
+
     it "select the item itself, labelled by to_s" do
       trail = described_class.new(items: %i[home docs])
 

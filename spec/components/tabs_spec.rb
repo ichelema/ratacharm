@@ -80,6 +80,13 @@ RSpec.describe Ratacharm::Components::Tabs do
     expect(tabs.selected_index).to eq(1)
   end
 
+  {right: 2, middle: 1}.each do |name, button|
+    it "ignores a #{name} click" do
+      expect(tabs.handle_mouse(click_at(6).with(button: button))).to be_nil
+      expect(tabs.selected_index).to eq(0)
+    end
+  end
+
   it "jumps home/end and emits the selected index on enter, as Charming's TabBar" do
     expect(tabs.handle_key(key(:end))).to eq(result.handled)
     expect(tabs.handle_key(key(:enter))).to eq(result.selected(2))

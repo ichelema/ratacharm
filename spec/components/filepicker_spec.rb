@@ -257,6 +257,14 @@ RSpec.describe Ratacharm::Components::Filepicker do
       expect(picker.handle_mouse(mouse_at(0))).to eq(result.selected(File.join(@root, "README.md")))
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "opens neither a file nor a directory on a #{name} click" do
+        expect(picker.handle_mouse(mouse_at(0, button: button))).to be_nil # docs/
+        expect(picker.handle_mouse(mouse_at(2, button: button))).to be_nil # README.md
+        expect([picker.current_dir, rows(picker).first]).to eq([@root, "> docs/"])
+      end
+    end
+
     it "moves with the wheel, ignoring releases, drags and clicks past the last entry" do
       expect(picker.handle_mouse(mouse_at(0, button: 65))).to eq(result.handled)
       expect(picker.handle_mouse(mouse_at(1, button: 3, release: true))).to be_nil

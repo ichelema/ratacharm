@@ -33,7 +33,7 @@ module Ratacharm
       attr_accessor :items
 
       def handle_mouse(event)
-        return nil unless event.respond_to?(:click?) && event.click? && event.y.zero?
+        return nil unless left_click?(event) && event.y.zero?
 
         item_at(event.x)
       end

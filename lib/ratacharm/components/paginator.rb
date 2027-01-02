@@ -76,7 +76,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        return nil unless @format == :dots && event.respond_to?(:click?) && event.click? && event.y.zero?
+        return nil unless @format == :dots && left_click?(event) && event.y.zero?
 
         index, column = event.x.divmod(RatatuiRuby::Text.width(INACTIVE_DOT + GAP))
         return nil unless column.zero? && index < page_count

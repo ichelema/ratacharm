@@ -739,7 +739,9 @@ RSpec.describe Ratacharm::Components::Toast do
   end
 
   it "dismisses on a click or escape and ignores everything else" do
-    expect(toast.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 3, y: 1))).to eq(result.cancelled)
+    [0, 1, 2].each do |button|
+      expect(toast.handle_mouse(Charming::Events::MouseEvent.new(button: button, x: 3, y: 1))).to eq(result.cancelled)
+    end
     expect(toast.handle_key(key_event("escape"))).to eq(result.cancelled)
 
     expect(toast.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 3, y: 1, release: true))).to be_nil

@@ -250,6 +250,15 @@ RSpec.describe Ratacharm::Components::TextArea do
       expect(position(area)).to eq([1, 2])
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "places the cursor with a #{name} click too" do
+        area = described_class.new(value: "abc")
+
+        expect(area.handle_mouse(mouse_at(1, 0, button: button))).to eq(result.handled)
+        expect(position(area)).to eq([0, 1])
+      end
+    end
+
     it "maps clicks through both scroll offsets" do
       area = described_class.new(value: "#{"x" * 30}\n#{ten_lines}")
       draw_with_cursor(area, width: 8, height: 3) # rows 8-10, from column 0

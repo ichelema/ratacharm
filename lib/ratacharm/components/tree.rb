@@ -107,7 +107,7 @@ module Ratacharm
 
       def handle_mouse(event)
         return move((event.button_name == :scroll_up) ? -1 : +1) if event.respond_to?(:scroll?) && event.scroll?
-        return nil unless event.respond_to?(:click?) && event.click?
+        return nil unless left_click?(event)
         return nil if @scrollbar_x && event.x >= @scrollbar_x
 
         visible = rows
