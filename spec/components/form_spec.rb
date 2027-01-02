@@ -985,6 +985,22 @@ RSpec.describe Ratacharm::Components::Form do
         expect(rows(screen_text(six, width: 10, height: 6))).to eq(["  [ ] a", "  [ ] b", "  [ ] c", "  [ ] d", "  [ ] e", "> [ ] f"])
       end
 
+      it "scrolls back by the one row it grew, the highlight not on the last option, clicks following" do
+        screen_text(six, width: 10, height: 4) # scrolled to c-f
+        press(six, "up")
+        press(six, "up")
+
+        expect(rows(screen_text(six, width: 10, height: 5))).to eq(["  [ ] b", "  [ ] c", "> [ ] d", "  [ ] e", "  [ ] f"])
+        six.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 0, y: 0))
+        expect(six.value).to eq(%w[b])
+      end
+
+      it "draws nothing once the app empties its options in place" do
+        six.options.clear
+
+        expect(screen_text(six, width: 10, height: 2).strip).to be_empty
+      end
+
       it "keeps the window while the options fill its rows: end, then up" do
         press(six, "k")
 

@@ -121,7 +121,7 @@ module Ratacharm
         )
         # It paints over the app's rows, above or below, and paints their background back.
         Component.cover(frame, list, theme_style(:text))
-        List.rewind(@state, options.length, list.height)
+        List.rewind(frame, list, @state, options.length)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: options.map { |option| option_text(option) },

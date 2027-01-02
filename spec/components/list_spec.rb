@@ -144,6 +144,58 @@ RSpec.describe Ratacharm::Components::List do
     expect(rows(long, height: 6)).to eq(["  item 25", "  item 26", "  item 27", "  item 28", "> item 29", "  item 30"])
   end
 
+  it "scrolls back by the one row the pane grew, the highlight not on the last row, clicks following" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    3.times { long.handle_key(key(:up)) }
+
+    # On a taller screen, which does not cut what the list draws below its pane.
+    drawn = draw_text(width: 14, height: 9) { |frame, area| long.draw(frame, area.with(height: 7)) }
+    expect(drawn.lines.map(&:rstrip)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30", "", ""])
+    long.handle_mouse(click_at(0))
+    expect(long.selected_item).to eq("item 24")
+  end
+
+  it "scrolls back at the next draw when the pane has no width as it grows" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    3.times { long.handle_key(key(:up)) }
+
+    draw_text(width: 14, height: 7) { |frame, area| long.draw(frame, area.with(width: 0)) }
+    expect(rows(long, height: 7)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30"])
+  end
+
+  it "draws once per frame, and once more only when it scrolls back" do
+    draws = lambda do |component, times|
+      count = 0
+      draw_text(width: 14, height: 7) do |frame, area|
+        allow(frame).to receive(:render_stateful_widget).and_wrap_original { |draw, *args| (count += 1) && draw.call(*args) }
+        times.times { component.draw(frame, area) }
+      end
+      count
+    end
+    expect(draws.call(list, 3)).to eq(3)
+
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    expect(draws.call(long, 3)).to eq(4)
+  end
+
+  it "leaves the cells of the pane as they are when it scrolls back" do
+    state = RatatuiRuby::ListState.new(29)
+    drawn = draw_text(width: 6, height: 3) do |frame, area|
+      frame.render_stateful_widget(RatatuiRuby::Widgets::List.new(items: numbered(30, "")), area.with(height: 2), state)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "behind\nbehind\nbehind"), area)
+      described_class.rewind(frame, area, state, 30)
+    end
+
+    expect([state.offset, state.selected]).to eq([27, 29])
+    expect(drawn).to eq("behind\n" * 3)
+  end
+
   it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
     walk = lambda do |pane_height|
       long = described_class.new(items: numbered(30))

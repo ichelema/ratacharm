@@ -214,6 +214,17 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(drawn).to eq(["    n25", "    n26", "    n27", "    n28", ">   n29", "    n30"])
   end
 
+  it "scrolls back by the one row the pane grew, the selection not on the last row, clicks following" do
+    long.handle_key(key(:end))
+    screen_text(long, width: 10, height: 6) # scrolled to n25-n30
+    press(long, :up, :up, :up)
+
+    drawn = screen_text(long, width: 10, height: 7).lines.map { |line| line.chomp[0...-1].rstrip } # without the scrollbar column
+    expect(drawn).to eq(["    n24", "    n25", "    n26", ">   n27", "    n28", "    n29", "    n30"])
+    long.handle_mouse(pane_mouse(0))
+    expect(long.selected_node[:label]).to eq("n24")
+  end
+
   it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
     walk = lambda do |pane_height|
       tree = described_class.new(nodes: (1..30).map { |i| {label: "n#{i}"} })
