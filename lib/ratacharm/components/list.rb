@@ -34,16 +34,13 @@ module Ratacharm
       # the draw on the same *area*. Shared with Select, Form::Multiselect and
       # Tree, which draw *count* one-line rows through a ListState too.
       def self.rewind(frame, area, state, count)
-        last = [count - area.height, 0].max
-        return if state.offset <= last
+        return if state.offset <= [count - area.height, 0].max
 
         index = state.selected
         state.select(nil)
-        if last.positive?
-          state.select(count - 1)
-          blank = RatatuiRuby::Widgets::List.new(items: Array.new(count, ""), highlight_symbol: nil)
-          frame.render_stateful_widget(blank, area, state)
-        end
+        state.select_last
+        blank = RatatuiRuby::Widgets::List.new(items: Array.new(count, ""), highlight_symbol: nil)
+        frame.render_stateful_widget(blank, area, state)
         state.select(index)
       end
 
