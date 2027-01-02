@@ -189,6 +189,35 @@ RSpec.describe Ratacharm::Components::Select do
       expect(rows(screen_text(select, width: 10, height: 21))).to eq(["opt1 ▴", *(1..19).map { |n| "  opt#{n}" }, "> opt20"])
     end
 
+    it "scrolls back by the one row the pane grew, the highlight not on the last option, clicks following" do
+      open_at_end(select)
+      4.times { select.handle_key(key_event("up")) }
+
+      expect(rows(screen_text(select, width: 10, height: 7))).to eq(["opt1 ▴", "  opt15", "> opt16", *(17..20).map { |n| "  opt#{n}" }])
+      expect(select.handle_mouse(pane_click(1))).to eq(result.selected("opt15"))
+    end
+
+    it "ends on the last option after options= shrinks the list, the highlight not on it" do
+      open_at_end(select)
+      4.times { select.handle_key(key_event("up")) }
+      select.handle_key(key_event("enter")) # picks opt16
+      select.options = (1..18).map { |n| "new#{n}" }
+      select.handle_key(key_event("enter"))
+
+      expect(rows(screen_text(select, width: 10, height: 6))).to eq(["new16 ▴", "  new14", "  new15", "> new16", "  new17", "  new18"])
+    end
+
+    it "scrolls up to a highlight above the last options, showing it first, after options= shrinks the list" do
+      picked = described_class.new(options: (1..20).map { |n| "opt#{n}" }, selected_index: 3)
+      %w[enter end].each { |name| picked.handle_key(key_event(name)) }
+      screen_text(picked, width: 10, height: 6) # scrolled to opt16-opt20
+      picked.handle_key(key_event("escape"))
+      picked.options = (1..18).map { |n| "new#{n}" }
+      picked.handle_key(key_event("enter"))
+
+      expect(rows(screen_text(picked, width: 10, height: 6))).to eq(["new4 ▴", "> new4", *(5..8).map { |n| "  new#{n}" }])
+    end
+
     it "keeps the window while the options fill the list: end, then up" do
       open_at_end(select)
       select.handle_key(key_event("up"))

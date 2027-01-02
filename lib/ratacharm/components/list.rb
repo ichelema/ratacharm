@@ -27,14 +27,23 @@ module Ratacharm
       STYLED = [RatatuiRuby::Widgets::ListItem, RatatuiRuby::Text::Line, RatatuiRuby::Text::Span].freeze
 
       # ratatui keeps an offset the rows no longer fill (items shrank, the pane
-      # grew), hiding items above blank rows: select(nil) zeroes it and ratatui
-      # scrolls back just enough to show the highlight. Shared with Select and
-      # Form::Multiselect, which draw their options through a ListState too.
-      def self.rewind(state, count, height)
-        return if state.offset <= [count - height, 0].max
+      # grew), hiding items above blank rows: this moves it back to the last
+      # one they fill. ListState has no setter for it, so ratatui finds it from
+      # 0 (select(nil)) by drawing as many blank rows, the last one selected:
+      # without a symbol they leave the cells as they are. Call it right before
+      # the draw on the same *area*. Shared with Select, Form::Multiselect and
+      # Tree, which draw *count* one-line rows through a ListState too.
+      def self.rewind(frame, area, state, count)
+        last = [count - area.height, 0].max
+        return if state.offset <= last
 
         index = state.selected
         state.select(nil)
+        if last.positive?
+          state.select(count - 1)
+          blank = RatatuiRuby::Widgets::List.new(items: Array.new(count, ""), highlight_symbol: nil)
+          frame.render_stateful_widget(blank, area, state)
+        end
         state.select(index)
       end
 
@@ -108,7 +117,7 @@ module Ratacharm
 
       def draw(frame, area)
         @height = area.height
-        List.rewind(state, items.length, area.height)
+        List.rewind(frame, area, state, items.length)
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
             items: items.each_with_index.map { |item, index| row(item, index) },

@@ -122,11 +122,11 @@ module Ratacharm
       def draw(frame, area)
         visible = rows
         @height = area.height
-        rewind(visible.length, area.height)
         # ratatui draws no bar without a track cell between its two arrows
         scrollbar = visible.length > area.height && area.width.positive? && area.height > 2
         list = scrollbar ? area.with(width: area.width - 1) : area
         @scrollbar_x = scrollbar ? list.width : nil # pane-local, like clicks
+        List.rewind(frame, list, @state, visible.length)
         max_depth = list.width / 4 # the indent takes at most half the row
         frame.render_stateful_widget(
           RatatuiRuby::Widgets::List.new(
@@ -162,17 +162,6 @@ module Ratacharm
             x: area.x + area.width - 1, y: area.y, width: 1, height: area.height
           )
         )
-      end
-
-      # ratatui keeps an offset the rows no longer fill (a branch collapsed,
-      # the pane grew), hiding rows above blank lines: select(nil) zeroes it
-      # and ratatui scrolls back just enough to show the selection.
-      def rewind(count, height)
-        return if @state.offset <= [count - height, 0].max
-
-        index = selected_index
-        @state.select(nil)
-        @state.select(index)
       end
 
       # The visible rows, or with all: every node. A stack, not recursion: a

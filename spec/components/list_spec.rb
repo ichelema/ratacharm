@@ -144,6 +144,29 @@ RSpec.describe Ratacharm::Components::List do
     expect(rows(long, height: 6)).to eq(["  item 25", "  item 26", "  item 27", "  item 28", "> item 29", "  item 30"])
   end
 
+  it "scrolls back by the one row the pane grew, the highlight not on the last row, clicks following" do
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    3.times { long.handle_key(key(:up)) }
+
+    expect(rows(long, height: 7)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30"])
+    long.handle_mouse(click_at(0))
+    expect(long.selected_item).to eq("item 24")
+  end
+
+  it "leaves the cells of the pane as they are when it scrolls back" do
+    state = RatatuiRuby::ListState.new(29)
+    drawn = draw_text(width: 6, height: 3) do |frame, area|
+      frame.render_stateful_widget(RatatuiRuby::Widgets::List.new(items: numbered(30, "")), area.with(height: 2), state)
+      frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "behind\nbehind\nbehind"), area)
+      described_class.rewind(frame, area, state, 30)
+    end
+
+    expect([state.offset, state.selected]).to eq([27, 29])
+    expect(drawn).to eq("behind\n" * 3)
+  end
+
   it "pages, ends and rewinds in a pane taller than the screen as in a pane the screen's height" do
     walk = lambda do |pane_height|
       long = described_class.new(items: numbered(30))
