@@ -150,9 +150,28 @@ RSpec.describe Ratacharm::Components::List do
     rows(long, height: 6) # scrolled to items 25-30
     3.times { long.handle_key(key(:up)) }
 
-    expect(rows(long, height: 7)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30"])
+    # On a taller screen, which does not cut what the list draws below its pane.
+    drawn = draw_text(width: 14, height: 9) { |frame, area| long.draw(frame, area.with(height: 7)) }
+    expect(drawn.lines.map(&:rstrip)).to eq(["  item 24", "  item 25", "  item 26", "> item 27", "  item 28", "  item 29", "  item 30", "", ""])
     long.handle_mouse(click_at(0))
     expect(long.selected_item).to eq("item 24")
+  end
+
+  it "draws once per frame, and once more only when it scrolls back" do
+    draws = lambda do |component, times|
+      count = 0
+      draw_text(width: 14, height: 7) do |frame, area|
+        allow(frame).to receive(:render_stateful_widget).and_wrap_original { |draw, *args| (count += 1) && draw.call(*args) }
+        times.times { component.draw(frame, area) }
+      end
+      count
+    end
+    expect(draws.call(list, 3)).to eq(3)
+
+    long = described_class.new(items: numbered(30))
+    long.handle_key(key(:end))
+    rows(long, height: 6) # scrolled to items 25-30
+    expect(draws.call(long, 3)).to eq(4)
   end
 
   it "leaves the cells of the pane as they are when it scrolls back" do
