@@ -93,7 +93,7 @@ module Ratacharm
         if open? && event.respond_to?(:scroll?) && event.scroll?
           return highlight(@state.selected + ((event.button_name == :scroll_up) ? -1 : 1))
         end
-        return nil unless event.respond_to?(:click?) && event.click? && event.button_name == :left
+        return nil unless left_click?(event)
         return open_dropdown unless open?
 
         index = @state.offset + event.y - (@above ? 0 : 1)
