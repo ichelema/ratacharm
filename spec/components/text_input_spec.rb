@@ -239,6 +239,15 @@ RSpec.describe Ratacharm::Components::TextInput do
       expect(input.cursor).to eq(3)
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "places the cursor with a #{name} click too" do
+        input = described_class.new(value: "abc")
+
+        expect(input.handle_mouse(click_at(1, button: button))).to eq(result.handled)
+        expect(input.cursor).to eq(1)
+      end
+    end
+
     it "maps clicks through the horizontal scroll" do
       input = described_class.new(value: "abcdefghij")
       draw_with_cursor(input, width: 5) # shows "ghij" + the cursor cell

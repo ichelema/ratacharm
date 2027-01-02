@@ -160,8 +160,7 @@ RSpec.describe Ratacharm::Components::Modal do
 
   describe "mouse (screen coordinates, as an overlay)" do
     it "swallows every click, scrolls with the wheel, and ignores motion and release" do
-      expect(modal.handle_mouse(mouse_event(0))).to eq(result.handled)
-      expect(modal.handle_mouse(mouse_event(2))).to eq(result.handled)
+      [0, 1, 2].each { |button| expect(modal.handle_mouse(mouse_event(button))).to eq(result.handled) }
       expect(modal.handle_mouse(mouse_event(0, motion: true))).to be_nil
       expect(modal.handle_mouse(mouse_event(3, release: true))).to be_nil
 
