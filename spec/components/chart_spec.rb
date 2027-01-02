@@ -425,6 +425,16 @@ RSpec.describe Ratacharm::Components::Chart do
       expect([[2, 3], [3, 1], [7, 3]].map { |x, y| uneven.handle_mouse(pane_click(x, y)).value }).to eq([[0, 2], [2, 3], [14, 2]])
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "ignores a #{name} click" do
+        screen_text(chart, width: 30, height: 11)
+        before = chart.cursor_point
+
+        expect([10, 28].map { |x| chart.handle_mouse(pane_click(x, 5).with(button: button)) }).to eq([nil, nil])
+        expect(chart.cursor_point).to eq(before)
+      end
+    end
+
     it "takes clicks inside the axes only, by the nearest x" do
       screen = rows(screen_text(chart, width: 30, height: 11))
       axis_x = screen[1].index("│")

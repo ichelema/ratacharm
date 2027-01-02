@@ -81,7 +81,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        picked = event.click? && date_at(event.x, event.y)
+        picked = left_click?(event) && date_at(event.x, event.y)
         return nil unless picked
 
         self.date = picked

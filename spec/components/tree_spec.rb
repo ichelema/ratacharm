@@ -175,6 +175,13 @@ RSpec.describe Ratacharm::Components::Tree do
     expect(long.selected_node).to eq({label: "a"})
   end
 
+  {right: 2, middle: 1}.each do |name, button|
+    it "neither selects nor opens a node on a #{name} click" do
+      expect([0, 1].map { |y| tree.handle_mouse(pane_mouse(y, button: button)) }).to eq([nil, nil])
+      expect([tree.selected_index, labels(tree)]).to eq([0, %w[src README]])
+    end
+  end
+
   it "moves the selection with the wheel, down and up" do
     expect(deep.handle_mouse(pane_mouse(0, button: 65))).to eq(result.handled)
     expect(deep.selected_node[:label]).to eq("b")

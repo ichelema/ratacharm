@@ -193,7 +193,11 @@ the controller agree. `ControllerHelpers` registers the panes as Charming render
 artifacts:
 
 - A click inside a pane goes to the component of the slot with that name, in
-  pane-local coordinates, and moves the focus there.
+  pane-local coordinates, and moves the focus there. Only the left button
+  chooses: with the right or the middle one a List, a Table or a Calendar does
+  nothing. A text field places its cursor, a Scrollbar scrolls and a Toast or
+  a HelpOverlay closes with any button, and a Charming component in an `Embed`
+  follows Charming, where any button chooses.
 - Tab cycles over the panes whose component takes keys, in pane order: its
   `focusable?` says so or, without one (a plain View, a Charming component),
   it has `handle_key`. An empty slot stays a stop. On a screen where no pane

@@ -175,6 +175,12 @@ module Ratacharm
       style ? {key => style} : {}
     end
 
+    # A press of the left button: Charming's click? is true for the middle and
+    # the right one too, which must not choose anything.
+    def left_click?(event)
+      event.respond_to?(:click?) && event.click? && event.button_name == :left
+    end
+
     # Printable text for text-capturing components: one non-control char typed
     # without ctrl/alt. Unbound chords still reach the focused component further
     # down Charming's key ladder — they must not type.

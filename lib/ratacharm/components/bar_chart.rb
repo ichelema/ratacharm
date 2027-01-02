@@ -73,7 +73,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        index = event.click? && bar_at(event.x, event.y)
+        index = left_click?(event) && bar_at(event.x, event.y)
         return nil unless index
 
         @highlighted = index

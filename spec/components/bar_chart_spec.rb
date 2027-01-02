@@ -227,6 +227,16 @@ RSpec.describe Ratacharm::Components::BarChart do
       expect(horizontal.handle_mouse(pane_click(11, 7))).to eq(result.selected(["c", 8]))
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "ignores a #{name} click" do
+        screen_text(chart, width: 20, height: 6)
+        before = chart.highlighted
+
+        expect(chart.handle_mouse(pane_click(10, 2).with(button: button))).to be_nil
+        expect(chart.highlighted).to eq(before)
+      end
+    end
+
     it "ignores the wheel, drags and releases" do
       screen_text(chart, width: 20, height: 6)
       wheel = Charming::Events::MouseEvent.new(button: 65, x: 4, y: 2)

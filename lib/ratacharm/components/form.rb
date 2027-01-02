@@ -383,7 +383,7 @@ module Ratacharm
         end
 
         def handle_mouse(event)
-          return nil unless event.respond_to?(:click?) && event.click?
+          return nil unless left_click?(event)
 
           self.value = !value
           Result.handled
@@ -432,7 +432,7 @@ module Ratacharm
         # Pane-local click toggles the option under the pointer (scroll-aware).
         def handle_mouse(event)
           return highlight(@state.selected.to_i + ((event.button_name == :scroll_up) ? -1 : 1)) if event.respond_to?(:scroll?) && event.scroll?
-          return nil unless event.respond_to?(:click?) && event.click?
+          return nil unless left_click?(event)
 
           index = @state.offset + event.y
           return nil if index >= options.length

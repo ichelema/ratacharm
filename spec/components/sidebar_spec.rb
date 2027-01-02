@@ -116,6 +116,15 @@ RSpec.describe Ratacharm::Components::Sidebar do
     expect(frames).to all(not_include("on: about"))
   end
 
+  {right: 2, middle: 1}.each do |name, button|
+    it "does not navigate on a #{name} click" do
+      expect(sidebar.handle_mouse(pane_mouse(2, button: button))).to be_nil
+
+      frames = run_app(SidebarSpec::Application.new, click(1, 2, button: name), release(1, 2, button: name), width: 30, height: 5)
+      expect(frames).to all(include("on: root"))
+    end
+  end
+
   it "draws nothing outside a zero-height pane, and only the title in a 1-row one" do
     text = draw_text(width: 6, height: 3) do |frame, area|
       frame.render_widget(RatatuiRuby::Widgets::Paragraph.new(text: "xxxxxx\nxxxxxx\nxxxxxx"), area)

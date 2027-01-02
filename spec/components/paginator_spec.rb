@@ -142,6 +142,13 @@ RSpec.describe Ratacharm::Components::Paginator do
       expect(pager.page).to eq(0)
     end
 
+    {right: 2, middle: 1}.each do |name, button|
+      it "ignore a #{name} button" do
+        expect(pager.handle_mouse(pane_click(4).with(button: button))).to be_nil
+        expect(pager.page).to eq(0)
+      end
+    end
+
     it "ignore drags, releases and the wheel" do
       expect(pager.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 4, y: 0, motion: true))).to be_nil
       expect(pager.handle_mouse(Charming::Events::MouseEvent.new(button: 0, x: 4, y: 0, release: true))).to be_nil

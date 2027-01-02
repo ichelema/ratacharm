@@ -54,7 +54,7 @@ module Ratacharm
       end
 
       def handle_mouse(event)
-        return nil unless event.respond_to?(:click?) && event.click?
+        return nil unless left_click?(event)
 
         index = title_index_at(event.x)
         return nil unless index
